@@ -82,6 +82,11 @@ Test both paths on a throwaway database before committing: init alone, and the p
   `internal/*/repositories*.go`); renaming one silently turns a 409 into a 500.
 - An index or constraint the code relies on (`users_sessions_user_id_key`, used by
   `ON CONFLICT (user_id)`) belongs in init, not only in a dated file.
+- A new foreign key never declares `ON DELETE CASCADE`; the repository's hard delete
+  removes the child rows itself — see `.claude/rules/database.md` §11.
+- A column recording which account did something is `<verb>_by` referencing `users (id)`
+  (`granted_by`, `changed_by`); any other reference is `<entity>_id` — see
+  `.claude/rules/naming.md` §6.
 
 ---
 

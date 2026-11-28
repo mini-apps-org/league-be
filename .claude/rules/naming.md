@@ -29,8 +29,37 @@ func (r *repository) GetRoleByID(ctx context.Context, id string) (*Role, error)
 ```
 
 Verbs, used consistently across layers: `List…` (many), `Get…` / `Get…ByID` (one),
-`Create…`, `Update…`, `Delete…`. A function that returns an `error` value is named
+`Create…`, `Update…ByID`, `Delete…`. A function that returns an `error` value is named
 for the error (`superAdminProtectedError`, `InvalidJSONBodyError`).
+
+### An update of one entity by its ID ends in `ByID`
+
+When the method finds the row to change by its `id`, the name says so, the same way
+`Get…ByID` does. It sets an update by ID apart from one that matches by something else
+(`UpdateUserByEmail`) or changes many rows.
+
+#### Avoid
+```go
+func (h *Handler) UpdateTeam(w http.ResponseWriter, r *http.Request)
+func (s *service) UpdateTeam(ctx context.Context, id string, params UpdateTeamServiceParams) (*Team, error)
+func (r *repository) UpdateTeam(ctx context.Context, id string, params UpdateTeamServiceParams) (*Team, error)
+```
+
+#### Prefer
+```go
+func (h *Handler) UpdateTeamByID(w http.ResponseWriter, r *http.Request)
+func (s *service) UpdateTeamByID(ctx context.Context, id string, params UpdateTeamServiceParams) (*Team, error)
+func (r *repository) UpdateTeamByID(ctx context.Context, id string, params UpdateTeamServiceParams) (*Team, error)
+```
+
+The rule covers whole-entity updates, `Update<Entity>(ctx, id, params)`. A method that
+sets one named field already says what it changes and keeps its name without the suffix:
+`UpdateSessionLastSeenAt(ctx, id)`.
+
+The suffix goes on all three layers, so a handler, its service method and its repository
+method share one name. The params type keeps its name (`UpdateTeamServiceParams`): it
+describes the change, not how the row is found. `UpdateRole` predates this
+rule; rename it when its package is next changed.
 
 ---
 
@@ -92,3 +121,31 @@ nothing.
 
 `HTTPMethodToPermissionAction`, `GetUserByID`, `ParsePathUUID` — never `Http…`, `Id`,
 `Uuid`.
+
+---
+
+## 6. Columns: who did it is `<verb>_by`
+
+Applies to column names in `db/migrations/`. A column recording which account performed
+an action is named `<past-tense verb>_by` and always references `users (id)`; the
+`_user_id` is implied. A column pointing at any other entity keeps `<entity>_id`.
+
+### Avoid
+```sql
+changed_by_user_id           TEXT REFERENCES users (id) ON DELETE SET NULL,
+roster_confirmed_by_user_id  TEXT REFERENCES users (id) ON DELETE SET NULL,
+captain                      UUID REFERENCES players (id),  -- an entity, not an actor
+```
+
+### Prefer
+```sql
+changed_by           TEXT REFERENCES users (id) ON DELETE SET NULL,
+roster_confirmed_by  TEXT REFERENCES users (id) ON DELETE SET NULL,
+captain_player_id    UUID REFERENCES players (id),
+```
+
+This matches `granted_by` and `submitted_by` in `000001-init.sql`. A `_by` column is
+always a sign-in account, never a player: operators who are not players change data too.
+Pair it with the time of the action where one is kept (`roster_confirmed_at` /
+`roster_confirmed_by`). In Go the field keeps the same words: `ChangedBy`,
+`RosterConfirmedBy`.

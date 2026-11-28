@@ -349,3 +349,56 @@ ignores `rows.Err()` silently truncates the result on a mid-iteration failure.
 
 	return out, nil
 ```
+
+---
+
+## 11. No `ON DELETE CASCADE`: a hard delete removes its children itself
+
+A new foreign key never declares `ON DELETE CASCADE`. It is the default `NO ACTION`, so a
+`DELETE` of a parent that still has children fails with `23503` instead of silently wiping
+rows the caller never named. The repository that hard-deletes a parent deletes each
+child table first, explicitly, in the same transaction.
+
+### Avoid
+```sql
+-- migration
+team_id UUID NOT NULL REFERENCES teams (id) ON DELETE CASCADE,
+```
+```go
+	// Relies on the schema to remove team_roster_events. Nothing in this file says
+	// history is being destroyed, and a reviewer cannot see it in the diff.
+	const query = `DELETE FROM teams WHERE id = $1 AND is_deleted`
+```
+
+### Prefer
+```sql
+-- migration
+team_id UUID NOT NULL REFERENCES teams (id),
+```
+```go
+	// Children first, parent last, one transaction: a failure part-way deletes nothing.
+	// r.conn(ctx) joins a service's transaction when there is one.
+	err := pgx.BeginFunc(ctx, r.conn(ctx), func(tx pgx.Tx) error {
+		for _, query := range []string{
+			`DELETE FROM team_roster_events WHERE team_id = $1`,
+			`DELETE FROM team_rosters WHERE team_id = $1`,
+			`DELETE FROM division_teams WHERE team_id = $1`,
+		} {
+			if _, err := tx.Exec(ctx, query, args...); err != nil {
+				return fmt.Errorf("teams: permanently delete team %s children: %w", id, err)
+			}
+		}
+
+		const query = `DELETE FROM teams WHERE id = $1 AND is_deleted`
+		tag, err := tx.Exec(ctx, query, args...)
+		…
+	})
+```
+
+- When a hard delete gains a new child table, the same change adds its `DELETE` here; the
+  `23503` the foreign key raises otherwise is what catches a forgotten one in tests.
+- Where children must block the delete instead (a team with a fixture), do not delete
+  them: map the `23503` to a 409 through `constraintErrors`.
+- Existing `ON DELETE CASCADE` clauses in `000001-init.sql` predate this rule. Do not add
+  more; removing one means adding the explicit deletes to every hard delete that relied
+  on it, in the same change.
