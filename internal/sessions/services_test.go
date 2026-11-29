@@ -80,7 +80,7 @@ func (f *fakeRepository) GetDefaultLeagueID(context.Context) (string, error) {
 	return testLeagueID, nil
 }
 
-func (f *fakeRepository) GetSessionByID(_ context.Context, leagueID, id string) (*Session, error) {
+func (f *fakeRepository) GetSessionByIDAndLeagueID(_ context.Context, leagueID, id string) (*Session, error) {
 	if leagueID != testLeagueID || id != testSessionID {
 		return nil, ErrSessionNotFound
 	}
@@ -89,7 +89,7 @@ func (f *fakeRepository) GetSessionByID(_ context.Context, leagueID, id string) 
 		LeagueID:    testLeagueID,
 		Name:        "Fall 2026",
 		SessionType: SessionTypeFall,
-		SeasonYear:  2026,
+		SessionYear: 2026,
 		StartsOn:    testDate("2026-09-01"),
 		EndsOn:      testDate("2026-12-20"),
 		Status:      SessionStatusInProgress,
@@ -124,7 +124,7 @@ func validCreateParams() CreateSessionServiceParams {
 	return CreateSessionServiceParams{
 		Name:        "Spring 2027",
 		SessionType: SessionTypeSpring,
-		SeasonYear:  2027,
+		SessionYear: 2027,
 		StartsOn:    testDate("2027-01-10"),
 		EndsOn:      testDate("2027-04-30"),
 	}
@@ -137,7 +137,7 @@ func errorCode(err error) handler.ErrorCode {
 	return handler.AsAPIError(err).Code
 }
 
-// The service is the only check on name length and season year, so a bad value it lets
+// The service is the only check on name length and session year, so a bad value it lets
 // through is stored as is; and a valid one it rejects means an operator cannot create the
 // session at all.
 func TestCreateSessionValidation(t *testing.T) {
@@ -156,10 +156,10 @@ func TestCreateSessionValidation(t *testing.T) {
 		{"unknown session type", func(p *CreateSessionServiceParams) { p.SessionType = "WINTER" }, handler.CodeValidationFailed},
 		{"lower-case session type", func(p *CreateSessionServiceParams) { p.SessionType = "spring" }, handler.CodeValidationFailed},
 		{"unknown status", func(p *CreateSessionServiceParams) { p.Status = "ARCHIVED" }, handler.CodeValidationFailed},
-		{"year 1999", func(p *CreateSessionServiceParams) { p.SeasonYear = 1999 }, handler.CodeValidationFailed},
-		{"year 2000", func(p *CreateSessionServiceParams) { p.SeasonYear = 2000 }, 0},
-		{"year 2100", func(p *CreateSessionServiceParams) { p.SeasonYear = 2100 }, 0},
-		{"year 2101", func(p *CreateSessionServiceParams) { p.SeasonYear = 2101 }, handler.CodeValidationFailed},
+		{"year 1999", func(p *CreateSessionServiceParams) { p.SessionYear = 1999 }, handler.CodeValidationFailed},
+		{"year 2000", func(p *CreateSessionServiceParams) { p.SessionYear = 2000 }, 0},
+		{"year 2100", func(p *CreateSessionServiceParams) { p.SessionYear = 2100 }, 0},
+		{"year 2101", func(p *CreateSessionServiceParams) { p.SessionYear = 2101 }, handler.CodeValidationFailed},
 		{"ends before it starts", func(p *CreateSessionServiceParams) { p.EndsOn = p.StartsOn.AddDate(0, 0, -1) }, handler.CodeValidationFailed},
 		{"one-day session", func(p *CreateSessionServiceParams) { p.EndsOn = p.StartsOn }, 0},
 	}
@@ -250,7 +250,7 @@ func TestListSessionsRejectsBadFilters(t *testing.T) {
 	}{
 		{"unknown session type", ListSessionsServiceParams{SessionType: "WINTER"}},
 		{"unknown status", ListSessionsServiceParams{Status: "done"}},
-		{"year out of range", ListSessionsServiceParams{SeasonYear: 1999}},
+		{"year out of range", ListSessionsServiceParams{SessionYear: 1999}},
 		{"query too long", ListSessionsServiceParams{Query: strings.Repeat("a", maxSearchQueryLength+1)}},
 	}
 
@@ -362,10 +362,10 @@ func testSessions(count int) []Session {
 	sessions := make([]Session, 0, count)
 	for i := range count {
 		sessions = append(sessions, Session{
-			ID:         fmt.Sprintf("00000000-0000-4000-8000-%012d", i+10),
-			Name:       fmt.Sprintf("Session %02d", i),
-			SeasonYear: int16(2020 + i),
-			StartsOn:   testDate("2026-01-01").AddDate(0, 0, -i),
+			ID:          fmt.Sprintf("00000000-0000-4000-8000-%012d", i+10),
+			Name:        fmt.Sprintf("Session %02d", i),
+			SessionYear: int16(2020 + i),
+			StartsOn:    testDate("2026-01-01").AddDate(0, 0, -i),
 		})
 	}
 	return sessions
@@ -420,7 +420,7 @@ func TestListSessionsPages(t *testing.T) {
 func TestListSessionsRejectsBadCursor(t *testing.T) {
 	validID := "00000000-0000-4000-8000-000000000010"
 	byStartsOn := defaultSessionSort
-	byYear := model.SortParams{Field: SessionSortBySeasonYear}
+	byYear := model.SortParams{Field: SessionSortBySessionYear}
 	byName := model.SortParams{Field: SessionSortByName}
 
 	tests := []struct {

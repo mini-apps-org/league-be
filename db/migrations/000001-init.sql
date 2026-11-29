@@ -73,7 +73,7 @@ CREATE TABLE IF NOT EXISTS league_sessions (
 	name        TEXT        NOT NULL,  -- e.g. 'Fall 2026'
 	session_type  TEXT      NOT NULL
 		CHECK (session_type IN ('SPRING', 'SUMMER', 'FALL')),
-	season_year   SMALLINT  NOT NULL,  -- Explicit because seasons may cross calendar years
+	session_year  SMALLINT  NOT NULL,  -- Explicit because seasons may cross calendar years
 	starts_on   DATE        NOT NULL,
 	ends_on     DATE        NOT NULL,
 	status      TEXT        NOT NULL DEFAULT 'DRAFT'

@@ -22,8 +22,8 @@ func TestParseSessionSort(t *testing.T) {
 		{"-name", SessionSortByName, true, 0},
 		{"starts_on", SessionSortByStartsOn, false, 0},
 		{"-starts_on", SessionSortByStartsOn, true, 0},
-		{"season_year", SessionSortBySeasonYear, false, 0},
-		{"-season_year", SessionSortBySeasonYear, true, 0},
+		{"session_year", SessionSortBySessionYear, false, 0},
+		{"-session_year", SessionSortBySessionYear, true, 0},
 		{"created_at", "", false, handler.CodeValidationFailed},
 		{"name;DROP TABLE league_sessions", "", false, handler.CodeValidationFailed},
 	}
@@ -62,14 +62,14 @@ func TestParseSessionDate(t *testing.T) {
 	}
 }
 
-func TestParseOptionalSeasonYear(t *testing.T) {
-	if year, err := parseOptionalSeasonYear(""); err != nil || year != 0 {
+func TestParseOptionalSessionYear(t *testing.T) {
+	if year, err := parseOptionalSessionYear(""); err != nil || year != 0 {
 		t.Errorf("empty = %d, %v; want 0, nil (no filter)", year, err)
 	}
-	if year, err := parseOptionalSeasonYear("2027"); err != nil || year != 2027 {
+	if year, err := parseOptionalSessionYear("2027"); err != nil || year != 2027 {
 		t.Errorf("2027 = %d, %v", year, err)
 	}
-	if _, err := parseOptionalSeasonYear("twenty"); errorCode(err) != handler.CodeValidationFailed {
+	if _, err := parseOptionalSessionYear("twenty"); errorCode(err) != handler.CodeValidationFailed {
 		t.Errorf("non-number not a 400: %v", err)
 	}
 }

@@ -32,14 +32,14 @@ var constraintErrors = map[string]error{
 // the insert otherwise.
 func (r *repository) CreateSession(ctx context.Context, leagueID string, params CreateSessionServiceParams) (*Session, error) {
 	const query = `
-INSERT INTO league_sessions (league_id, name, session_type, season_year, starts_on, ends_on, status, is_active)
+INSERT INTO league_sessions (league_id, name, session_type, session_year, starts_on, ends_on, status, is_active)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 RETURNING id`
 	args := []any{
 		leagueID,                   // $1 league_id
 		params.Name,                // $2 name
 		string(params.SessionType), // $3 session_type
-		params.SeasonYear,          // $4 season_year
+		params.SessionYear,         // $4 session_year
 		params.StartsOn,            // $5 starts_on
 		params.EndsOn,              // $6 ends_on
 		string(params.Status),      // $7 status
@@ -80,7 +80,7 @@ func (r *repository) UpdateSession(ctx context.Context, leagueID, sessionID stri
 UPDATE league_sessions SET
     name         = COALESCE($3, name),
     session_type = COALESCE($4, session_type),
-    season_year  = COALESCE($5, season_year),
+    session_year  = COALESCE($5, session_year),
     starts_on    = COALESCE($6, starts_on),
     ends_on      = COALESCE($7, ends_on),
     status       = COALESCE($8, status),
@@ -92,7 +92,7 @@ WHERE league_id = $1 AND id = $2 AND NOT is_deleted`
 		sessionID,          // $2 id
 		params.Name,        // $3 name, NULL leaves it
 		params.SessionType, // $4 session_type, NULL leaves it
-		params.SeasonYear,  // $5 season_year, NULL leaves it
+		params.SessionYear, // $5 session_year, NULL leaves it
 		params.StartsOn,    // $6 starts_on, NULL leaves it
 		params.EndsOn,      // $7 ends_on, NULL leaves it
 		params.Status,      // $8 status, NULL leaves it

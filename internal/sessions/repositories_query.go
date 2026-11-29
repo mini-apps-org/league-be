@@ -12,6 +12,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/nguyentanvinh/league-be/internal/common"
+	"github.com/nguyentanvinh/league-be/internal/platform/config"
 	"github.com/nguyentanvinh/league-be/internal/platform/db"
 	"github.com/nguyentanvinh/league-be/internal/platform/handler/repo"
 )
@@ -21,7 +23,7 @@ import (
 func (r *repository) GetDefaultLeagueID(ctx context.Context) (string, error) {
 	const query = `SELECT id FROM leagues WHERE status = $1 ORDER BY id LIMIT 2`
 	args := []any{
-		"ACTIVE",
+		string(config.LeagueStatusActive),
 	}
 
 	ids, err := repo.QueryStrings(ctx, r.conn(ctx), query, args...)
@@ -86,13 +88,13 @@ func sessionListFilters(leagueID string, params ListSessionsServiceParams) (filt
 
 	add("ls.league_id = $%d", leagueID)
 	if params.Query != "" {
-		add(`ls.name ILIKE '%%' || $%d || '%%'`, escapeLike(params.Query))
+		add(`ls.name ILIKE '%%' || $%d || '%%'`, common.EscapeLike(params.Query))
 	}
 	if params.SessionType != "" {
 		add("ls.session_type = $%d", string(params.SessionType))
 	}
-	if params.SeasonYear != 0 {
-		add("ls.season_year = $%d", params.SeasonYear)
+	if params.SessionYear != 0 {
+		add("ls.session_year = $%d", params.SessionYear)
 	}
 	if params.Status != "" {
 		add("ls.status = $%d", string(params.Status))
@@ -100,7 +102,7 @@ func sessionListFilters(leagueID string, params ListSessionsServiceParams) (filt
 	return filters, args
 }
 
-func (r *repository) GetSessionByID(ctx context.Context, leagueID, sessionID string) (*Session, error) {
+func (r *repository) GetSessionByIDAndLeagueID(ctx context.Context, leagueID, sessionID string) (*Session, error) {
 	return getSession(ctx, r.conn(ctx), leagueID, sessionID)
 }
 
@@ -127,9 +129,9 @@ WHERE ls.league_id = $1 AND ls.id = $2 AND NOT ls.is_deleted`
 	return &session, nil
 }
 
-// ListSessionWeeks checks the session first, so a missing session is a 404 rather
+// ListSessionWeeksByIDAndLeagueID checks the session first, so a missing session is a 404 rather
 // than an empty list.
-func (r *repository) ListSessionWeeks(ctx context.Context, leagueID, sessionID string) ([]SessionWeek, error) {
+func (r *repository) ListSessionWeeksByIDAndLeagueID(ctx context.Context, leagueID, sessionID string) ([]SessionWeek, error) {
 	const existsQuery = `
 SELECT EXISTS (SELECT 1 FROM league_sessions WHERE league_id = $1 AND id = $2 AND NOT is_deleted)`
 	existsArgs := []any{
@@ -176,15 +178,9 @@ func sessionSortColumn(field string) (column, columnType string) {
 	switch field {
 	case SessionSortByName:
 		return "ls.name", "text"
-	case SessionSortBySeasonYear:
-		return "ls.season_year", "smallint"
+	case SessionSortBySessionYear:
+		return "ls.session_year", "smallint"
 	default:
 		return "ls.starts_on", "date"
 	}
-}
-
-// escapeLike makes a search term literal inside a LIKE pattern, so a search for "100%"
-// does not match everything.
-func escapeLike(value string) string {
-	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(value)
 }

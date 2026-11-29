@@ -27,7 +27,7 @@ type Service interface {
 	UpdateSessionByID(ctx context.Context, sessionID string, params UpdateSessionServiceParams) (*Session, error)
 	BulkSoftDeleteSessions(ctx context.Context, ids []string) (*BulkDeleteSessionsResult, error)
 	BulkPermanentDeleteSessions(ctx context.Context, ids []string) (*BulkDeleteSessionsResult, error)
-	ListSessionWeeks(ctx context.Context, sessionID string) ([]SessionWeek, error)
+	ListSessionWeeksByID(ctx context.Context, sessionID string) ([]SessionWeek, error)
 }
 
 type service struct {
@@ -49,8 +49,8 @@ func (s *service) ListSessions(ctx context.Context, params ListSessionsServicePa
 			return nil, err
 		}
 	}
-	if params.SeasonYear != 0 {
-		if err := validateSeasonYear(params.SeasonYear); err != nil {
+	if params.SessionYear != 0 {
+		if err := validateSessionYear(params.SessionYear); err != nil {
 			return nil, err
 		}
 	}
@@ -94,7 +94,7 @@ func (s *service) GetSessionByID(ctx context.Context, sessionID string) (*Sessio
 		return nil, err
 	}
 
-	session, err := s.repo.GetSessionByID(ctx, leagueID, sessionID)
+	session, err := s.repo.GetSessionByIDAndLeagueID(ctx, leagueID, sessionID)
 	return session, handler.MapFeatureError(err, sessionErrorMappings)
 }
 
@@ -107,7 +107,7 @@ func (s *service) CreateSession(ctx context.Context, params CreateSessionService
 	if err := validateSession(sessionFields{
 		Name:        params.Name,
 		SessionType: params.SessionType,
-		SeasonYear:  params.SeasonYear,
+		SessionYear: params.SessionYear,
 		StartsOn:    params.StartsOn,
 		EndsOn:      params.EndsOn,
 		Status:      params.Status,
@@ -128,7 +128,7 @@ func (s *service) CreateSession(ctx context.Context, params CreateSessionService
 // that moves only ends_on can still put it before the stored starts_on.
 func (s *service) UpdateSessionByID(ctx context.Context, sessionID string, params UpdateSessionServiceParams) (*Session, error) {
 	if params == (UpdateSessionServiceParams{}) {
-		return nil, handler.ErrorWithMessage(handler.CodeValidationFailed, "supply at least one of name, session_type, season_year, starts_on, ends_on, status or is_active", nil)
+		return nil, handler.ErrorWithMessage(handler.CodeValidationFailed, "supply at least one of name, session_type, session_year, starts_on, ends_on, status or is_active", nil)
 	}
 	if params.Name != nil {
 		trimmed := strings.TrimSpace(*params.Name)
@@ -140,7 +140,7 @@ func (s *service) UpdateSessionByID(ctx context.Context, sessionID string, param
 		return nil, err
 	}
 
-	current, err := s.repo.GetSessionByID(ctx, leagueID, sessionID)
+	current, err := s.repo.GetSessionByIDAndLeagueID(ctx, leagueID, sessionID)
 	if err != nil {
 		return nil, handler.MapFeatureError(err, sessionErrorMappings)
 	}
@@ -228,13 +228,13 @@ func normaliseBulkSessionIDs(ids []string) ([]string, error) {
 	return unique, nil
 }
 
-func (s *service) ListSessionWeeks(ctx context.Context, sessionID string) ([]SessionWeek, error) {
+func (s *service) ListSessionWeeksByID(ctx context.Context, sessionID string) ([]SessionWeek, error) {
 	leagueID, err := s.resolveSingleLeagueID(ctx)
 	if err != nil {
 		return nil, err
 	}
 
-	weeks, err := s.repo.ListSessionWeeks(ctx, leagueID, sessionID)
+	weeks, err := s.repo.ListSessionWeeksByIDAndLeagueID(ctx, leagueID, sessionID)
 	return weeks, handler.MapFeatureError(err, sessionErrorMappings)
 }
 
@@ -264,7 +264,7 @@ func normaliseSessionPage(page *model.CursorParams, sort model.SortParams) error
 	switch sort.Field {
 	case SessionSortByStartsOn:
 		_, err = time.Parse(time.DateOnly, page.After.LastValue)
-	case SessionSortBySeasonYear:
+	case SessionSortBySessionYear:
 		_, err = strconv.ParseInt(page.After.LastValue, 10, 16)
 	}
 	if err != nil {
@@ -279,8 +279,8 @@ func sessionSortValue(session Session, field string) string {
 	switch field {
 	case SessionSortByName:
 		return session.Name
-	case SessionSortBySeasonYear:
-		return strconv.Itoa(int(session.SeasonYear))
+	case SessionSortBySessionYear:
+		return strconv.Itoa(int(session.SessionYear))
 	default:
 		return session.StartsOn.Format(time.DateOnly)
 	}
@@ -291,7 +291,7 @@ func sessionSortValue(session Session, field string) string {
 type sessionFields struct {
 	Name        string
 	SessionType SessionType
-	SeasonYear  int
+	SessionYear int
 	StartsOn    time.Time
 	EndsOn      time.Time
 	Status      SessionStatus
@@ -301,7 +301,7 @@ func mergeSessionFields(current Session, params UpdateSessionServiceParams) sess
 	fields := sessionFields{
 		Name:        current.Name,
 		SessionType: current.SessionType,
-		SeasonYear:  int(current.SeasonYear),
+		SessionYear: int(current.SessionYear),
 		StartsOn:    current.StartsOn,
 		EndsOn:      current.EndsOn,
 		Status:      current.Status,
@@ -312,8 +312,8 @@ func mergeSessionFields(current Session, params UpdateSessionServiceParams) sess
 	if params.SessionType != nil {
 		fields.SessionType = *params.SessionType
 	}
-	if params.SeasonYear != nil {
-		fields.SeasonYear = *params.SeasonYear
+	if params.SessionYear != nil {
+		fields.SessionYear = *params.SessionYear
 	}
 	if params.StartsOn != nil {
 		fields.StartsOn = *params.StartsOn
@@ -337,7 +337,7 @@ func validateSession(fields sessionFields) error {
 	if err := validateSessionType(fields.SessionType); err != nil {
 		return err
 	}
-	if err := validateSeasonYear(fields.SeasonYear); err != nil {
+	if err := validateSessionYear(fields.SessionYear); err != nil {
 		return err
 	}
 	if err := validateSessionStatus(fields.Status); err != nil {
@@ -363,10 +363,10 @@ func validateSessionStatus(status SessionStatus) error {
 	return nil
 }
 
-func validateSeasonYear(year int) error {
-	if year < sessionMinSeasonYear || year > sessionMaxSeasonYear {
-		return handler.ErrorWithMessage(handler.CodeValidationFailed, fmt.Sprintf("season_year must be between %d and %d",
-			sessionMinSeasonYear, sessionMaxSeasonYear), nil)
+func validateSessionYear(year int) error {
+	if year < sessionMinSessionYear || year > sessionMaxSessionYear {
+		return handler.ErrorWithMessage(handler.CodeValidationFailed, fmt.Sprintf("session_year must be between %d and %d",
+			sessionMinSessionYear, sessionMaxSessionYear), nil)
 	}
 	return nil
 }

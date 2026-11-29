@@ -38,13 +38,13 @@ var sessionStatuses = []SessionStatus{
 
 // Fields a league session list can be sorted by: ?sort=name, or ?sort=-name for descending.
 const (
-	SessionSortByName       = "name"
-	SessionSortByStartsOn   = "starts_on"
-	SessionSortBySeasonYear = "season_year"
+	SessionSortByName        = "name"
+	SessionSortByStartsOn    = "starts_on"
+	SessionSortBySessionYear = "session_year"
 )
 
 var sessionSortFields = []string{
-	SessionSortByName, SessionSortByStartsOn, SessionSortBySeasonYear,
+	SessionSortByName, SessionSortByStartsOn, SessionSortBySessionYear,
 }
 
 // Newest first. model.ParseSort defaults to ascending, so an empty ?sort= is replaced
@@ -52,10 +52,10 @@ var sessionSortFields = []string{
 var defaultSessionSort = model.SortParams{Field: SessionSortByStartsOn, Desc: true}
 
 const (
-	sessionNameMinLength = 3
-	sessionNameMaxLength = 60
-	sessionMinSeasonYear = 2000
-	sessionMaxSeasonYear = 2100
+	sessionNameMinLength  = 3
+	sessionNameMaxLength  = 60
+	sessionMinSessionYear = 2000
+	sessionMaxSessionYear = 2100
 )
 
 // Session is a league_sessions row plus two values derived from its team matches.
@@ -65,7 +65,7 @@ type Session struct {
 	LeagueID    string        `db:"league_id"`
 	Name        string        `db:"name"`
 	SessionType SessionType   `db:"session_type"`
-	SeasonYear  int16         `db:"season_year"`
+	SessionYear int16         `db:"session_year"`
 	StartsOn    time.Time     `db:"starts_on"`
 	EndsOn      time.Time     `db:"ends_on"`
 	Status      SessionStatus `db:"status"`
@@ -90,7 +90,7 @@ type SessionWeek struct {
 type ListSessionsServiceParams struct {
 	Query       string
 	SessionType SessionType
-	SeasonYear  int
+	SessionYear int
 	Status      SessionStatus
 	Sort        model.SortParams
 	Page        model.CursorParams
@@ -99,7 +99,7 @@ type ListSessionsServiceParams struct {
 type CreateSessionServiceParams struct {
 	Name        string
 	SessionType SessionType
-	SeasonYear  int
+	SessionYear int
 	StartsOn    time.Time
 	EndsOn      time.Time
 	Status      SessionStatus
@@ -110,7 +110,7 @@ type CreateSessionServiceParams struct {
 type UpdateSessionServiceParams struct {
 	Name        *string
 	SessionType *SessionType
-	SeasonYear  *int
+	SessionYear *int
 	StartsOn    *time.Time
 	EndsOn      *time.Time
 	Status      *SessionStatus

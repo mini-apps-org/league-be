@@ -513,8 +513,8 @@ const docTemplate = `{
                         "maximum": 2100,
                         "minimum": 2000,
                         "type": "integer",
-                        "description": "season year",
-                        "name": "season_year",
+                        "description": "session year",
+                        "name": "session_year",
                         "in": "query"
                     },
                     {
@@ -535,8 +535,8 @@ const docTemplate = `{
                             "-name",
                             "starts_on",
                             "-starts_on",
-                            "season_year",
-                            "-season_year"
+                            "session_year",
+                            "-session_year"
                         ],
                         "type": "string",
                         "default": "-starts_on",
@@ -590,7 +590,7 @@ const docTemplate = `{
                         "CSRFToken": []
                     }
                 ],
-                "description": "` + "`" + `name` + "`" + ` is trimmed and must be 3–60 characters, unique within the league. ` + "`" + `season_year` + "`" + ` is 2000–2100. ` + "`" + `ends_on` + "`" + ` must be on or after ` + "`" + `starts_on` + "`" + `. A missing ` + "`" + `status` + "`" + ` becomes DRAFT. ` + "`" + `is_active: true` + "`" + ` deactivates the league's other sessions.",
+                "description": "` + "`" + `name` + "`" + ` is trimmed and must be 3–60 characters, unique within the league. ` + "`" + `session_year` + "`" + ` is 2000–2100. ` + "`" + `ends_on` + "`" + ` must be on or after ` + "`" + `starts_on` + "`" + `. A missing ` + "`" + `status` + "`" + ` becomes DRAFT. ` + "`" + `is_active: true` + "`" + ` deactivates the league's other sessions.",
                 "consumes": [
                     "application/json"
                 ],
@@ -2338,8 +2338,8 @@ const docTemplate = `{
             "required": [
                 "ends_on",
                 "name",
-                "season_year",
                 "session_type",
+                "session_year",
                 "starts_on"
             ],
             "properties": {
@@ -2359,12 +2359,6 @@ const docTemplate = `{
                     "minLength": 3,
                     "example": "Spring 2027"
                 },
-                "season_year": {
-                    "type": "integer",
-                    "maximum": 2100,
-                    "minimum": 2000,
-                    "example": 2027
-                },
                 "session_type": {
                     "type": "string",
                     "enum": [
@@ -2373,6 +2367,12 @@ const docTemplate = `{
                         "FALL"
                     ],
                     "example": "SPRING"
+                },
+                "session_year": {
+                    "type": "integer",
+                    "maximum": 2100,
+                    "minimum": 2000,
+                    "example": 2027
                 },
                 "starts_on": {
                     "type": "string",
@@ -2424,10 +2424,6 @@ const docTemplate = `{
                     "type": "string",
                     "example": "Fall 2026"
                 },
-                "season_year": {
-                    "type": "integer",
-                    "example": 2026
-                },
                 "session_type": {
                     "type": "string",
                     "enum": [
@@ -2436,6 +2432,10 @@ const docTemplate = `{
                         "FALL"
                     ],
                     "example": "FALL"
+                },
+                "session_year": {
+                    "type": "integer",
+                    "example": 2026
                 },
                 "starts_on": {
                     "type": "string",
@@ -2500,12 +2500,6 @@ const docTemplate = `{
                     "minLength": 3,
                     "example": "Spring 2027"
                 },
-                "season_year": {
-                    "type": "integer",
-                    "maximum": 2100,
-                    "minimum": 2000,
-                    "example": 2027
-                },
                 "session_type": {
                     "type": "string",
                     "enum": [
@@ -2514,6 +2508,12 @@ const docTemplate = `{
                         "FALL"
                     ],
                     "example": "SPRING"
+                },
+                "session_year": {
+                    "type": "integer",
+                    "maximum": 2100,
+                    "minimum": 2000,
+                    "example": 2027
                 },
                 "starts_on": {
                     "type": "string",

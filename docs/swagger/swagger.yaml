@@ -356,11 +356,6 @@ definitions:
         maxLength: 60
         minLength: 3
         type: string
-      season_year:
-        example: 2027
-        maximum: 2100
-        minimum: 2000
-        type: integer
       session_type:
         enum:
         - SPRING
@@ -368,6 +363,11 @@ definitions:
         - FALL
         example: SPRING
         type: string
+      session_year:
+        example: 2027
+        maximum: 2100
+        minimum: 2000
+        type: integer
       starts_on:
         example: "2027-01-10"
         format: date
@@ -384,8 +384,8 @@ definitions:
     required:
     - ends_on
     - name
-    - season_year
     - session_type
+    - session_year
     - starts_on
     type: object
   sessions.SessionResponse:
@@ -412,9 +412,6 @@ definitions:
       name:
         example: Fall 2026
         type: string
-      season_year:
-        example: 2026
-        type: integer
       session_type:
         enum:
         - SPRING
@@ -422,6 +419,9 @@ definitions:
         - FALL
         example: FALL
         type: string
+      session_year:
+        example: 2026
+        type: integer
       starts_on:
         example: "2026-09-01"
         format: date
@@ -469,11 +469,6 @@ definitions:
         maxLength: 60
         minLength: 3
         type: string
-      season_year:
-        example: 2027
-        maximum: 2100
-        minimum: 2000
-        type: integer
       session_type:
         enum:
         - SPRING
@@ -481,6 +476,11 @@ definitions:
         - FALL
         example: SPRING
         type: string
+      session_year:
+        example: 2027
+        maximum: 2100
+        minimum: 2000
+        type: integer
       starts_on:
         example: "2027-01-10"
         format: date
@@ -1006,11 +1006,11 @@ paths:
         in: query
         name: session_type
         type: string
-      - description: season year
+      - description: session year
         in: query
         maximum: 2100
         minimum: 2000
-        name: season_year
+        name: session_year
         type: integer
       - description: status
         enum:
@@ -1028,8 +1028,8 @@ paths:
         - -name
         - starts_on
         - -starts_on
-        - season_year
-        - -season_year
+        - session_year
+        - -session_year
         in: query
         name: sort
         type: string
@@ -1067,7 +1067,7 @@ paths:
       consumes:
       - application/json
       description: '`name` is trimmed and must be 3–60 characters, unique within the
-        league. `season_year` is 2000–2100. `ends_on` must be on or after `starts_on`.
+        league. `session_year` is 2000–2100. `ends_on` must be on or after `starts_on`.
         A missing `status` becomes DRAFT. `is_active: true` deactivates the league''s
         other sessions.'
       parameters:

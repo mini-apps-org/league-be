@@ -11,7 +11,7 @@ import (
 type CreateSessionRequest struct {
 	Name        string         `json:"name" validate:"required" example:"Spring 2027" minLength:"3" maxLength:"60"`
 	SessionType SessionType    `json:"session_type" swaggertype:"string" validate:"required" enums:"SPRING,SUMMER,FALL" example:"SPRING"`
-	SeasonYear  int            `json:"season_year" validate:"required" minimum:"2000" maximum:"2100" example:"2027"`
+	SessionYear int            `json:"session_year" validate:"required" minimum:"2000" maximum:"2100" example:"2027"`
 	StartsOn    string         `json:"starts_on" validate:"required" format:"date" example:"2027-01-10"`
 	EndsOn      string         `json:"ends_on" validate:"required" format:"date" example:"2027-04-30"`
 	Status      *SessionStatus `json:"status,omitempty" swaggertype:"string" enums:"DRAFT,IN_PROGRESS,COMPLETE,CANCELLED" default:"DRAFT" example:"DRAFT"`
@@ -21,7 +21,7 @@ type CreateSessionRequest struct {
 type UpdateSessionRequest struct {
 	Name        *string        `json:"name,omitempty" example:"Spring 2027" minLength:"3" maxLength:"60"`
 	SessionType *SessionType   `json:"session_type,omitempty" swaggertype:"string" enums:"SPRING,SUMMER,FALL" example:"SPRING"`
-	SeasonYear  *int           `json:"season_year,omitempty" minimum:"2000" maximum:"2100" example:"2027"`
+	SessionYear *int           `json:"session_year,omitempty" minimum:"2000" maximum:"2100" example:"2027"`
 	StartsOn    *string        `json:"starts_on,omitempty" format:"date" example:"2027-01-10"`
 	EndsOn      *string        `json:"ends_on,omitempty" format:"date" example:"2027-04-30"`
 	Status      *SessionStatus `json:"status,omitempty" swaggertype:"string" enums:"DRAFT,IN_PROGRESS,COMPLETE,CANCELLED" example:"IN_PROGRESS"`
@@ -50,7 +50,7 @@ type SessionResponse struct {
 	LeagueID    string `json:"league_id" format:"uuid"`
 	Name        string `json:"name" example:"Fall 2026"`
 	SessionType string `json:"session_type" enums:"SPRING,SUMMER,FALL" example:"FALL"`
-	SeasonYear  int    `json:"season_year" example:"2026"`
+	SessionYear int    `json:"session_year" example:"2026"`
 	StartsOn    string `json:"starts_on" format:"date" example:"2026-09-01"`
 	EndsOn      string `json:"ends_on" format:"date" example:"2026-12-20"`
 	Status      string `json:"status" enums:"DRAFT,IN_PROGRESS,COMPLETE,CANCELLED" example:"IN_PROGRESS"`
@@ -76,7 +76,7 @@ func newSessionResponse(session Session) SessionResponse {
 		LeagueID:            session.LeagueID,
 		Name:                session.Name,
 		SessionType:         string(session.SessionType),
-		SeasonYear:          int(session.SeasonYear),
+		SessionYear:         int(session.SessionYear),
 		StartsOn:            session.StartsOn.Format(time.DateOnly),
 		EndsOn:              session.EndsOn.Format(time.DateOnly),
 		Status:              string(session.Status),

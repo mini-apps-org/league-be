@@ -16,7 +16,7 @@ func TestNewSessionResponse(t *testing.T) {
 		LeagueID:            "9a8b7c6d-5e4f-4a3b-2c1d-0e9f8a7b6c5d",
 		Name:                "Fall 2026",
 		SessionType:         SessionTypeFall,
-		SeasonYear:          2026,
+		SessionYear:         2026,
 		StartsOn:            time.Date(2026, 9, 1, 0, 0, 0, 0, time.UTC),
 		EndsOn:              time.Date(2026, 12, 20, 0, 0, 0, 0, time.UTC),
 		Status:              SessionStatusInProgress,

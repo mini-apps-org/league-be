@@ -26,9 +26,9 @@ func NewHandler(cfg *config.Config, service Service) Handler {
 // @Produce		json
 // @Param			q				query		string	false	"case-insensitive match on name"
 // @Param			session_type	query		string	false	"session type"								Enums(SPRING, SUMMER, FALL)
-// @Param			season_year		query		int		false	"season year"								minimum(2000)	maximum(2100)
+// @Param			session_year	query		int		false	"session year"								minimum(2000)	maximum(2100)
 // @Param			status			query		string	false	"status"									Enums(DRAFT, IN_PROGRESS, COMPLETE, CANCELLED)
-// @Param			sort			query		string	false	"sort order; a leading - sorts descending"	Enums(name, -name, starts_on, -starts_on, season_year, -season_year)	default(-starts_on)
+// @Param			sort			query		string	false	"sort order; a leading - sorts descending"	Enums(name, -name, starts_on, -starts_on, session_year, -session_year)	default(-starts_on)
 // @Param			limit			query		int		false	"rows per page, 1-200 (default 10)"
 // @Param			cursor			query		string	false	"metadata.next_cursor of the previous page"
 // @Success		200				{object}	handler.SuccessResponse[[]sessions.SessionResponse]
@@ -44,7 +44,7 @@ func (h *Handler) ListSessions(w http.ResponseWriter, r *http.Request) {
 		h.ReturnWithError(w, r, err)
 		return
 	}
-	seasonYear, err := parseOptionalSeasonYear(query.Get("season_year"))
+	sessionYear, err := parseOptionalSessionYear(query.Get("session_year"))
 	if err != nil {
 		h.ReturnWithError(w, r, err)
 		return
@@ -58,7 +58,7 @@ func (h *Handler) ListSessions(w http.ResponseWriter, r *http.Request) {
 	page, err := h.service.ListSessions(r.Context(), ListSessionsServiceParams{
 		Query:       query.Get("q"),
 		SessionType: SessionType(query.Get("session_type")),
-		SeasonYear:  seasonYear,
+		SessionYear: sessionYear,
 		Status:      SessionStatus(query.Get("status")),
 		Sort:        sort,
 		Page:        model.CursorParams{Limit: limit, Cursor: query.Get("cursor")},
@@ -106,7 +106,7 @@ func (h *Handler) GetSessionByID(w http.ResponseWriter, r *http.Request) {
 }
 
 // @Summary		Create a league session
-// @Description	`name` is trimmed and must be 3–60 characters, unique within the league. `season_year` is 2000–2100. `ends_on` must be on or after `starts_on`. A missing `status` becomes DRAFT. `is_active: true` deactivates the league's other sessions.
+// @Description	`name` is trimmed and must be 3–60 characters, unique within the league. `session_year` is 2000–2100. `ends_on` must be on or after `starts_on`. A missing `status` becomes DRAFT. `is_active: true` deactivates the league's other sessions.
 // @Tags			sessions
 // @Accept			json
 // @Produce		json
@@ -139,7 +139,7 @@ func (h *Handler) CreateSession(w http.ResponseWriter, r *http.Request) {
 	params := CreateSessionServiceParams{
 		Name:        body.Name,
 		SessionType: body.SessionType,
-		SeasonYear:  body.SeasonYear,
+		SessionYear: body.SessionYear,
 		StartsOn:    startsOn,
 		EndsOn:      endsOn,
 	}
@@ -201,7 +201,7 @@ func (h *Handler) UpdateSessionByID(w http.ResponseWriter, r *http.Request) {
 	session, err := h.service.UpdateSessionByID(r.Context(), id, UpdateSessionServiceParams{
 		Name:        body.Name,
 		SessionType: body.SessionType,
-		SeasonYear:  body.SeasonYear,
+		SessionYear: body.SessionYear,
 		StartsOn:    startsOn,
 		EndsOn:      endsOn,
 		Status:      body.Status,
@@ -290,7 +290,7 @@ func (h *Handler) ListSessionWeeks(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	weeks, err := h.service.ListSessionWeeks(r.Context(), id)
+	weeks, err := h.service.ListSessionWeeksByID(r.Context(), id)
 	if err != nil {
 		h.ReturnWithError(w, r, err)
 		return
@@ -316,14 +316,14 @@ func parseSessionSort(raw string) (model.SortParams, error) {
 	return model.ParseSort(raw, sessionSortFields, defaultSessionSort.Field)
 }
 
-func parseOptionalSeasonYear(raw string) (int, error) {
+func parseOptionalSessionYear(raw string) (int, error) {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
 		return 0, nil
 	}
 	year, err := strconv.Atoi(raw)
 	if err != nil {
-		return 0, handler.ErrorWithMessage(handler.CodeValidationFailed, "season_year must be a whole number", err)
+		return 0, handler.ErrorWithMessage(handler.CodeValidationFailed, "session_year must be a whole number", err)
 	}
 	return year, nil
 }
