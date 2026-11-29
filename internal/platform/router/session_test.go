@@ -42,8 +42,6 @@ func TestLeagueSessionRoutesRequirePermissionForMethod(t *testing.T) {
 		{http.MethodPost, "/sessions", "{", "session.create"},
 		{http.MethodGet, "/sessions/not-a-uuid", "", "session.read"},
 		{http.MethodPatch, "/sessions/not-a-uuid", "{}", "session.update"},
-		{http.MethodDelete, "/sessions/not-a-uuid", "", "session.delete"},
-		{http.MethodDelete, "/sessions/not-a-uuid/permanent", "", "session.delete"},
 		{http.MethodDelete, "/sessions", `{"ids": []}`, "session.delete"},
 		{http.MethodDelete, "/sessions/permanent", `{"ids": []}`, "session.delete"},
 		{http.MethodGet, "/sessions/not-a-uuid/weeks", "", "session.read"},
@@ -85,8 +83,8 @@ func serveLeagueSessionRoute(t *testing.T, permissions grantedPermissions, metho
 	return recorder.Code, response.Error.Code
 }
 
-// Same trap as the teams routes: registered after /sessions/{id}, DELETE /sessions/permanent
-// would reach the single delete with id "permanent" and answer "id must be a uuid".
+// DELETE /sessions/permanent must reach the bulk handler. A DELETE /sessions/{id} route
+// registered before it would take "permanent" as an id and answer "id must be a uuid".
 func TestBulkSessionDeleteRoutesReachBulkHandlers(t *testing.T) {
 	router := &Router{Config: &config.Config{}, Logger: slog.New(slog.DiscardHandler)}
 	api := mux.NewRouter().PathPrefix(PrefixAPIV1).Subrouter()

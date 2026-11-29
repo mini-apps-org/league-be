@@ -651,7 +651,7 @@ const docTemplate = `{
                         "CSRFToken": []
                     }
                 ],
-                "description": "Best effort, in one statement: every live session in ` + "`" + `ids` + "`" + ` is soft-deleted, as DELETE /sessions/{id} does. A session that cannot be deleted is listed in ` + "`" + `failed` + "`" + ` with the code and message the single delete returns (404001 missing or already deleted); the others are still deleted. Always 200 once the request itself is valid. 1-100 ids; repeats are ignored.",
+                "description": "Best effort, in one statement: every live session in ` + "`" + `ids` + "`" + ` is hidden from every read and stops being active; its divisions, teams and matches are kept. A session that cannot be deleted is listed in ` + "`" + `failed` + "`" + ` (404001 missing or already deleted); the others are still deleted. Always 200 once the request itself is valid. 1-100 ids; repeats are ignored.",
                 "consumes": [
                     "application/json"
                 ],
@@ -708,7 +708,7 @@ const docTemplate = `{
                         "CSRFToken": []
                     }
                 ],
-                "description": "Best effort, in one transaction: every session in ` + "`" + `ids` + "`" + ` that is soft-deleted and homes no team playing in another session is removed, as DELETE /sessions/{id}/permanent does, cascade included. A session that cannot be deleted is listed in ` + "`" + `failed` + "`" + ` (404001 missing, 409001 not deleted yet or a team created there plays in another session); the others are still deleted. Always 200 once the request itself is valid. 1-100 ids; repeats are ignored. Cannot be undone.",
+                "description": "Best effort, in one transaction: every session in ` + "`" + `ids` + "`" + ` that is soft-deleted and homes no team playing in another session is removed, with its divisions, the teams created in them, and their matches, including submitted results. A session that cannot be deleted is listed in ` + "`" + `failed` + "`" + ` (404001 missing, 409001 not deleted yet or a team created there plays in another session); the others are still deleted. Always 200 once the request itself is valid. 1-100 ids; repeats are ignored. Cannot be undone.",
                 "consumes": [
                     "application/json"
                 ],
@@ -815,59 +815,6 @@ const docTemplate = `{
                     }
                 }
             },
-            "delete": {
-                "security": [
-                    {
-                        "CSRFToken": []
-                    }
-                ],
-                "description": "Soft delete: the session is hidden from every read and stops being active. Its divisions, teams and matches are kept. Remove it for good with DELETE /sessions/{id}/permanent.",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "sessions"
-                ],
-                "summary": "Delete a league session",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "league session id (uuid)",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "204": {
-                        "description": "deleted"
-                    },
-                    "400": {
-                        "description": "400001 VALIDATION_FAILED",
-                        "schema": {
-                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
-                        }
-                    },
-                    "401": {
-                        "description": "401001 SESSION_COOKIE_ABSENT | 401002 SESSION_INVALID",
-                        "schema": {
-                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
-                        }
-                    },
-                    "403": {
-                        "description": "403001 CSRF_COOKIE_ABSENT | 403002 CSRF_TOKEN_MISMATCH | 403005 PERMISSION_DENIED",
-                        "schema": {
-                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
-                        }
-                    },
-                    "404": {
-                        "description": "404001 NOT_FOUND",
-                        "schema": {
-                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
-                        }
-                    }
-                }
-            },
             "patch": {
                 "security": [
                     {
@@ -936,67 +883,6 @@ const docTemplate = `{
                     },
                     "409": {
                         "description": "409001 CONFLICT (duplicate name, or another session made active at the same time)",
-                        "schema": {
-                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
-                        }
-                    }
-                }
-            }
-        },
-        "/sessions/{id}/permanent": {
-            "delete": {
-                "security": [
-                    {
-                        "CSRFToken": []
-                    }
-                ],
-                "description": "Only a session already deleted with DELETE /sessions/{id}. Cascades to the session's divisions, the teams created in them, and their matches, including submitted results. Cannot be undone. Refused with 409 while a team created in this session also plays in another session, since the cascade would remove it from that session too.",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "sessions"
-                ],
-                "summary": "Permanently delete a league session",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "league session id (uuid)",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "204": {
-                        "description": "permanently deleted"
-                    },
-                    "400": {
-                        "description": "400001 VALIDATION_FAILED",
-                        "schema": {
-                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
-                        }
-                    },
-                    "401": {
-                        "description": "401001 SESSION_COOKIE_ABSENT | 401002 SESSION_INVALID",
-                        "schema": {
-                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
-                        }
-                    },
-                    "403": {
-                        "description": "403001 CSRF_COOKIE_ABSENT | 403002 CSRF_TOKEN_MISMATCH | 403005 PERMISSION_DENIED",
-                        "schema": {
-                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
-                        }
-                    },
-                    "404": {
-                        "description": "404001 NOT_FOUND",
-                        "schema": {
-                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
-                        }
-                    },
-                    "409": {
-                        "description": "409001 CONFLICT (not deleted yet, or a team created here plays in another session)",
                         "schema": {
                             "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
                         }

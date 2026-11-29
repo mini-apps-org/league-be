@@ -100,46 +100,46 @@ func leagueSessionListFilters(leagueID string, params ListLeagueSessionsServiceP
 	return filters, args
 }
 
-func (r *repository) GetSessionByID(ctx context.Context, leagueID, leagueSessionID string) (*LeagueSession, error) {
-	return getLeagueSession(ctx, r.conn(ctx), leagueID, leagueSessionID)
+func (r *repository) GetSessionByID(ctx context.Context, leagueID, sessionID string) (*LeagueSession, error) {
+	return getLeagueSession(ctx, r.conn(ctx), leagueID, sessionID)
 }
 
-func getLeagueSession(ctx context.Context, conn db.Querier, leagueID, leagueSessionID string) (*LeagueSession, error) {
+func getLeagueSession(ctx context.Context, conn db.Querier, leagueID, sessionID string) (*LeagueSession, error) {
 	const query = `SELECT ` + leagueSessionColumns + `
 FROM league_sessions ls
 WHERE ls.league_id = $1 AND ls.id = $2 AND NOT ls.is_deleted`
 	args := []any{
-		leagueID,        // $1 league_id
-		leagueSessionID, // $2 id
+		leagueID,  // $1 league_id
+		sessionID, // $2 id
 	}
 
 	rows, err := conn.Query(ctx, query, args...)
 	if err != nil {
-		return nil, fmt.Errorf("sessions: get league session %s: %w", leagueSessionID, err)
+		return nil, fmt.Errorf("sessions: get league session %s: %w", sessionID, err)
 	}
 	session, err := pgx.CollectOneRow(rows, pgx.RowToStructByName[LeagueSession])
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrLeagueSessionNotFound
 	}
 	if err != nil {
-		return nil, fmt.Errorf("sessions: get league session %s: %w", leagueSessionID, err)
+		return nil, fmt.Errorf("sessions: get league session %s: %w", sessionID, err)
 	}
 	return &session, nil
 }
 
 // ListSessionWeeks checks the session first, so a missing session is a 404 rather
 // than an empty list.
-func (r *repository) ListSessionWeeks(ctx context.Context, leagueID, leagueSessionID string) ([]LeagueSessionWeek, error) {
+func (r *repository) ListSessionWeeks(ctx context.Context, leagueID, sessionID string) ([]LeagueSessionWeek, error) {
 	const existsQuery = `
 SELECT EXISTS (SELECT 1 FROM league_sessions WHERE league_id = $1 AND id = $2 AND NOT is_deleted)`
 	existsArgs := []any{
-		leagueID,        // $1 league_id
-		leagueSessionID, // $2 id
+		leagueID,  // $1 league_id
+		sessionID, // $2 id
 	}
 
 	var exists bool
 	if err := r.conn(ctx).QueryRow(ctx, existsQuery, existsArgs...).Scan(&exists); err != nil {
-		return nil, fmt.Errorf("sessions: check league session %s: %w", leagueSessionID, err)
+		return nil, fmt.Errorf("sessions: check league session %s: %w", sessionID, err)
 	}
 	if !exists {
 		return nil, ErrLeagueSessionNotFound
@@ -158,12 +158,12 @@ WHERE d.season_id = $1
 GROUP BY tm.week_no
 ORDER BY tm.week_no`
 	weeksArgs := []any{
-		leagueSessionID,
+		sessionID,
 	}
 
 	weeks, err := repo.QueryAll[LeagueSessionWeek](ctx, r.conn(ctx), weeksQuery, weeksArgs...)
 	if err != nil {
-		return nil, fmt.Errorf("sessions: list league session %s weeks: %w", leagueSessionID, err)
+		return nil, fmt.Errorf("sessions: list league session %s weeks: %w", sessionID, err)
 	}
 	return weeks, nil
 }

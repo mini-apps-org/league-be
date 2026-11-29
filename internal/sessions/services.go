@@ -22,14 +22,12 @@ const (
 
 type Service interface {
 	ListSessions(ctx context.Context, params ListLeagueSessionsServiceParams) (*model.CursorResponse[LeagueSession], error)
-	GetSessionByID(ctx context.Context, leagueSessionID string) (*LeagueSession, error)
+	GetSessionByID(ctx context.Context, sessionID string) (*LeagueSession, error)
 	CreateSession(ctx context.Context, params CreateLeagueSessionServiceParams) (*LeagueSession, error)
-	UpdateSessionByID(ctx context.Context, leagueSessionID string, params UpdateLeagueSessionServiceParams) (*LeagueSession, error)
-	DeleteSessionByID(ctx context.Context, leagueSessionID string) error
-	PermanentDeleteSession(ctx context.Context, leagueSessionID string) error
+	UpdateSessionByID(ctx context.Context, sessionID string, params UpdateLeagueSessionServiceParams) (*LeagueSession, error)
 	BulkSoftDeleteSessions(ctx context.Context, ids []string) (*BulkDeleteLeagueSessionsResult, error)
 	BulkPermanentDeleteSessions(ctx context.Context, ids []string) (*BulkDeleteLeagueSessionsResult, error)
-	ListSessionWeeks(ctx context.Context, leagueSessionID string) ([]LeagueSessionWeek, error)
+	ListSessionWeeks(ctx context.Context, sessionID string) ([]LeagueSessionWeek, error)
 }
 
 type service struct {
@@ -90,13 +88,13 @@ func (s *service) ListSessions(ctx context.Context, params ListLeagueSessionsSer
 	return page, nil
 }
 
-func (s *service) GetSessionByID(ctx context.Context, leagueSessionID string) (*LeagueSession, error) {
+func (s *service) GetSessionByID(ctx context.Context, sessionID string) (*LeagueSession, error) {
 	leagueID, err := s.resolveSingleLeagueID(ctx)
 	if err != nil {
 		return nil, err
 	}
 
-	session, err := s.repo.GetSessionByID(ctx, leagueID, leagueSessionID)
+	session, err := s.repo.GetSessionByID(ctx, leagueID, sessionID)
 	return session, handler.MapFeatureError(err, leagueSessionErrorMappings)
 }
 
@@ -128,7 +126,7 @@ func (s *service) CreateSession(ctx context.Context, params CreateLeagueSessionS
 
 // UpdateSessionByID validates the merged result, not just the supplied fields: a PATCH
 // that moves only ends_on can still put it before the stored starts_on.
-func (s *service) UpdateSessionByID(ctx context.Context, leagueSessionID string, params UpdateLeagueSessionServiceParams) (*LeagueSession, error) {
+func (s *service) UpdateSessionByID(ctx context.Context, sessionID string, params UpdateLeagueSessionServiceParams) (*LeagueSession, error) {
 	if params == (UpdateLeagueSessionServiceParams{}) {
 		return nil, handler.ErrorWithMessage(handler.CodeValidationFailed, "supply at least one of name, session_type, season_year, starts_on, ends_on, status or is_active", nil)
 	}
@@ -142,7 +140,7 @@ func (s *service) UpdateSessionByID(ctx context.Context, leagueSessionID string,
 		return nil, err
 	}
 
-	current, err := s.repo.GetSessionByID(ctx, leagueID, leagueSessionID)
+	current, err := s.repo.GetSessionByID(ctx, leagueID, sessionID)
 	if err != nil {
 		return nil, handler.MapFeatureError(err, leagueSessionErrorMappings)
 	}
@@ -150,33 +148,12 @@ func (s *service) UpdateSessionByID(ctx context.Context, leagueSessionID string,
 		return nil, err
 	}
 
-	session, err := s.repo.UpdateSession(ctx, leagueID, leagueSessionID, params)
+	session, err := s.repo.UpdateSession(ctx, leagueID, sessionID, params)
 	return session, handler.MapFeatureError(err, leagueSessionErrorMappings)
 }
 
-func (s *service) DeleteSessionByID(ctx context.Context, leagueSessionID string) error {
-	leagueID, err := s.resolveSingleLeagueID(ctx)
-	if err != nil {
-		return err
-	}
-
-	err = s.repo.SoftDeleteSession(ctx, leagueID, leagueSessionID)
-	return handler.MapFeatureError(err, leagueSessionErrorMappings)
-}
-
-func (s *service) PermanentDeleteSession(ctx context.Context, leagueSessionID string) error {
-	leagueID, err := s.resolveSingleLeagueID(ctx)
-	if err != nil {
-		return err
-	}
-
-	err = s.repo.PermanentDeleteSession(ctx, leagueID, leagueSessionID)
-	return handler.MapFeatureError(err, leagueSessionErrorMappings)
-}
-
 // BulkSoftDeleteSessions soft-deletes the sessions in one statement, best effort: a session
-// that cannot be deleted is reported with the error DeleteSessionByID would return, and
-// the rest still are.
+// that cannot be deleted is reported with its error, and the rest still are.
 func (s *service) BulkSoftDeleteSessions(ctx context.Context, ids []string) (*BulkDeleteLeagueSessionsResult, error) {
 	ids, err := normaliseBulkLeagueSessionIDs(ids)
 	if err != nil {
@@ -195,8 +172,7 @@ func (s *service) BulkSoftDeleteSessions(ctx context.Context, ids []string) (*Bu
 }
 
 // BulkPermanentDeleteSessions permanently deletes the soft-deleted sessions that home no
-// shared team, best effort, each failure being the error PermanentDeleteSession would
-// return.
+// shared team, best effort, each failure being reported with its error.
 func (s *service) BulkPermanentDeleteSessions(ctx context.Context, ids []string) (*BulkDeleteLeagueSessionsResult, error) {
 	ids, err := normaliseBulkLeagueSessionIDs(ids)
 	if err != nil {
@@ -214,8 +190,7 @@ func (s *service) BulkPermanentDeleteSessions(ctx context.Context, ids []string)
 	return withLeagueSessionAPIErrors(result), nil
 }
 
-// withLeagueSessionAPIErrors turns each failure's repository sentinel into the API error
-// the single delete serves for it.
+// withLeagueSessionAPIErrors turns each failure's repository sentinel into its API error.
 func withLeagueSessionAPIErrors(result *BulkDeleteLeagueSessionsResult) *BulkDeleteLeagueSessionsResult {
 	for i := range result.Failures {
 		result.Failures[i].Err = handler.MapFeatureError(result.Failures[i].Err, leagueSessionErrorMappings)
@@ -253,13 +228,13 @@ func normaliseBulkLeagueSessionIDs(ids []string) ([]string, error) {
 	return unique, nil
 }
 
-func (s *service) ListSessionWeeks(ctx context.Context, leagueSessionID string) ([]LeagueSessionWeek, error) {
+func (s *service) ListSessionWeeks(ctx context.Context, sessionID string) ([]LeagueSessionWeek, error) {
 	leagueID, err := s.resolveSingleLeagueID(ctx)
 	if err != nil {
 		return nil, err
 	}
 
-	weeks, err := s.repo.ListSessionWeeks(ctx, leagueID, leagueSessionID)
+	weeks, err := s.repo.ListSessionWeeks(ctx, leagueID, sessionID)
 	return weeks, handler.MapFeatureError(err, leagueSessionErrorMappings)
 }
 

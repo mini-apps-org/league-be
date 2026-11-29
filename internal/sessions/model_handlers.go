@@ -33,7 +33,7 @@ type BulkDeleteLeagueSessionsRequest struct {
 }
 
 // BulkDeleteLeagueSessionsResponse lists every requested session once: deleted, or failed
-// with the error the single delete would have returned.
+// with the code and message of why it stayed.
 type BulkDeleteLeagueSessionsResponse struct {
 	DeletedIDs []string                                 `json:"deleted_ids"`
 	Failed     []BulkDeleteLeagueSessionFailureResponse `json:"failed"`
@@ -104,7 +104,7 @@ func newBulkDeleteLeagueSessionsResponse(result BulkDeleteLeagueSessionsResult) 
 	for _, failure := range result.Failures {
 		apiErr := handler.AsAPIError(failure.Err)
 		failed = append(failed, BulkDeleteLeagueSessionFailureResponse{
-			ID:      failure.LeagueSessionID,
+			ID:      failure.SessionID,
 			Code:    apiErr.Code,
 			Message: apiErr.Message,
 		})

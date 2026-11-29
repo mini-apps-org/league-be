@@ -124,9 +124,8 @@ type BulkDeleteLeagueSessionsResult struct {
 	Failures   []BulkDeleteLeagueSessionFailure
 }
 
-// BulkDeleteLeagueSessionFailure is one session a bulk delete could not delete. Err is what
-// the single delete would have returned for it.
+// BulkDeleteLeagueSessionFailure is one session a bulk delete could not delete, and why.
 type BulkDeleteLeagueSessionFailure struct {
-	LeagueSessionID string
-	Err             error
+	SessionID string
+	Err       error
 }

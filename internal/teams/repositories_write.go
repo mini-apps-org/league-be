@@ -1,7 +1,7 @@
 package teams
 
 // Writes: create, update, soft and permanent delete, division entries and roster changes.
-// A constraint a write trips is mapped to its sentinel by constraintError.
+// A constraint a write trips is mapped to its sentinel by handler.ConstraintError.
 
 import (
 	"context"
@@ -9,9 +9,9 @@ import (
 	"fmt"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/nguyentanvinh/league-be/internal/platform/db"
+	"github.com/nguyentanvinh/league-be/internal/platform/handler"
 	"github.com/nguyentanvinh/league-be/internal/platform/handler/repo"
 )
 
@@ -68,7 +68,7 @@ RETURNING ` + teamColumns
 		_, err = tx.Exec(ctx, enterDivisionQuery, enterDivisionArgs...)
 		return err
 	})
-	if sentinel := constraintError(err); sentinel != nil {
+	if sentinel := handler.ConstraintError(err, constraintErrors); sentinel != nil {
 		return nil, sentinel
 	}
 	if err != nil {
@@ -101,7 +101,7 @@ RETURNING ` + teamColumns
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrTeamNotFound
 	}
-	if sentinel := constraintError(err); sentinel != nil {
+	if sentinel := handler.ConstraintError(err, constraintErrors); sentinel != nil {
 		return nil, sentinel
 	}
 	if err != nil {
@@ -155,7 +155,7 @@ func (r *repository) PermanentDeleteTeam(ctx context.Context, id string) error {
 	}
 
 	tag, err := r.conn(ctx).Exec(ctx, query, args...)
-	if sentinel := constraintError(err); sentinel != nil {
+	if sentinel := handler.ConstraintError(err, constraintErrors); sentinel != nil {
 		return sentinel
 	}
 	if err != nil {
@@ -282,7 +282,7 @@ LEFT JOIN teams t ON t.id = requested.id`
 	})
 	// Only a fixture written between the NOT EXISTS and the DELETE reaches the foreign keys:
 	// the whole batch then fails as ErrTeamHasMatches.
-	if sentinel := constraintError(err); sentinel != nil {
+	if sentinel := handler.ConstraintError(err, constraintErrors); sentinel != nil {
 		return nil, sentinel
 	}
 	if err != nil {
@@ -335,7 +335,7 @@ RETURNING ` + divisionTeamColumns
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrTeamNotFound
 	}
-	if sentinel := constraintError(err); sentinel != nil {
+	if sentinel := handler.ConstraintError(err, constraintErrors); sentinel != nil {
 		return nil, sentinel
 	}
 	if err != nil {
@@ -354,7 +354,7 @@ func (r *repository) RemoveDivisionTeam(ctx context.Context, divisionID, teamID 
 	}
 
 	tag, err := r.conn(ctx).Exec(ctx, query, args...)
-	if sentinel := constraintError(err); sentinel != nil {
+	if sentinel := handler.ConstraintError(err, constraintErrors); sentinel != nil {
 		return sentinel
 	}
 	if err != nil {
@@ -414,7 +414,7 @@ WHERE EXISTS (SELECT 1 FROM teams WHERE id = $2 AND NOT is_deleted)`
 	}
 
 	tag, err := conn.Exec(ctx, query, args...)
-	if sentinel := constraintError(err); sentinel != nil {
+	if sentinel := handler.ConstraintError(err, constraintErrors); sentinel != nil {
 		return sentinel
 	}
 	if err != nil {
@@ -449,14 +449,4 @@ WHERE division_id = $1
 		return ErrRosterPlayerNotFound
 	}
 	return nil
-}
-
-// constraintError returns the sentinel for the constraint err violated, or nil when err
-// is not a violation this package knows.
-func constraintError(err error) error {
-	var pgErr *pgconn.PgError
-	if !errors.As(err, &pgErr) {
-		return nil
-	}
-	return constraintErrors[pgErr.ConstraintName]
 }

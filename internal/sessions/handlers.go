@@ -215,63 +215,8 @@ func (h *Handler) UpdateSessionByID(w http.ResponseWriter, r *http.Request) {
 	h.ReturnWithJSON(w, http.StatusOK, handler.SuccessResponse[LeagueSessionResponse]{Data: newLeagueSessionResponse(*session)})
 }
 
-// @Summary		Delete a league session
-// @Description	Soft delete: the session is hidden from every read and stops being active. Its divisions, teams and matches are kept. Remove it for good with DELETE /sessions/{id}/permanent.
-// @Tags			sessions
-// @Produce		json
-// @Param			id	path	string	true	"league session id (uuid)"
-// @Success		204	"deleted"
-// @Failure		400	{object}	handler.ErrorResponse	"400001 VALIDATION_FAILED"
-// @Failure		401	{object}	handler.ErrorResponse	"401001 SESSION_COOKIE_ABSENT | 401002 SESSION_INVALID"
-// @Failure		403	{object}	handler.ErrorResponse	"403001 CSRF_COOKIE_ABSENT | 403002 CSRF_TOKEN_MISMATCH | 403005 PERMISSION_DENIED"
-// @Failure		404	{object}	handler.ErrorResponse	"404001 NOT_FOUND"
-// @Security		CSRFToken
-// @Router			/sessions/{id} [delete]
-func (h *Handler) DeleteSessionByID(w http.ResponseWriter, r *http.Request) {
-	id, err := handler.ParsePathUUID(r, "id")
-	if err != nil {
-		h.ReturnWithError(w, r, err)
-		return
-	}
-
-	if err := h.service.DeleteSessionByID(r.Context(), id); err != nil {
-		h.ReturnWithError(w, r, err)
-		return
-	}
-
-	h.ReturnWithJSON(w, http.StatusNoContent, nil)
-}
-
-// @Summary		Permanently delete a league session
-// @Description	Only a session already deleted with DELETE /sessions/{id}. Cascades to the session's divisions, the teams created in them, and their matches, including submitted results. Cannot be undone. Refused with 409 while a team created in this session also plays in another session, since the cascade would remove it from that session too.
-// @Tags			sessions
-// @Produce		json
-// @Param			id	path	string	true	"league session id (uuid)"
-// @Success		204	"permanently deleted"
-// @Failure		400	{object}	handler.ErrorResponse	"400001 VALIDATION_FAILED"
-// @Failure		401	{object}	handler.ErrorResponse	"401001 SESSION_COOKIE_ABSENT | 401002 SESSION_INVALID"
-// @Failure		403	{object}	handler.ErrorResponse	"403001 CSRF_COOKIE_ABSENT | 403002 CSRF_TOKEN_MISMATCH | 403005 PERMISSION_DENIED"
-// @Failure		404	{object}	handler.ErrorResponse	"404001 NOT_FOUND"
-// @Failure		409	{object}	handler.ErrorResponse	"409001 CONFLICT (not deleted yet, or a team created here plays in another session)"
-// @Security		CSRFToken
-// @Router			/sessions/{id}/permanent [delete]
-func (h *Handler) PermanentDeleteSession(w http.ResponseWriter, r *http.Request) {
-	id, err := handler.ParsePathUUID(r, "id")
-	if err != nil {
-		h.ReturnWithError(w, r, err)
-		return
-	}
-
-	if err := h.service.PermanentDeleteSession(r.Context(), id); err != nil {
-		h.ReturnWithError(w, r, err)
-		return
-	}
-
-	h.ReturnWithJSON(w, http.StatusNoContent, nil)
-}
-
 // @Summary		Soft-delete several league sessions
-// @Description	Best effort, in one statement: every live session in `ids` is soft-deleted, as DELETE /sessions/{id} does. A session that cannot be deleted is listed in `failed` with the code and message the single delete returns (404001 missing or already deleted); the others are still deleted. Always 200 once the request itself is valid. 1-100 ids; repeats are ignored.
+// @Description	Best effort, in one statement: every live session in `ids` is hidden from every read and stops being active; its divisions, teams and matches are kept. A session that cannot be deleted is listed in `failed` (404001 missing or already deleted); the others are still deleted. Always 200 once the request itself is valid. 1-100 ids; repeats are ignored.
 // @Tags			sessions
 // @Accept			json
 // @Produce		json
@@ -299,7 +244,7 @@ func (h *Handler) BulkSoftDeleteSessions(w http.ResponseWriter, r *http.Request)
 }
 
 // @Summary		Permanently delete several league sessions
-// @Description	Best effort, in one transaction: every session in `ids` that is soft-deleted and homes no team playing in another session is removed, as DELETE /sessions/{id}/permanent does, cascade included. A session that cannot be deleted is listed in `failed` (404001 missing, 409001 not deleted yet or a team created there plays in another session); the others are still deleted. Always 200 once the request itself is valid. 1-100 ids; repeats are ignored. Cannot be undone.
+// @Description	Best effort, in one transaction: every session in `ids` that is soft-deleted and homes no team playing in another session is removed, with its divisions, the teams created in them, and their matches, including submitted results. A session that cannot be deleted is listed in `failed` (404001 missing, 409001 not deleted yet or a team created there plays in another session); the others are still deleted. Always 200 once the request itself is valid. 1-100 ids; repeats are ignored. Cannot be undone.
 // @Tags			sessions
 // @Accept			json
 // @Produce		json

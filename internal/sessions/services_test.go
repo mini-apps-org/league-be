@@ -16,8 +16,8 @@ import (
 )
 
 const (
-	testLeagueID        = "00000000-0000-4000-8000-000000000001"
-	testLeagueSessionID = "00000000-0000-4000-8000-000000000002"
+	testLeagueID  = "00000000-0000-4000-8000-000000000001"
+	testSessionID = "00000000-0000-4000-8000-000000000002"
 )
 
 var testLogger = slog.New(slog.DiscardHandler)
@@ -30,13 +30,13 @@ type fakeRepository struct {
 	writeErr         error
 	created          *CreateLeagueSessionServiceParams
 	updated          *UpdateLeagueSessionServiceParams
-	softDeleted      bool
-	permanentDeleted bool
 	listed           []LeagueSession
 	listedParams     *ListLeagueSessionsServiceParams
 	counted          bool
 	bulkCalledIDs    []string
 	bulkFailures     map[string]error
+	softDeleted      bool
+	permanentDeleted bool
 }
 
 func (f *fakeRepository) bulkDelete(ids []string) (*BulkDeleteLeagueSessionsResult, error) {
@@ -54,10 +54,12 @@ func (f *fakeRepository) bulkDelete(ids []string) (*BulkDeleteLeagueSessionsResu
 }
 
 func (f *fakeRepository) BulkSoftDeleteSessions(_ context.Context, _ string, ids []string) (*BulkDeleteLeagueSessionsResult, error) {
+	f.softDeleted = true
 	return f.bulkDelete(ids)
 }
 
 func (f *fakeRepository) BulkPermanentDeleteSessions(_ context.Context, _ string, ids []string) (*BulkDeleteLeagueSessionsResult, error) {
+	f.permanentDeleted = true
 	return f.bulkDelete(ids)
 }
 
@@ -79,11 +81,11 @@ func (f *fakeRepository) GetDefaultLeagueID(context.Context) (string, error) {
 }
 
 func (f *fakeRepository) GetSessionByID(_ context.Context, leagueID, id string) (*LeagueSession, error) {
-	if leagueID != testLeagueID || id != testLeagueSessionID {
+	if leagueID != testLeagueID || id != testSessionID {
 		return nil, ErrLeagueSessionNotFound
 	}
 	return &LeagueSession{
-		ID:          testLeagueSessionID,
+		ID:          testSessionID,
 		LeagueID:    testLeagueID,
 		Name:        "Fall 2026",
 		SessionType: LeagueSessionTypeFall,
@@ -108,22 +110,6 @@ func (f *fakeRepository) UpdateSession(_ context.Context, _, id string, params U
 	}
 	f.updated = &params
 	return &LeagueSession{ID: id}, nil
-}
-
-func (f *fakeRepository) SoftDeleteSession(context.Context, string, string) error {
-	if f.writeErr != nil {
-		return f.writeErr
-	}
-	f.softDeleted = true
-	return nil
-}
-
-func (f *fakeRepository) PermanentDeleteSession(context.Context, string, string) error {
-	if f.writeErr != nil {
-		return f.writeErr
-	}
-	f.permanentDeleted = true
-	return nil
 }
 
 func testDate(value string) time.Time {
@@ -230,12 +216,12 @@ func TestUpdateLeagueSessionValidatesMergedResult(t *testing.T) {
 		params   UpdateLeagueSessionServiceParams
 		wantCode handler.ErrorCode
 	}{
-		{"empty patch", testLeagueSessionID, UpdateLeagueSessionServiceParams{}, handler.CodeValidationFailed},
-		{"ends_on before stored starts_on", testLeagueSessionID, UpdateLeagueSessionServiceParams{EndsOn: &earlyEnd}, handler.CodeValidationFailed},
-		{"starts_on after stored ends_on", testLeagueSessionID, UpdateLeagueSessionServiceParams{StartsOn: &lateStart}, handler.CodeValidationFailed},
-		{"ends_on on stored starts_on", testLeagueSessionID, UpdateLeagueSessionServiceParams{EndsOn: &sameDayEnd}, 0},
-		{"name too short after trim", testLeagueSessionID, UpdateLeagueSessionServiceParams{Name: &shortName}, handler.CodeValidationFailed},
-		{"rename", testLeagueSessionID, UpdateLeagueSessionServiceParams{Name: &newName}, 0},
+		{"empty patch", testSessionID, UpdateLeagueSessionServiceParams{}, handler.CodeValidationFailed},
+		{"ends_on before stored starts_on", testSessionID, UpdateLeagueSessionServiceParams{EndsOn: &earlyEnd}, handler.CodeValidationFailed},
+		{"starts_on after stored ends_on", testSessionID, UpdateLeagueSessionServiceParams{StartsOn: &lateStart}, handler.CodeValidationFailed},
+		{"ends_on on stored starts_on", testSessionID, UpdateLeagueSessionServiceParams{EndsOn: &sameDayEnd}, 0},
+		{"name too short after trim", testSessionID, UpdateLeagueSessionServiceParams{Name: &shortName}, handler.CodeValidationFailed},
+		{"rename", testSessionID, UpdateLeagueSessionServiceParams{Name: &newName}, 0},
 		{"missing session", "00000000-0000-4000-8000-0000000000ff", UpdateLeagueSessionServiceParams{Name: &newName}, handler.CodeNotFound},
 	}
 
@@ -299,7 +285,7 @@ func TestLeagueSessionErrorMapping(t *testing.T) {
 		t.Run(tt.sentinel.Error(), func(t *testing.T) {
 			repo := &fakeRepository{writeErr: fmt.Errorf("wrapped: %w", tt.sentinel)}
 
-			err := NewService(repo, testLogger).PermanentDeleteSession(context.Background(), testLeagueSessionID)
+			_, err := NewService(repo, testLogger).BulkPermanentDeleteSessions(context.Background(), []string{testSessionID})
 
 			apiErr := handler.AsAPIError(err)
 			if apiErr.Code != tt.wantCode || apiErr.Status() != tt.wantStatus {
@@ -345,20 +331,18 @@ func TestConstraintErrorMapsByName(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := constraintError(tt.err); !errors.Is(got, tt.wantTarget) || (tt.wantTarget == nil && got != nil) {
-				t.Errorf("constraintError = %v, want %v", got, tt.wantTarget)
+			if got := handler.ConstraintError(tt.err, constraintErrors); !errors.Is(got, tt.wantTarget) || (tt.wantTarget == nil && got != nil) {
+				t.Errorf("ConstraintError = %v, want %v", got, tt.wantTarget)
 			}
 		})
 	}
 }
 
-// The two deletes must reach different repository calls: DELETE /sessions/{id} wired to the
+// The two deletes must reach different repository calls: DELETE /sessions wired to the
 // permanent delete would cascade a session's divisions, teams and results on the first click.
-func TestDeleteLeagueSessionRoutesToTheRightDelete(t *testing.T) {
+func TestDeleteLeagueSessionsRoutesToTheRightDelete(t *testing.T) {
 	repo := &fakeRepository{}
-	service := NewService(repo, testLogger)
-
-	if err := service.DeleteSessionByID(context.Background(), testLeagueSessionID); err != nil {
+	if _, err := NewService(repo, testLogger).BulkSoftDeleteSessions(context.Background(), []string{testSessionID}); err != nil {
 		t.Fatal(err)
 	}
 	if !repo.softDeleted || repo.permanentDeleted {
@@ -366,7 +350,7 @@ func TestDeleteLeagueSessionRoutesToTheRightDelete(t *testing.T) {
 	}
 
 	repo = &fakeRepository{}
-	if err := NewService(repo, testLogger).PermanentDeleteSession(context.Background(), testLeagueSessionID); err != nil {
+	if _, err := NewService(repo, testLogger).BulkPermanentDeleteSessions(context.Background(), []string{testSessionID}); err != nil {
 		t.Fatal(err)
 	}
 	if repo.softDeleted || !repo.permanentDeleted {
@@ -491,11 +475,11 @@ func TestBulkDeleteLeagueSessionsRequestIsValidated(t *testing.T) {
 		wantReached int
 	}{
 		{"no ids", nil, handler.CodeValidationFailed, 0},
-		{"one not a uuid", []string{testLeagueSessionID, "abc"}, handler.CodeValidationFailed, 0},
+		{"one not a uuid", []string{testSessionID, "abc"}, handler.CodeValidationFailed, 0},
 		{"over the limit", uniqueIDs(maxBulkLeagueSessionIDs + 1), handler.CodeValidationFailed, 0},
 		{"at the limit", uniqueIDs(maxBulkLeagueSessionIDs), 0, maxBulkLeagueSessionIDs},
 		{"repeats count once", append(uniqueIDs(maxBulkLeagueSessionIDs), uniqueIDs(maxBulkLeagueSessionIDs)...), 0, maxBulkLeagueSessionIDs},
-		{"a repeat in upper case counts once", []string{testLeagueSessionID, strings.ToUpper(testLeagueSessionID)}, 0, 1},
+		{"a repeat in upper case counts once", []string{testSessionID, strings.ToUpper(testSessionID)}, 0, 1},
 	}
 
 	for _, tt := range tests {
@@ -515,18 +499,18 @@ func TestBulkDeleteLeagueSessionsRequestIsValidated(t *testing.T) {
 	t.Run("ids reach the repository canonical", func(t *testing.T) {
 		repo := &fakeRepository{}
 		_, err := NewService(repo, testLogger).
-			BulkPermanentDeleteSessions(context.Background(), []string{strings.ToUpper(testLeagueSessionID), "{" + testLeagueID + "}"})
+			BulkPermanentDeleteSessions(context.Background(), []string{strings.ToUpper(testSessionID), "{" + testLeagueID + "}"})
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got, want := strings.Join(repo.bulkCalledIDs, ","), testLeagueSessionID+","+testLeagueID; got != want {
+		if got, want := strings.Join(repo.bulkCalledIDs, ","), testSessionID+","+testLeagueID; got != want {
 			t.Errorf("ids passed = %s, want %s", got, want)
 		}
 	})
 }
 
-// Best effort: a session that cannot be deleted is reported with the code the single
-// delete returns, and the others are still deleted. A failure of the statement itself
+// Best effort: a session that cannot be deleted is reported with its own code, and the
+// others are still deleted. A failure of the statement itself
 // fails the whole request, as a 500 without its cause.
 func TestBulkDeleteLeagueSessionsIsBestEffort(t *testing.T) {
 	const (
@@ -541,13 +525,13 @@ func TestBulkDeleteLeagueSessionsIsBestEffort(t *testing.T) {
 		sharedID:  ErrLeagueSessionHasSharedTeams,
 	}}
 	result, err := NewService(repo, testLogger).
-		BulkPermanentDeleteSessions(context.Background(), []string{missingID, testLeagueSessionID, liveID, sharedID})
+		BulkPermanentDeleteSessions(context.Background(), []string{missingID, testSessionID, liveID, sharedID})
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if len(result.DeletedIDs) != 1 || result.DeletedIDs[0] != testLeagueSessionID {
-		t.Errorf("deleted = %v, want only %s", result.DeletedIDs, testLeagueSessionID)
+	if len(result.DeletedIDs) != 1 || result.DeletedIDs[0] != testSessionID {
+		t.Errorf("deleted = %v, want only %s", result.DeletedIDs, testSessionID)
 	}
 	wantCodes := map[string]handler.ErrorCode{
 		missingID: handler.CodeNotFound,
@@ -566,7 +550,7 @@ func TestBulkDeleteLeagueSessionsIsBestEffort(t *testing.T) {
 
 	t.Run("statement failure fails the request", func(t *testing.T) {
 		repo := &fakeRepository{writeErr: errors.New("connection reset")}
-		_, err := NewService(repo, testLogger).BulkSoftDeleteSessions(context.Background(), []string{testLeagueSessionID})
+		_, err := NewService(repo, testLogger).BulkSoftDeleteSessions(context.Background(), []string{testSessionID})
 		if got := errorCode(err); got != handler.CodeInternal {
 			t.Errorf("code = %d, want %d", got, handler.CodeInternal)
 		}
@@ -582,13 +566,13 @@ func TestNewBulkDeleteLeagueSessionsResult(t *testing.T) {
 	if got := strings.Join(result.DeletedIDs, ","); got != "a,c" {
 		t.Errorf("deleted = %s, want a,c", got)
 	}
-	if len(result.Failures) != 1 || result.Failures[0].LeagueSessionID != "b" {
+	if len(result.Failures) != 1 || result.Failures[0].SessionID != "b" {
 		t.Errorf("failures = %+v, want only b", result.Failures)
 	}
 }
 
-// The single permanent delete and the bulk one decide from the same state, so a session
-// one refuses the other refuses with the same error.
+// Each reason a permanent delete leaves a session in place must reach the client as its own
+// error: a live session served as "has shared teams" sends the operator after the wrong fix.
 func TestLeagueSessionDeleteStateFailure(t *testing.T) {
 	tests := []struct {
 		name  string
