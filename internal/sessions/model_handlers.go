@@ -8,44 +8,44 @@ import (
 
 // The validate tags only mark the required fields in swagger; no validator reads them.
 // The service validates the body.
-type CreateLeagueSessionRequest struct {
-	Name        string               `json:"name" validate:"required" example:"Spring 2027" minLength:"3" maxLength:"60"`
-	SessionType LeagueSessionType    `json:"session_type" swaggertype:"string" validate:"required" enums:"SPRING,SUMMER,FALL" example:"SPRING"`
-	SeasonYear  int                  `json:"season_year" validate:"required" minimum:"2000" maximum:"2100" example:"2027"`
-	StartsOn    string               `json:"starts_on" validate:"required" format:"date" example:"2027-01-10"`
-	EndsOn      string               `json:"ends_on" validate:"required" format:"date" example:"2027-04-30"`
-	Status      *LeagueSessionStatus `json:"status,omitempty" swaggertype:"string" enums:"DRAFT,IN_PROGRESS,COMPLETE,CANCELLED" default:"DRAFT" example:"DRAFT"`
-	IsActive    *bool                `json:"is_active,omitempty" default:"false" example:"false"`
+type CreateSessionRequest struct {
+	Name        string         `json:"name" validate:"required" example:"Spring 2027" minLength:"3" maxLength:"60"`
+	SessionType SessionType    `json:"session_type" swaggertype:"string" validate:"required" enums:"SPRING,SUMMER,FALL" example:"SPRING"`
+	SeasonYear  int            `json:"season_year" validate:"required" minimum:"2000" maximum:"2100" example:"2027"`
+	StartsOn    string         `json:"starts_on" validate:"required" format:"date" example:"2027-01-10"`
+	EndsOn      string         `json:"ends_on" validate:"required" format:"date" example:"2027-04-30"`
+	Status      *SessionStatus `json:"status,omitempty" swaggertype:"string" enums:"DRAFT,IN_PROGRESS,COMPLETE,CANCELLED" default:"DRAFT" example:"DRAFT"`
+	IsActive    *bool          `json:"is_active,omitempty" default:"false" example:"false"`
 }
 
-type UpdateLeagueSessionRequest struct {
-	Name        *string              `json:"name,omitempty" example:"Spring 2027" minLength:"3" maxLength:"60"`
-	SessionType *LeagueSessionType   `json:"session_type,omitempty" swaggertype:"string" enums:"SPRING,SUMMER,FALL" example:"SPRING"`
-	SeasonYear  *int                 `json:"season_year,omitempty" minimum:"2000" maximum:"2100" example:"2027"`
-	StartsOn    *string              `json:"starts_on,omitempty" format:"date" example:"2027-01-10"`
-	EndsOn      *string              `json:"ends_on,omitempty" format:"date" example:"2027-04-30"`
-	Status      *LeagueSessionStatus `json:"status,omitempty" swaggertype:"string" enums:"DRAFT,IN_PROGRESS,COMPLETE,CANCELLED" example:"IN_PROGRESS"`
-	IsActive    *bool                `json:"is_active,omitempty" example:"true"`
+type UpdateSessionRequest struct {
+	Name        *string        `json:"name,omitempty" example:"Spring 2027" minLength:"3" maxLength:"60"`
+	SessionType *SessionType   `json:"session_type,omitempty" swaggertype:"string" enums:"SPRING,SUMMER,FALL" example:"SPRING"`
+	SeasonYear  *int           `json:"season_year,omitempty" minimum:"2000" maximum:"2100" example:"2027"`
+	StartsOn    *string        `json:"starts_on,omitempty" format:"date" example:"2027-01-10"`
+	EndsOn      *string        `json:"ends_on,omitempty" format:"date" example:"2027-04-30"`
+	Status      *SessionStatus `json:"status,omitempty" swaggertype:"string" enums:"DRAFT,IN_PROGRESS,COMPLETE,CANCELLED" example:"IN_PROGRESS"`
+	IsActive    *bool          `json:"is_active,omitempty" example:"true"`
 }
 
-type BulkDeleteLeagueSessionsRequest struct {
+type BulkDeleteSessionsRequest struct {
 	IDs []string `json:"ids" example:"5e8a2c1d-3b7f-4a90-8c6e-2d1f0b9a7e44"`
 }
 
-// BulkDeleteLeagueSessionsResponse lists every requested session once: deleted, or failed
+// BulkDeleteSessionsResponse lists every requested session once: deleted, or failed
 // with the code and message of why it stayed.
-type BulkDeleteLeagueSessionsResponse struct {
-	DeletedIDs []string                                 `json:"deleted_ids"`
-	Failed     []BulkDeleteLeagueSessionFailureResponse `json:"failed"`
+type BulkDeleteSessionsResponse struct {
+	DeletedIDs []string                           `json:"deleted_ids"`
+	Failed     []BulkDeleteSessionFailureResponse `json:"failed"`
 }
 
-type BulkDeleteLeagueSessionFailureResponse struct {
+type BulkDeleteSessionFailureResponse struct {
 	ID      string            `json:"id"`
 	Code    handler.ErrorCode `json:"code" example:"404001"`
 	Message string            `json:"message" example:"league session not found"`
 }
 
-type LeagueSessionResponse struct {
+type SessionResponse struct {
 	ID          string `json:"id" format:"uuid"`
 	LeagueID    string `json:"league_id" format:"uuid"`
 	Name        string `json:"name" example:"Fall 2026"`
@@ -63,15 +63,15 @@ type LeagueSessionResponse struct {
 	UpdatedAt           time.Time `json:"updated_at"`
 }
 
-type LeagueSessionWeekResponse struct {
+type SessionWeekResponse struct {
 	WeekNo           int       `json:"week_no" example:"1"`
 	MatchCount       int       `json:"match_count" example:"4"`
 	SubmittedCount   int       `json:"submitted_count" example:"3"`
 	FirstScheduledAt time.Time `json:"first_scheduled_at"`
 }
 
-func newLeagueSessionResponse(session LeagueSession) LeagueSessionResponse {
-	return LeagueSessionResponse{
+func newSessionResponse(session Session) SessionResponse {
+	return SessionResponse{
 		ID:                  session.ID,
 		LeagueID:            session.LeagueID,
 		Name:                session.Name,
@@ -88,8 +88,8 @@ func newLeagueSessionResponse(session LeagueSession) LeagueSessionResponse {
 	}
 }
 
-func newLeagueSessionWeekResponse(week LeagueSessionWeek) LeagueSessionWeekResponse {
-	return LeagueSessionWeekResponse{
+func newSessionWeekResponse(week SessionWeek) SessionWeekResponse {
+	return SessionWeekResponse{
 		WeekNo:           int(week.WeekNo),
 		MatchCount:       int(week.MatchCount),
 		SubmittedCount:   int(week.SubmittedCount),
@@ -97,17 +97,17 @@ func newLeagueSessionWeekResponse(week LeagueSessionWeek) LeagueSessionWeekRespo
 	}
 }
 
-// newBulkDeleteLeagueSessionsResponse serves each failure as its public code and message;
+// newBulkDeleteSessionsResponse serves each failure as its public code and message;
 // handler.AsAPIError turns an unclassified error into 500001 without its cause.
-func newBulkDeleteLeagueSessionsResponse(result BulkDeleteLeagueSessionsResult) BulkDeleteLeagueSessionsResponse {
-	failed := make([]BulkDeleteLeagueSessionFailureResponse, 0, len(result.Failures))
+func newBulkDeleteSessionsResponse(result BulkDeleteSessionsResult) BulkDeleteSessionsResponse {
+	failed := make([]BulkDeleteSessionFailureResponse, 0, len(result.Failures))
 	for _, failure := range result.Failures {
 		apiErr := handler.AsAPIError(failure.Err)
-		failed = append(failed, BulkDeleteLeagueSessionFailureResponse{
+		failed = append(failed, BulkDeleteSessionFailureResponse{
 			ID:      failure.SessionID,
 			Code:    apiErr.Code,
 			Message: apiErr.Message,
 		})
 	}
-	return BulkDeleteLeagueSessionsResponse{DeletedIDs: result.DeletedIDs, Failed: failed}
+	return BulkDeleteSessionsResponse{DeletedIDs: result.DeletedIDs, Failed: failed}
 }

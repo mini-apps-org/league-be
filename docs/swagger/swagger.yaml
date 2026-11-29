@@ -111,22 +111,22 @@ definitions:
         - $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.Metadata'
         description: lists only; nil for a single item
     type: object
-  github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-array_sessions_LeagueSessionResponse:
+  github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-array_sessions_SessionResponse:
     properties:
       data:
         items:
-          $ref: '#/definitions/sessions.LeagueSessionResponse'
+          $ref: '#/definitions/sessions.SessionResponse'
         type: array
       metadata:
         allOf:
         - $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.Metadata'
         description: lists only; nil for a single item
     type: object
-  github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-array_sessions_LeagueSessionWeekResponse:
+  github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-array_sessions_SessionWeekResponse:
     properties:
       data:
         items:
-          $ref: '#/definitions/sessions.LeagueSessionWeekResponse'
+          $ref: '#/definitions/sessions.SessionWeekResponse'
         type: array
       metadata:
         allOf:
@@ -182,19 +182,19 @@ definitions:
         - $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.Metadata'
         description: lists only; nil for a single item
     type: object
-  github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-sessions_BulkDeleteLeagueSessionsResponse:
+  github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-sessions_BulkDeleteSessionsResponse:
     properties:
       data:
-        $ref: '#/definitions/sessions.BulkDeleteLeagueSessionsResponse'
+        $ref: '#/definitions/sessions.BulkDeleteSessionsResponse'
       metadata:
         allOf:
         - $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.Metadata'
         description: lists only; nil for a single item
     type: object
-  github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-sessions_LeagueSessionResponse:
+  github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-sessions_SessionResponse:
     properties:
       data:
-        $ref: '#/definitions/sessions.LeagueSessionResponse'
+        $ref: '#/definitions/sessions.SessionResponse'
       metadata:
         allOf:
         - $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.Metadata'
@@ -309,7 +309,7 @@ definitions:
         example: Team Captain
         type: string
     type: object
-  sessions.BulkDeleteLeagueSessionFailureResponse:
+  sessions.BulkDeleteSessionFailureResponse:
     properties:
       code:
         allOf:
@@ -321,7 +321,7 @@ definitions:
         example: league session not found
         type: string
     type: object
-  sessions.BulkDeleteLeagueSessionsRequest:
+  sessions.BulkDeleteSessionsRequest:
     properties:
       ids:
         example:
@@ -330,7 +330,7 @@ definitions:
           type: string
         type: array
     type: object
-  sessions.BulkDeleteLeagueSessionsResponse:
+  sessions.BulkDeleteSessionsResponse:
     properties:
       deleted_ids:
         items:
@@ -338,10 +338,10 @@ definitions:
         type: array
       failed:
         items:
-          $ref: '#/definitions/sessions.BulkDeleteLeagueSessionFailureResponse'
+          $ref: '#/definitions/sessions.BulkDeleteSessionFailureResponse'
         type: array
     type: object
-  sessions.CreateLeagueSessionRequest:
+  sessions.CreateSessionRequest:
     properties:
       ends_on:
         example: "2027-04-30"
@@ -388,7 +388,7 @@ definitions:
     - session_type
     - starts_on
     type: object
-  sessions.LeagueSessionResponse:
+  sessions.SessionResponse:
     properties:
       created_at:
         type: string
@@ -441,7 +441,7 @@ definitions:
         example: 10
         type: integer
     type: object
-  sessions.LeagueSessionWeekResponse:
+  sessions.SessionWeekResponse:
     properties:
       first_scheduled_at:
         type: string
@@ -455,7 +455,7 @@ definitions:
         example: 1
         type: integer
     type: object
-  sessions.UpdateLeagueSessionRequest:
+  sessions.UpdateSessionRequest:
     properties:
       ends_on:
         example: "2027-04-30"
@@ -961,14 +961,14 @@ paths:
         name: body
         required: true
         schema:
-          $ref: '#/definitions/sessions.BulkDeleteLeagueSessionsRequest'
+          $ref: '#/definitions/sessions.BulkDeleteSessionsRequest'
       produces:
       - application/json
       responses:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-sessions_BulkDeleteLeagueSessionsResponse'
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-sessions_BulkDeleteSessionsResponse'
         "400":
           description: 400001 VALIDATION_FAILED (no ids, more than 100, or one is
             not a uuid)
@@ -1047,7 +1047,7 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-array_sessions_LeagueSessionResponse'
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-array_sessions_SessionResponse'
         "400":
           description: 400001 VALIDATION_FAILED
           schema:
@@ -1076,14 +1076,14 @@ paths:
         name: body
         required: true
         schema:
-          $ref: '#/definitions/sessions.CreateLeagueSessionRequest'
+          $ref: '#/definitions/sessions.CreateSessionRequest'
       produces:
       - application/json
       responses:
         "201":
           description: Created
           schema:
-            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-sessions_LeagueSessionResponse'
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-sessions_SessionResponse'
         "400":
           description: 400001 VALIDATION_FAILED
           schema:
@@ -1121,7 +1121,7 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-sessions_LeagueSessionResponse'
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-sessions_SessionResponse'
         "400":
           description: 400001 VALIDATION_FAILED
           schema:
@@ -1159,14 +1159,14 @@ paths:
         name: body
         required: true
         schema:
-          $ref: '#/definitions/sessions.UpdateLeagueSessionRequest'
+          $ref: '#/definitions/sessions.UpdateSessionRequest'
       produces:
       - application/json
       responses:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-sessions_LeagueSessionResponse'
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-sessions_SessionResponse'
         "400":
           description: 400001 VALIDATION_FAILED
           schema:
@@ -1210,7 +1210,7 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-array_sessions_LeagueSessionWeekResponse'
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-array_sessions_SessionWeekResponse'
         "400":
           description: 400001 VALIDATION_FAILED
           schema:
@@ -1247,14 +1247,14 @@ paths:
         name: body
         required: true
         schema:
-          $ref: '#/definitions/sessions.BulkDeleteLeagueSessionsRequest'
+          $ref: '#/definitions/sessions.BulkDeleteSessionsRequest'
       produces:
       - application/json
       responses:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-sessions_BulkDeleteLeagueSessionsResponse'
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-sessions_BulkDeleteSessionsResponse'
         "400":
           description: 400001 VALIDATION_FAILED (no ids, more than 100, or one is
             not a uuid)

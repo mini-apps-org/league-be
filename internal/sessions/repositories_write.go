@@ -16,21 +16,21 @@ import (
 // constraintErrors maps each constraint a write can trip, by its name in db/migrations,
 // to its sentinel.
 var constraintErrors = map[string]error{
-	"league_sessions_league_id_name_key":    ErrDuplicateLeagueSessionName,
-	"league_sessions_one_active_per_league": ErrLeagueSessionActiveConflict,
-	"league_sessions_check":                 ErrInvalidLeagueSession, // ends_on >= starts_on
-	"league_sessions_session_type_check":    ErrInvalidLeagueSession,
-	"league_sessions_status_check":          ErrInvalidLeagueSession,
+	"league_sessions_league_id_name_key":    ErrDuplicateSessionName,
+	"league_sessions_one_active_per_league": ErrSessionActiveConflict,
+	"league_sessions_check":                 ErrInvalidSession, // ends_on >= starts_on
+	"league_sessions_session_type_check":    ErrInvalidSession,
+	"league_sessions_status_check":          ErrInvalidSession,
 	// A delete that races a team entering another session's division: the cascade
 	// removes the team but not that division's fixtures, which still reference it.
-	"team_matches_home_division_team_fkey": ErrLeagueSessionHasSharedTeams,
-	"team_matches_away_division_team_fkey": ErrLeagueSessionHasSharedTeams,
+	"team_matches_home_division_team_fkey": ErrSessionHasSharedTeams,
+	"team_matches_away_division_team_fkey": ErrSessionHasSharedTeams,
 }
 
 // CreateSession deactivates the league's other sessions first when the new one is
 // active, in the same transaction: league_sessions_one_active_per_league would reject
 // the insert otherwise.
-func (r *repository) CreateSession(ctx context.Context, leagueID string, params CreateLeagueSessionServiceParams) (*LeagueSession, error) {
+func (r *repository) CreateSession(ctx context.Context, leagueID string, params CreateSessionServiceParams) (*Session, error) {
 	const query = `
 INSERT INTO league_sessions (league_id, name, session_type, season_year, starts_on, ends_on, status, is_active)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
@@ -46,10 +46,10 @@ RETURNING id`
 		params.IsActive,            // $8 is_active
 	}
 
-	var session *LeagueSession
+	var session *Session
 	err := pgx.BeginFunc(ctx, r.conn(ctx), func(tx pgx.Tx) error {
 		if params.IsActive {
-			if err := deactivateOtherLeagueSessions(ctx, tx, leagueID, nil); err != nil {
+			if err := deactivateOtherSessions(ctx, tx, leagueID, nil); err != nil {
 				return err
 			}
 		}
@@ -60,7 +60,7 @@ RETURNING id`
 		}
 
 		var err error
-		session, err = getLeagueSession(ctx, tx, leagueID, sessionID)
+		session, err = getSession(ctx, tx, leagueID, sessionID)
 		return err
 	})
 	if sentinel := handler.ConstraintError(err, constraintErrors); sentinel != nil {
@@ -75,7 +75,7 @@ RETURNING id`
 // UpdateSession applies a partial update: COALESCE leaves a column alone when its
 // argument is NULL. The service has already validated the merged result; the schema
 // checks catch a concurrent update that breaks it anyway.
-func (r *repository) UpdateSession(ctx context.Context, leagueID, sessionID string, params UpdateLeagueSessionServiceParams) (*LeagueSession, error) {
+func (r *repository) UpdateSession(ctx context.Context, leagueID, sessionID string, params UpdateSessionServiceParams) (*Session, error) {
 	const query = `
 UPDATE league_sessions SET
     name         = COALESCE($3, name),
@@ -99,10 +99,10 @@ WHERE league_id = $1 AND id = $2 AND NOT is_deleted`
 		params.IsActive,    // $9 is_active, NULL leaves it
 	}
 
-	var session *LeagueSession
+	var session *Session
 	err := pgx.BeginFunc(ctx, r.conn(ctx), func(tx pgx.Tx) error {
 		if params.IsActive != nil && *params.IsActive {
-			if err := deactivateOtherLeagueSessions(ctx, tx, leagueID, &sessionID); err != nil {
+			if err := deactivateOtherSessions(ctx, tx, leagueID, &sessionID); err != nil {
 				return err
 			}
 		}
@@ -113,14 +113,14 @@ WHERE league_id = $1 AND id = $2 AND NOT is_deleted`
 		}
 		if tag.RowsAffected() == 0 {
 			// Returned inside the transaction so the deactivation above rolls back.
-			return ErrLeagueSessionNotFound
+			return ErrSessionNotFound
 		}
 
-		session, err = getLeagueSession(ctx, tx, leagueID, sessionID)
+		session, err = getSession(ctx, tx, leagueID, sessionID)
 		return err
 	})
-	if errors.Is(err, ErrLeagueSessionNotFound) {
-		return nil, ErrLeagueSessionNotFound
+	if errors.Is(err, ErrSessionNotFound) {
+		return nil, ErrSessionNotFound
 	}
 	if sentinel := handler.ConstraintError(err, constraintErrors); sentinel != nil {
 		return nil, sentinel
@@ -131,9 +131,9 @@ WHERE league_id = $1 AND id = $2 AND NOT is_deleted`
 	return session, nil
 }
 
-// deactivateOtherLeagueSessions clears is_active on every session of the league except
+// deactivateOtherSessions clears is_active on every session of the league except
 // keepID; a nil keepID clears them all, since nothing IS DISTINCT FROM NULL fails.
-func deactivateOtherLeagueSessions(ctx context.Context, tx pgx.Tx, leagueID string, keepID *string) error {
+func deactivateOtherSessions(ctx context.Context, tx pgx.Tx, leagueID string, keepID *string) error {
 	const query = `
 UPDATE league_sessions SET
     is_active  = false,
@@ -150,11 +150,11 @@ WHERE league_id = $1 AND is_active AND id IS DISTINCT FROM $2`
 	return nil
 }
 
-// leagueSessionHomesSharedTeams is true for the session ls when it homes a team
+// sessionHomesSharedTeams is true for the session ls when it homes a team
 // (teams.division_id) that has also entered a division of another session. A permanent
 // delete refuses such a session: the cascade through teams.division_id would delete that
 // team from the other session too, roster included.
-const leagueSessionHomesSharedTeams = `EXISTS (
+const sessionHomesSharedTeams = `EXISTS (
     SELECT 1
     FROM teams t
     JOIN divisions home    ON home.id = t.division_id
@@ -163,9 +163,9 @@ const leagueSessionHomesSharedTeams = `EXISTS (
     WHERE home.season_id = ls.id AND other.season_id <> ls.id
 )`
 
-// leagueSessionDeleteState is what a bulk permanent delete reads to explain why a session
+// sessionDeleteState is what a bulk permanent delete reads to explain why a session
 // stayed.
-type leagueSessionDeleteState struct {
+type sessionDeleteState struct {
 	ID             string `db:"id"`
 	SessionExists  bool   `db:"session_exists"`
 	IsDeleted      bool   `db:"is_deleted"`
@@ -174,14 +174,14 @@ type leagueSessionDeleteState struct {
 
 // deleteFailure is the sentinel for a session in this state, or nil when it may be
 // deleted.
-func (state leagueSessionDeleteState) deleteFailure() error {
+func (state sessionDeleteState) deleteFailure() error {
 	switch {
 	case !state.SessionExists:
-		return ErrLeagueSessionNotFound
+		return ErrSessionNotFound
 	case !state.IsDeleted:
-		return ErrLeagueSessionNotSoftDeleted
+		return ErrSessionNotSoftDeleted
 	case state.HasSharedTeams:
-		return ErrLeagueSessionHasSharedTeams
+		return ErrSessionHasSharedTeams
 	default:
 		return nil
 	}
@@ -189,8 +189,8 @@ func (state leagueSessionDeleteState) deleteFailure() error {
 
 // BulkSoftDeleteSessions soft-deletes every live session of the league in ids, in one
 // statement. A requested session it did not delete was missing or already deleted:
-// ErrLeagueSessionNotFound. ids must be canonical uuids.
-func (r *repository) BulkSoftDeleteSessions(ctx context.Context, leagueID string, ids []string) (*BulkDeleteLeagueSessionsResult, error) {
+// ErrSessionNotFound. ids must be canonical uuids.
+func (r *repository) BulkSoftDeleteSessions(ctx context.Context, leagueID string, ids []string) (*BulkDeleteSessionsResult, error) {
 	const query = `
 UPDATE league_sessions SET
     is_deleted = true,
@@ -212,13 +212,13 @@ RETURNING id`
 		return nil, fmt.Errorf("sessions: bulk soft delete league sessions: %w", err)
 	}
 
-	return newBulkDeleteLeagueSessionsResult(ids, deletedIDs, func(string) error { return ErrLeagueSessionNotFound }), nil
+	return newBulkDeleteSessionsResult(ids, deletedIDs, func(string) error { return ErrSessionNotFound }), nil
 }
 
 // BulkPermanentDeleteSessions removes every soft-deleted session of the league in ids that
-// homes no shared team (see leagueSessionHomesSharedTeams), then reads why each other one
+// homes no shared team (see sessionHomesSharedTeams), then reads why each other one
 // stayed. Two statements in one transaction. ids must be canonical uuids.
-func (r *repository) BulkPermanentDeleteSessions(ctx context.Context, leagueID string, ids []string) (*BulkDeleteLeagueSessionsResult, error) {
+func (r *repository) BulkPermanentDeleteSessions(ctx context.Context, leagueID string, ids []string) (*BulkDeleteSessionsResult, error) {
 	// A session with shared teams is skipped here rather than left to the team_matches
 	// foreign keys: a violation aborts the whole statement, and with it every other session.
 	const deleteQuery = `
@@ -226,14 +226,14 @@ DELETE FROM league_sessions ls
 WHERE ls.league_id = $1
   AND ls.id = ANY($2::uuid[])
   AND ls.is_deleted
-  AND NOT ` + leagueSessionHomesSharedTeams + `
+  AND NOT ` + sessionHomesSharedTeams + `
 RETURNING ls.id`
 	const stateQuery = `
 SELECT
     requested.id                             AS id,
     ls.id IS NOT NULL                        AS session_exists,
     COALESCE(ls.is_deleted, false)           AS is_deleted,
-    ` + leagueSessionHomesSharedTeams + ` AS has_shared_teams
+    ` + sessionHomesSharedTeams + ` AS has_shared_teams
 FROM unnest($2::uuid[]) AS requested (id)
 LEFT JOIN league_sessions ls ON ls.id = requested.id AND ls.league_id = $1`
 	args := []any{
@@ -243,7 +243,7 @@ LEFT JOIN league_sessions ls ON ls.id = requested.id AND ls.league_id = $1`
 
 	var (
 		deletedIDs []string
-		states     = map[string]leagueSessionDeleteState{}
+		states     = map[string]sessionDeleteState{}
 	)
 	err := pgx.BeginFunc(ctx, r.conn(ctx), func(tx pgx.Tx) error {
 		rows, err := tx.Query(ctx, deleteQuery, args...)
@@ -258,7 +258,7 @@ LEFT JOIN league_sessions ls ON ls.id = requested.id AND ls.league_id = $1`
 		if err != nil {
 			return err
 		}
-		found, err := pgx.CollectRows(rows, pgx.RowToStructByName[leagueSessionDeleteState])
+		found, err := pgx.CollectRows(rows, pgx.RowToStructByName[sessionDeleteState])
 		if err != nil {
 			return err
 		}
@@ -268,7 +268,7 @@ LEFT JOIN league_sessions ls ON ls.id = requested.id AND ls.league_id = $1`
 		return nil
 	})
 	// Only a team entering another session between the NOT EXISTS and the cascade reaches
-	// the foreign keys: the whole batch then fails as ErrLeagueSessionHasSharedTeams.
+	// the foreign keys: the whole batch then fails as ErrSessionHasSharedTeams.
 	if sentinel := handler.ConstraintError(err, constraintErrors); sentinel != nil {
 		return nil, sentinel
 	}
@@ -276,32 +276,32 @@ LEFT JOIN league_sessions ls ON ls.id = requested.id AND ls.league_id = $1`
 		return nil, fmt.Errorf("sessions: bulk permanently delete league sessions: %w", err)
 	}
 
-	return newBulkDeleteLeagueSessionsResult(ids, deletedIDs, func(id string) error {
+	return newBulkDeleteSessionsResult(ids, deletedIDs, func(id string) error {
 		if failure := states[id].deleteFailure(); failure != nil {
 			return failure
 		}
 		// Deletable now but not when the DELETE ran: a session whose last shared team left
 		// in between. Retrying deletes it.
-		return ErrLeagueSessionHasSharedTeams
+		return ErrSessionHasSharedTeams
 	}), nil
 }
 
-// newBulkDeleteLeagueSessionsResult lists each requested id exactly once, in request
+// newBulkDeleteSessionsResult lists each requested id exactly once, in request
 // order: in DeletedIDs when the statement returned it, otherwise in Failures with
 // failureOf(id).
-func newBulkDeleteLeagueSessionsResult(requestedIDs, deletedIDs []string, failureOf func(id string) error) *BulkDeleteLeagueSessionsResult {
+func newBulkDeleteSessionsResult(requestedIDs, deletedIDs []string, failureOf func(id string) error) *BulkDeleteSessionsResult {
 	deleted := make(map[string]bool, len(deletedIDs))
 	for _, id := range deletedIDs {
 		deleted[id] = true
 	}
 
-	result := &BulkDeleteLeagueSessionsResult{DeletedIDs: []string{}, Failures: []BulkDeleteLeagueSessionFailure{}}
+	result := &BulkDeleteSessionsResult{DeletedIDs: []string{}, Failures: []BulkDeleteSessionFailure{}}
 	for _, id := range requestedIDs {
 		if deleted[id] {
 			result.DeletedIDs = append(result.DeletedIDs, id)
 			continue
 		}
-		result.Failures = append(result.Failures, BulkDeleteLeagueSessionFailure{SessionID: id, Err: failureOf(id)})
+		result.Failures = append(result.Failures, BulkDeleteSessionFailure{SessionID: id, Err: failureOf(id)})
 	}
 	return result
 }

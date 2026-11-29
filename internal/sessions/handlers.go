@@ -31,7 +31,7 @@ func NewHandler(cfg *config.Config, service Service) Handler {
 // @Param			sort			query		string	false	"sort order; a leading - sorts descending"	Enums(name, -name, starts_on, -starts_on, season_year, -season_year)	default(-starts_on)
 // @Param			limit			query		int		false	"rows per page, 1-200 (default 10)"
 // @Param			cursor			query		string	false	"metadata.next_cursor of the previous page"
-// @Success		200				{object}	handler.SuccessResponse[[]sessions.LeagueSessionResponse]
+// @Success		200				{object}	handler.SuccessResponse[[]sessions.SessionResponse]
 // @Failure		400				{object}	handler.ErrorResponse	"400001 VALIDATION_FAILED"
 // @Failure		401				{object}	handler.ErrorResponse	"401001 SESSION_COOKIE_ABSENT | 401002 SESSION_INVALID"
 // @Failure		403				{object}	handler.ErrorResponse	"403005 PERMISSION_DENIED"
@@ -39,7 +39,7 @@ func NewHandler(cfg *config.Config, service Service) Handler {
 func (h *Handler) ListSessions(w http.ResponseWriter, r *http.Request) {
 	query := r.URL.Query()
 
-	sort, err := parseLeagueSessionSort(query.Get("sort"))
+	sort, err := parseSessionSort(query.Get("sort"))
 	if err != nil {
 		h.ReturnWithError(w, r, err)
 		return
@@ -55,11 +55,11 @@ func (h *Handler) ListSessions(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	page, err := h.service.ListSessions(r.Context(), ListLeagueSessionsServiceParams{
+	page, err := h.service.ListSessions(r.Context(), ListSessionsServiceParams{
 		Query:       query.Get("q"),
-		SessionType: LeagueSessionType(query.Get("session_type")),
+		SessionType: SessionType(query.Get("session_type")),
 		SeasonYear:  seasonYear,
-		Status:      LeagueSessionStatus(query.Get("status")),
+		Status:      SessionStatus(query.Get("status")),
 		Sort:        sort,
 		Page:        model.CursorParams{Limit: limit, Cursor: query.Get("cursor")},
 	})
@@ -68,12 +68,12 @@ func (h *Handler) ListSessions(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	items := make([]LeagueSessionResponse, 0, len(page.Items))
+	items := make([]SessionResponse, 0, len(page.Items))
 	for _, session := range page.Items {
-		items = append(items, newLeagueSessionResponse(session))
+		items = append(items, newSessionResponse(session))
 	}
 
-	h.ReturnWithJSON(w, http.StatusOK, handler.SuccessResponse[[]LeagueSessionResponse]{
+	h.ReturnWithJSON(w, http.StatusOK, handler.SuccessResponse[[]SessionResponse]{
 		Data:     items,
 		Metadata: handler.NewPageMetadata(len(items), page.Total, page.NextCursor),
 	})
@@ -83,7 +83,7 @@ func (h *Handler) ListSessions(w http.ResponseWriter, r *http.Request) {
 // @Tags		sessions
 // @Produce	json
 // @Param		id	path		string	true	"league session id (uuid)"
-// @Success	200	{object}	handler.SuccessResponse[sessions.LeagueSessionResponse]
+// @Success	200	{object}	handler.SuccessResponse[sessions.SessionResponse]
 // @Failure	400	{object}	handler.ErrorResponse	"400001 VALIDATION_FAILED"
 // @Failure	401	{object}	handler.ErrorResponse	"401001 SESSION_COOKIE_ABSENT | 401002 SESSION_INVALID"
 // @Failure	403	{object}	handler.ErrorResponse	"403005 PERMISSION_DENIED"
@@ -102,7 +102,7 @@ func (h *Handler) GetSessionByID(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	h.ReturnWithJSON(w, http.StatusOK, handler.SuccessResponse[LeagueSessionResponse]{Data: newLeagueSessionResponse(*session)})
+	h.ReturnWithJSON(w, http.StatusOK, handler.SuccessResponse[SessionResponse]{Data: newSessionResponse(*session)})
 }
 
 // @Summary		Create a league session
@@ -110,8 +110,8 @@ func (h *Handler) GetSessionByID(w http.ResponseWriter, r *http.Request) {
 // @Tags			sessions
 // @Accept			json
 // @Produce		json
-// @Param			body	body		sessions.CreateLeagueSessionRequest	true	"league session to create"
-// @Success		201		{object}	handler.SuccessResponse[sessions.LeagueSessionResponse]
+// @Param			body	body		sessions.CreateSessionRequest	true	"league session to create"
+// @Success		201		{object}	handler.SuccessResponse[sessions.SessionResponse]
 // @Failure		400		{object}	handler.ErrorResponse	"400001 VALIDATION_FAILED"
 // @Failure		401		{object}	handler.ErrorResponse	"401001 SESSION_COOKIE_ABSENT | 401002 SESSION_INVALID"
 // @Failure		403		{object}	handler.ErrorResponse	"403001 CSRF_COOKIE_ABSENT | 403002 CSRF_TOKEN_MISMATCH | 403005 PERMISSION_DENIED"
@@ -119,24 +119,24 @@ func (h *Handler) GetSessionByID(w http.ResponseWriter, r *http.Request) {
 // @Security		CSRFToken
 // @Router			/sessions [post]
 func (h *Handler) CreateSession(w http.ResponseWriter, r *http.Request) {
-	var body CreateLeagueSessionRequest
+	var body CreateSessionRequest
 	if err := h.DecodeJSON(w, r, &body); err != nil {
 		h.ReturnWithError(w, r, handler.InvalidJSONBodyError(err))
 		return
 	}
 
-	startsOn, err := parseLeagueSessionDate("starts_on", body.StartsOn)
+	startsOn, err := parseSessionDate("starts_on", body.StartsOn)
 	if err != nil {
 		h.ReturnWithError(w, r, err)
 		return
 	}
-	endsOn, err := parseLeagueSessionDate("ends_on", body.EndsOn)
+	endsOn, err := parseSessionDate("ends_on", body.EndsOn)
 	if err != nil {
 		h.ReturnWithError(w, r, err)
 		return
 	}
 
-	params := CreateLeagueSessionServiceParams{
+	params := CreateSessionServiceParams{
 		Name:        body.Name,
 		SessionType: body.SessionType,
 		SeasonYear:  body.SeasonYear,
@@ -156,7 +156,7 @@ func (h *Handler) CreateSession(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	h.ReturnWithJSON(w, http.StatusCreated, handler.SuccessResponse[LeagueSessionResponse]{Data: newLeagueSessionResponse(*session)})
+	h.ReturnWithJSON(w, http.StatusCreated, handler.SuccessResponse[SessionResponse]{Data: newSessionResponse(*session)})
 }
 
 // @Summary		Update a league session
@@ -164,9 +164,9 @@ func (h *Handler) CreateSession(w http.ResponseWriter, r *http.Request) {
 // @Tags			sessions
 // @Accept			json
 // @Produce		json
-// @Param			id		path		string								true	"league session id (uuid)"
-// @Param			body	body		sessions.UpdateLeagueSessionRequest	true	"fields to change"
-// @Success		200		{object}	handler.SuccessResponse[sessions.LeagueSessionResponse]
+// @Param			id		path		string							true	"league session id (uuid)"
+// @Param			body	body		sessions.UpdateSessionRequest	true	"fields to change"
+// @Success		200		{object}	handler.SuccessResponse[sessions.SessionResponse]
 // @Failure		400		{object}	handler.ErrorResponse	"400001 VALIDATION_FAILED"
 // @Failure		401		{object}	handler.ErrorResponse	"401001 SESSION_COOKIE_ABSENT | 401002 SESSION_INVALID"
 // @Failure		403		{object}	handler.ErrorResponse	"403001 CSRF_COOKIE_ABSENT | 403002 CSRF_TOKEN_MISMATCH | 403005 PERMISSION_DENIED"
@@ -181,24 +181,24 @@ func (h *Handler) UpdateSessionByID(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var body UpdateLeagueSessionRequest
+	var body UpdateSessionRequest
 	if err := h.DecodeJSON(w, r, &body); err != nil {
 		h.ReturnWithError(w, r, handler.InvalidJSONBodyError(err))
 		return
 	}
 
-	startsOn, err := parseOptionalLeagueSessionDate("starts_on", body.StartsOn)
+	startsOn, err := parseOptionalSessionDate("starts_on", body.StartsOn)
 	if err != nil {
 		h.ReturnWithError(w, r, err)
 		return
 	}
-	endsOn, err := parseOptionalLeagueSessionDate("ends_on", body.EndsOn)
+	endsOn, err := parseOptionalSessionDate("ends_on", body.EndsOn)
 	if err != nil {
 		h.ReturnWithError(w, r, err)
 		return
 	}
 
-	session, err := h.service.UpdateSessionByID(r.Context(), id, UpdateLeagueSessionServiceParams{
+	session, err := h.service.UpdateSessionByID(r.Context(), id, UpdateSessionServiceParams{
 		Name:        body.Name,
 		SessionType: body.SessionType,
 		SeasonYear:  body.SeasonYear,
@@ -212,7 +212,7 @@ func (h *Handler) UpdateSessionByID(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	h.ReturnWithJSON(w, http.StatusOK, handler.SuccessResponse[LeagueSessionResponse]{Data: newLeagueSessionResponse(*session)})
+	h.ReturnWithJSON(w, http.StatusOK, handler.SuccessResponse[SessionResponse]{Data: newSessionResponse(*session)})
 }
 
 // @Summary		Soft-delete several league sessions
@@ -220,15 +220,15 @@ func (h *Handler) UpdateSessionByID(w http.ResponseWriter, r *http.Request) {
 // @Tags			sessions
 // @Accept			json
 // @Produce		json
-// @Param			body	body		sessions.BulkDeleteLeagueSessionsRequest	true	"league sessions to soft-delete"
-// @Success		200		{object}	handler.SuccessResponse[sessions.BulkDeleteLeagueSessionsResponse]
+// @Param			body	body		sessions.BulkDeleteSessionsRequest	true	"league sessions to soft-delete"
+// @Success		200		{object}	handler.SuccessResponse[sessions.BulkDeleteSessionsResponse]
 // @Failure		400		{object}	handler.ErrorResponse	"400001 VALIDATION_FAILED (no ids, more than 100, or one is not a uuid)"
 // @Failure		401		{object}	handler.ErrorResponse	"401001 SESSION_COOKIE_ABSENT | 401002 SESSION_INVALID"
 // @Failure		403		{object}	handler.ErrorResponse	"403001 CSRF_COOKIE_ABSENT | 403002 CSRF_TOKEN_MISMATCH | 403005 PERMISSION_DENIED"
 // @Security		CSRFToken
 // @Router			/sessions [delete]
 func (h *Handler) BulkSoftDeleteSessions(w http.ResponseWriter, r *http.Request) {
-	var body BulkDeleteLeagueSessionsRequest
+	var body BulkDeleteSessionsRequest
 	if err := h.DecodeJSON(w, r, &body); err != nil {
 		h.ReturnWithError(w, r, handler.InvalidJSONBodyError(err))
 		return
@@ -240,7 +240,7 @@ func (h *Handler) BulkSoftDeleteSessions(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	h.ReturnWithJSON(w, http.StatusOK, handler.SuccessResponse[BulkDeleteLeagueSessionsResponse]{Data: newBulkDeleteLeagueSessionsResponse(*result)})
+	h.ReturnWithJSON(w, http.StatusOK, handler.SuccessResponse[BulkDeleteSessionsResponse]{Data: newBulkDeleteSessionsResponse(*result)})
 }
 
 // @Summary		Permanently delete several league sessions
@@ -248,8 +248,8 @@ func (h *Handler) BulkSoftDeleteSessions(w http.ResponseWriter, r *http.Request)
 // @Tags			sessions
 // @Accept			json
 // @Produce		json
-// @Param			body	body		sessions.BulkDeleteLeagueSessionsRequest	true	"soft-deleted league sessions to remove"
-// @Success		200		{object}	handler.SuccessResponse[sessions.BulkDeleteLeagueSessionsResponse]
+// @Param			body	body		sessions.BulkDeleteSessionsRequest	true	"soft-deleted league sessions to remove"
+// @Success		200		{object}	handler.SuccessResponse[sessions.BulkDeleteSessionsResponse]
 // @Failure		400		{object}	handler.ErrorResponse	"400001 VALIDATION_FAILED (no ids, more than 100, or one is not a uuid)"
 // @Failure		401		{object}	handler.ErrorResponse	"401001 SESSION_COOKIE_ABSENT | 401002 SESSION_INVALID"
 // @Failure		403		{object}	handler.ErrorResponse	"403001 CSRF_COOKIE_ABSENT | 403002 CSRF_TOKEN_MISMATCH | 403005 PERMISSION_DENIED"
@@ -257,7 +257,7 @@ func (h *Handler) BulkSoftDeleteSessions(w http.ResponseWriter, r *http.Request)
 // @Security		CSRFToken
 // @Router			/sessions/permanent [delete]
 func (h *Handler) BulkPermanentDeleteSessions(w http.ResponseWriter, r *http.Request) {
-	var body BulkDeleteLeagueSessionsRequest
+	var body BulkDeleteSessionsRequest
 	if err := h.DecodeJSON(w, r, &body); err != nil {
 		h.ReturnWithError(w, r, handler.InvalidJSONBodyError(err))
 		return
@@ -269,7 +269,7 @@ func (h *Handler) BulkPermanentDeleteSessions(w http.ResponseWriter, r *http.Req
 		return
 	}
 
-	h.ReturnWithJSON(w, http.StatusOK, handler.SuccessResponse[BulkDeleteLeagueSessionsResponse]{Data: newBulkDeleteLeagueSessionsResponse(*result)})
+	h.ReturnWithJSON(w, http.StatusOK, handler.SuccessResponse[BulkDeleteSessionsResponse]{Data: newBulkDeleteSessionsResponse(*result)})
 }
 
 // @Summary		List a league session's weeks
@@ -277,7 +277,7 @@ func (h *Handler) BulkPermanentDeleteSessions(w http.ResponseWriter, r *http.Req
 // @Tags			sessions
 // @Produce		json
 // @Param			id	path		string	true	"league session id (uuid)"
-// @Success		200	{object}	handler.SuccessResponse[[]sessions.LeagueSessionWeekResponse]
+// @Success		200	{object}	handler.SuccessResponse[[]sessions.SessionWeekResponse]
 // @Failure		400	{object}	handler.ErrorResponse	"400001 VALIDATION_FAILED"
 // @Failure		401	{object}	handler.ErrorResponse	"401001 SESSION_COOKIE_ABSENT | 401002 SESSION_INVALID"
 // @Failure		403	{object}	handler.ErrorResponse	"403005 PERMISSION_DENIED"
@@ -296,24 +296,24 @@ func (h *Handler) ListSessionWeeks(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	items := make([]LeagueSessionWeekResponse, 0, len(weeks))
+	items := make([]SessionWeekResponse, 0, len(weeks))
 	for _, week := range weeks {
-		items = append(items, newLeagueSessionWeekResponse(week))
+		items = append(items, newSessionWeekResponse(week))
 	}
 
-	h.ReturnWithJSON(w, http.StatusOK, handler.SuccessResponse[[]LeagueSessionWeekResponse]{
+	h.ReturnWithJSON(w, http.StatusOK, handler.SuccessResponse[[]SessionWeekResponse]{
 		Data:     items,
 		Metadata: handler.NewMetadata(len(items)),
 	})
 }
 
-// parseLeagueSessionSort falls back to defaultLeagueSessionSort itself, because
+// parseSessionSort falls back to defaultSessionSort itself, because
 // model.ParseSort's default is always ascending.
-func parseLeagueSessionSort(raw string) (model.SortParams, error) {
+func parseSessionSort(raw string) (model.SortParams, error) {
 	if strings.TrimSpace(raw) == "" {
-		return defaultLeagueSessionSort, nil
+		return defaultSessionSort, nil
 	}
-	return model.ParseSort(raw, leagueSessionSortFields, defaultLeagueSessionSort.Field)
+	return model.ParseSort(raw, sessionSortFields, defaultSessionSort.Field)
 }
 
 func parseOptionalSeasonYear(raw string) (int, error) {
@@ -328,7 +328,7 @@ func parseOptionalSeasonYear(raw string) (int, error) {
 	return year, nil
 }
 
-func parseLeagueSessionDate(field, value string) (time.Time, error) {
+func parseSessionDate(field, value string) (time.Time, error) {
 	date, err := time.Parse(time.DateOnly, strings.TrimSpace(value))
 	if err != nil {
 		return time.Time{}, handler.ErrorWithMessage(handler.CodeValidationFailed, field+" must be a date as YYYY-MM-DD", err)
@@ -336,11 +336,11 @@ func parseLeagueSessionDate(field, value string) (time.Time, error) {
 	return date, nil
 }
 
-func parseOptionalLeagueSessionDate(field string, value *string) (*time.Time, error) {
+func parseOptionalSessionDate(field string, value *string) (*time.Time, error) {
 	if value == nil {
 		return nil, nil
 	}
-	date, err := parseLeagueSessionDate(field, *value)
+	date, err := parseSessionDate(field, *value)
 	if err != nil {
 		return nil, err
 	}

@@ -34,7 +34,7 @@ func (p grantedPermissions) GetPermissionCodesByUserID(context.Context, string) 
 // wrong feature or method would let a read-only user create or delete sessions, or lock
 // the operator out. Every request here is malformed so that, once past the permission
 // check, the handler answers 400 before reaching the database the test does not have.
-func TestLeagueSessionRoutesRequirePermissionForMethod(t *testing.T) {
+func TestSessionRoutesRequirePermissionForMethod(t *testing.T) {
 	routes := []struct {
 		method, path, body, permission string
 	}{
@@ -57,23 +57,23 @@ func TestLeagueSessionRoutesRequirePermissionForMethod(t *testing.T) {
 				}
 			}
 
-			if status, code := serveLeagueSessionRoute(t, grantedPermissions{route.permission}, route.method, route.path, route.body); status != http.StatusBadRequest {
+			if status, code := serveSessionRoute(t, grantedPermissions{route.permission}, route.method, route.path, route.body); status != http.StatusBadRequest {
 				t.Errorf("with %s: got %d/%d, want the handler's 400", route.permission, status, code)
 			}
-			if status, code := serveLeagueSessionRoute(t, grantedPermissions(others), route.method, route.path, route.body); code != handler.CodePermissionDenied {
+			if status, code := serveSessionRoute(t, grantedPermissions(others), route.method, route.path, route.body); code != handler.CodePermissionDenied {
 				t.Errorf("without %s: got %d/%d, want 403/%d", route.permission, status, code, handler.CodePermissionDenied)
 			}
 		})
 	}
 }
 
-func serveLeagueSessionRoute(t *testing.T, permissions grantedPermissions, method, path, body string) (int, handler.ErrorCode) {
+func serveSessionRoute(t *testing.T, permissions grantedPermissions, method, path, body string) (int, handler.ErrorCode) {
 	t.Helper()
 
 	router := &Router{Config: &config.Config{}, Logger: slog.New(slog.DiscardHandler)}
 	mw := middleware.New(router.Config, "csrf", signedInSession{}, permissions)
 	api := mux.NewRouter().PathPrefix(PrefixAPIV1).Subrouter()
-	router.registerLeagueSessionRoute(api, mw)
+	router.registerSessionRoute(api, mw)
 
 	recorder := httptest.NewRecorder()
 	api.ServeHTTP(recorder, httptest.NewRequest(method, PrefixAPIV1+path, strings.NewReader(body)))
@@ -88,7 +88,7 @@ func serveLeagueSessionRoute(t *testing.T, permissions grantedPermissions, metho
 func TestBulkSessionDeleteRoutesReachBulkHandlers(t *testing.T) {
 	router := &Router{Config: &config.Config{}, Logger: slog.New(slog.DiscardHandler)}
 	api := mux.NewRouter().PathPrefix(PrefixAPIV1).Subrouter()
-	router.registerLeagueSessionRoute(api, passThroughMiddleware{})
+	router.registerSessionRoute(api, passThroughMiddleware{})
 
 	for _, path := range []string{"/sessions", "/sessions/permanent"} {
 		t.Run(path, func(t *testing.T) {

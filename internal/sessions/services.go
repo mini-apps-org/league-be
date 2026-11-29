@@ -16,18 +16,18 @@ import (
 )
 
 const (
-	maxSearchQueryLength    = 100
-	maxBulkLeagueSessionIDs = 100
+	maxSearchQueryLength = 100
+	maxBulkSessionIDs    = 100
 )
 
 type Service interface {
-	ListSessions(ctx context.Context, params ListLeagueSessionsServiceParams) (*model.CursorResponse[LeagueSession], error)
-	GetSessionByID(ctx context.Context, sessionID string) (*LeagueSession, error)
-	CreateSession(ctx context.Context, params CreateLeagueSessionServiceParams) (*LeagueSession, error)
-	UpdateSessionByID(ctx context.Context, sessionID string, params UpdateLeagueSessionServiceParams) (*LeagueSession, error)
-	BulkSoftDeleteSessions(ctx context.Context, ids []string) (*BulkDeleteLeagueSessionsResult, error)
-	BulkPermanentDeleteSessions(ctx context.Context, ids []string) (*BulkDeleteLeagueSessionsResult, error)
-	ListSessionWeeks(ctx context.Context, sessionID string) ([]LeagueSessionWeek, error)
+	ListSessions(ctx context.Context, params ListSessionsServiceParams) (*model.CursorResponse[Session], error)
+	GetSessionByID(ctx context.Context, sessionID string) (*Session, error)
+	CreateSession(ctx context.Context, params CreateSessionServiceParams) (*Session, error)
+	UpdateSessionByID(ctx context.Context, sessionID string, params UpdateSessionServiceParams) (*Session, error)
+	BulkSoftDeleteSessions(ctx context.Context, ids []string) (*BulkDeleteSessionsResult, error)
+	BulkPermanentDeleteSessions(ctx context.Context, ids []string) (*BulkDeleteSessionsResult, error)
+	ListSessionWeeks(ctx context.Context, sessionID string) ([]SessionWeek, error)
 }
 
 type service struct {
@@ -39,13 +39,13 @@ func NewService(repo Repository, logger *slog.Logger) Service {
 	return &service{repo: repo, logger: logger.With(slog.String("component", "sessions.service"))}
 }
 
-func (s *service) ListSessions(ctx context.Context, params ListLeagueSessionsServiceParams) (*model.CursorResponse[LeagueSession], error) {
+func (s *service) ListSessions(ctx context.Context, params ListSessionsServiceParams) (*model.CursorResponse[Session], error) {
 	params.Query = strings.TrimSpace(params.Query)
 	if utf8.RuneCountInString(params.Query) > maxSearchQueryLength {
 		return nil, handler.ErrorWithMessage(handler.CodeValidationFailed, fmt.Sprintf("q must be at most %d characters", maxSearchQueryLength), nil)
 	}
 	if params.SessionType != "" {
-		if err := validateLeagueSessionType(params.SessionType); err != nil {
+		if err := validateSessionType(params.SessionType); err != nil {
 			return nil, err
 		}
 	}
@@ -55,11 +55,11 @@ func (s *service) ListSessions(ctx context.Context, params ListLeagueSessionsSer
 		}
 	}
 	if params.Status != "" {
-		if err := validateLeagueSessionStatus(params.Status); err != nil {
+		if err := validateSessionStatus(params.Status); err != nil {
 			return nil, err
 		}
 	}
-	if err := normaliseLeagueSessionPage(&params.Page, params.Sort); err != nil {
+	if err := normaliseSessionPage(&params.Page, params.Sort); err != nil {
 		return nil, err
 	}
 
@@ -72,39 +72,39 @@ func (s *service) ListSessions(ctx context.Context, params ListLeagueSessionsSer
 	if params.Page.After == nil {
 		count, err := s.repo.CountSessions(ctx, leagueID, params)
 		if err != nil {
-			return nil, handler.MapFeatureError(err, leagueSessionErrorMappings)
+			return nil, handler.MapFeatureError(err, sessionErrorMappings)
 		}
 		total = &count
 	}
 
 	sessions, err := s.repo.ListSessions(ctx, leagueID, params)
 	if err != nil {
-		return nil, handler.MapFeatureError(err, leagueSessionErrorMappings)
+		return nil, handler.MapFeatureError(err, sessionErrorMappings)
 	}
-	page := model.NewCursorResponse(sessions, params.Page.Limit, func(session LeagueSession) model.Cursor {
-		return model.Cursor{Sort: params.Sort.String(), LastValue: leagueSessionSortValue(session, params.Sort.Field), LastID: session.ID}
+	page := model.NewCursorResponse(sessions, params.Page.Limit, func(session Session) model.Cursor {
+		return model.Cursor{Sort: params.Sort.String(), LastValue: sessionSortValue(session, params.Sort.Field), LastID: session.ID}
 	})
 	page.Total = total
 	return page, nil
 }
 
-func (s *service) GetSessionByID(ctx context.Context, sessionID string) (*LeagueSession, error) {
+func (s *service) GetSessionByID(ctx context.Context, sessionID string) (*Session, error) {
 	leagueID, err := s.resolveSingleLeagueID(ctx)
 	if err != nil {
 		return nil, err
 	}
 
 	session, err := s.repo.GetSessionByID(ctx, leagueID, sessionID)
-	return session, handler.MapFeatureError(err, leagueSessionErrorMappings)
+	return session, handler.MapFeatureError(err, sessionErrorMappings)
 }
 
-func (s *service) CreateSession(ctx context.Context, params CreateLeagueSessionServiceParams) (*LeagueSession, error) {
+func (s *service) CreateSession(ctx context.Context, params CreateSessionServiceParams) (*Session, error) {
 	params.Name = strings.TrimSpace(params.Name)
 	if params.Status == "" {
-		params.Status = LeagueSessionStatusDraft
+		params.Status = SessionStatusDraft
 	}
 
-	if err := validateLeagueSession(leagueSessionFields{
+	if err := validateSession(sessionFields{
 		Name:        params.Name,
 		SessionType: params.SessionType,
 		SeasonYear:  params.SeasonYear,
@@ -121,13 +121,13 @@ func (s *service) CreateSession(ctx context.Context, params CreateLeagueSessionS
 	}
 
 	session, err := s.repo.CreateSession(ctx, leagueID, params)
-	return session, handler.MapFeatureError(err, leagueSessionErrorMappings)
+	return session, handler.MapFeatureError(err, sessionErrorMappings)
 }
 
 // UpdateSessionByID validates the merged result, not just the supplied fields: a PATCH
 // that moves only ends_on can still put it before the stored starts_on.
-func (s *service) UpdateSessionByID(ctx context.Context, sessionID string, params UpdateLeagueSessionServiceParams) (*LeagueSession, error) {
-	if params == (UpdateLeagueSessionServiceParams{}) {
+func (s *service) UpdateSessionByID(ctx context.Context, sessionID string, params UpdateSessionServiceParams) (*Session, error) {
+	if params == (UpdateSessionServiceParams{}) {
 		return nil, handler.ErrorWithMessage(handler.CodeValidationFailed, "supply at least one of name, session_type, season_year, starts_on, ends_on, status or is_active", nil)
 	}
 	if params.Name != nil {
@@ -142,20 +142,20 @@ func (s *service) UpdateSessionByID(ctx context.Context, sessionID string, param
 
 	current, err := s.repo.GetSessionByID(ctx, leagueID, sessionID)
 	if err != nil {
-		return nil, handler.MapFeatureError(err, leagueSessionErrorMappings)
+		return nil, handler.MapFeatureError(err, sessionErrorMappings)
 	}
-	if err := validateLeagueSession(mergeLeagueSessionFields(*current, params)); err != nil {
+	if err := validateSession(mergeSessionFields(*current, params)); err != nil {
 		return nil, err
 	}
 
 	session, err := s.repo.UpdateSession(ctx, leagueID, sessionID, params)
-	return session, handler.MapFeatureError(err, leagueSessionErrorMappings)
+	return session, handler.MapFeatureError(err, sessionErrorMappings)
 }
 
 // BulkSoftDeleteSessions soft-deletes the sessions in one statement, best effort: a session
 // that cannot be deleted is reported with its error, and the rest still are.
-func (s *service) BulkSoftDeleteSessions(ctx context.Context, ids []string) (*BulkDeleteLeagueSessionsResult, error) {
-	ids, err := normaliseBulkLeagueSessionIDs(ids)
+func (s *service) BulkSoftDeleteSessions(ctx context.Context, ids []string) (*BulkDeleteSessionsResult, error) {
+	ids, err := normaliseBulkSessionIDs(ids)
 	if err != nil {
 		return nil, err
 	}
@@ -166,15 +166,15 @@ func (s *service) BulkSoftDeleteSessions(ctx context.Context, ids []string) (*Bu
 
 	result, err := s.repo.BulkSoftDeleteSessions(ctx, leagueID, ids)
 	if err != nil {
-		return nil, handler.MapFeatureError(err, leagueSessionErrorMappings)
+		return nil, handler.MapFeatureError(err, sessionErrorMappings)
 	}
-	return withLeagueSessionAPIErrors(result), nil
+	return withSessionAPIErrors(result), nil
 }
 
 // BulkPermanentDeleteSessions permanently deletes the soft-deleted sessions that home no
 // shared team, best effort, each failure being reported with its error.
-func (s *service) BulkPermanentDeleteSessions(ctx context.Context, ids []string) (*BulkDeleteLeagueSessionsResult, error) {
-	ids, err := normaliseBulkLeagueSessionIDs(ids)
+func (s *service) BulkPermanentDeleteSessions(ctx context.Context, ids []string) (*BulkDeleteSessionsResult, error) {
+	ids, err := normaliseBulkSessionIDs(ids)
 	if err != nil {
 		return nil, err
 	}
@@ -185,23 +185,23 @@ func (s *service) BulkPermanentDeleteSessions(ctx context.Context, ids []string)
 
 	result, err := s.repo.BulkPermanentDeleteSessions(ctx, leagueID, ids)
 	if err != nil {
-		return nil, handler.MapFeatureError(err, leagueSessionErrorMappings)
+		return nil, handler.MapFeatureError(err, sessionErrorMappings)
 	}
-	return withLeagueSessionAPIErrors(result), nil
+	return withSessionAPIErrors(result), nil
 }
 
-// withLeagueSessionAPIErrors turns each failure's repository sentinel into its API error.
-func withLeagueSessionAPIErrors(result *BulkDeleteLeagueSessionsResult) *BulkDeleteLeagueSessionsResult {
+// withSessionAPIErrors turns each failure's repository sentinel into its API error.
+func withSessionAPIErrors(result *BulkDeleteSessionsResult) *BulkDeleteSessionsResult {
 	for i := range result.Failures {
-		result.Failures[i].Err = handler.MapFeatureError(result.Failures[i].Err, leagueSessionErrorMappings)
+		result.Failures[i].Err = handler.MapFeatureError(result.Failures[i].Err, sessionErrorMappings)
 	}
 	return result
 }
 
-// normaliseBulkLeagueSessionIDs rejects a malformed request as a whole — that is a client
+// normaliseBulkSessionIDs rejects a malformed request as a whole — that is a client
 // bug, not one session's outcome — puts each id in canonical form, and drops repeated ids,
 // keeping their first position.
-func normaliseBulkLeagueSessionIDs(ids []string) ([]string, error) {
+func normaliseBulkSessionIDs(ids []string) ([]string, error) {
 	if len(ids) == 0 {
 		return nil, handler.ErrorWithMessage(handler.CodeValidationFailed, "ids must hold at least one league session id", nil)
 	}
@@ -221,34 +221,34 @@ func normaliseBulkLeagueSessionIDs(ids []string) ([]string, error) {
 		}
 	}
 
-	if len(unique) > maxBulkLeagueSessionIDs {
+	if len(unique) > maxBulkSessionIDs {
 		return nil, handler.ErrorWithMessage(handler.CodeValidationFailed,
-			fmt.Sprintf("ids must hold at most %d league sessions", maxBulkLeagueSessionIDs), nil)
+			fmt.Sprintf("ids must hold at most %d league sessions", maxBulkSessionIDs), nil)
 	}
 	return unique, nil
 }
 
-func (s *service) ListSessionWeeks(ctx context.Context, sessionID string) ([]LeagueSessionWeek, error) {
+func (s *service) ListSessionWeeks(ctx context.Context, sessionID string) ([]SessionWeek, error) {
 	leagueID, err := s.resolveSingleLeagueID(ctx)
 	if err != nil {
 		return nil, err
 	}
 
 	weeks, err := s.repo.ListSessionWeeks(ctx, leagueID, sessionID)
-	return weeks, handler.MapFeatureError(err, leagueSessionErrorMappings)
+	return weeks, handler.MapFeatureError(err, sessionErrorMappings)
 }
 
 // resolveSingleLeagueID stands in for league scoping while the MVP runs a single league; it
 // must be replaced before a second league exists.
 func (s *service) resolveSingleLeagueID(ctx context.Context) (string, error) {
 	leagueID, err := s.repo.GetDefaultLeagueID(ctx)
-	return leagueID, handler.MapFeatureError(err, leagueSessionErrorMappings)
+	return leagueID, handler.MapFeatureError(err, sessionErrorMappings)
 }
 
-// normaliseLeagueSessionPage bounds the page and decodes its cursor, then checks the
+// normaliseSessionPage bounds the page and decodes its cursor, then checks the
 // cursor's values parse as the sort column's type. The cursor is client-held, so an edited
 // one must stop at a 400 rather than reach Postgres as a failed cast and a 500.
-func normaliseLeagueSessionPage(page *model.CursorParams, sort model.SortParams) error {
+func normaliseSessionPage(page *model.CursorParams, sort model.SortParams) error {
 	if err := page.Normalise(sort); err != nil {
 		return err
 	}
@@ -262,9 +262,9 @@ func normaliseLeagueSessionPage(page *model.CursorParams, sort model.SortParams)
 
 	var err error
 	switch sort.Field {
-	case LeagueSessionSortByStartsOn:
+	case SessionSortByStartsOn:
 		_, err = time.Parse(time.DateOnly, page.After.LastValue)
-	case LeagueSessionSortBySeasonYear:
+	case SessionSortBySeasonYear:
 		_, err = strconv.ParseInt(page.After.LastValue, 10, 16)
 	}
 	if err != nil {
@@ -273,32 +273,32 @@ func normaliseLeagueSessionPage(page *model.CursorParams, sort model.SortParams)
 	return nil
 }
 
-// leagueSessionSortValue is the row's value in the sort column, as a cursor carries it.
-// Keep in step with leagueSessionSortColumn.
-func leagueSessionSortValue(session LeagueSession, field string) string {
+// sessionSortValue is the row's value in the sort column, as a cursor carries it.
+// Keep in step with sessionSortColumn.
+func sessionSortValue(session Session, field string) string {
 	switch field {
-	case LeagueSessionSortByName:
+	case SessionSortByName:
 		return session.Name
-	case LeagueSessionSortBySeasonYear:
+	case SessionSortBySeasonYear:
 		return strconv.Itoa(int(session.SeasonYear))
 	default:
 		return session.StartsOn.Format(time.DateOnly)
 	}
 }
 
-// leagueSessionFields is every validated field of a session, whether it comes from a
+// sessionFields is every validated field of a session, whether it comes from a
 // create body or from a stored row merged with a PATCH.
-type leagueSessionFields struct {
+type sessionFields struct {
 	Name        string
-	SessionType LeagueSessionType
+	SessionType SessionType
 	SeasonYear  int
 	StartsOn    time.Time
 	EndsOn      time.Time
-	Status      LeagueSessionStatus
+	Status      SessionStatus
 }
 
-func mergeLeagueSessionFields(current LeagueSession, params UpdateLeagueSessionServiceParams) leagueSessionFields {
-	fields := leagueSessionFields{
+func mergeSessionFields(current Session, params UpdateSessionServiceParams) sessionFields {
+	fields := sessionFields{
 		Name:        current.Name,
 		SessionType: current.SessionType,
 		SeasonYear:  int(current.SeasonYear),
@@ -327,20 +327,20 @@ func mergeLeagueSessionFields(current LeagueSession, params UpdateLeagueSessionS
 	return fields
 }
 
-// validateLeagueSession repeats the schema's checks so a bad request gets a clear
+// validateSession repeats the schema's checks so a bad request gets a clear
 // message instead of a generic one from the constraint.
-func validateLeagueSession(fields leagueSessionFields) error {
-	if length := utf8.RuneCountInString(fields.Name); length < leagueSessionNameMinLength || length > leagueSessionNameMaxLength {
+func validateSession(fields sessionFields) error {
+	if length := utf8.RuneCountInString(fields.Name); length < sessionNameMinLength || length > sessionNameMaxLength {
 		return handler.ErrorWithMessage(handler.CodeValidationFailed, fmt.Sprintf("name must be %d to %d characters",
-			leagueSessionNameMinLength, leagueSessionNameMaxLength), nil)
+			sessionNameMinLength, sessionNameMaxLength), nil)
 	}
-	if err := validateLeagueSessionType(fields.SessionType); err != nil {
+	if err := validateSessionType(fields.SessionType); err != nil {
 		return err
 	}
 	if err := validateSeasonYear(fields.SeasonYear); err != nil {
 		return err
 	}
-	if err := validateLeagueSessionStatus(fields.Status); err != nil {
+	if err := validateSessionStatus(fields.Status); err != nil {
 		return err
 	}
 	if fields.EndsOn.Before(fields.StartsOn) {
@@ -349,24 +349,24 @@ func validateLeagueSession(fields leagueSessionFields) error {
 	return nil
 }
 
-func validateLeagueSessionType(sessionType LeagueSessionType) error {
-	if !slices.Contains(leagueSessionTypes, sessionType) {
+func validateSessionType(sessionType SessionType) error {
+	if !slices.Contains(sessionTypes, sessionType) {
 		return handler.ErrorWithMessage(handler.CodeValidationFailed, "session_type must be one of SPRING, SUMMER, FALL", nil)
 	}
 	return nil
 }
 
-func validateLeagueSessionStatus(status LeagueSessionStatus) error {
-	if !slices.Contains(leagueSessionStatuses, status) {
+func validateSessionStatus(status SessionStatus) error {
+	if !slices.Contains(sessionStatuses, status) {
 		return handler.ErrorWithMessage(handler.CodeValidationFailed, "status must be one of DRAFT, IN_PROGRESS, COMPLETE, CANCELLED", nil)
 	}
 	return nil
 }
 
 func validateSeasonYear(year int) error {
-	if year < leagueSessionMinSeasonYear || year > leagueSessionMaxSeasonYear {
+	if year < sessionMinSeasonYear || year > sessionMaxSeasonYear {
 		return handler.ErrorWithMessage(handler.CodeValidationFailed, fmt.Sprintf("season_year must be between %d and %d",
-			leagueSessionMinSeasonYear, leagueSessionMaxSeasonYear), nil)
+			sessionMinSeasonYear, sessionMaxSeasonYear), nil)
 	}
 	return nil
 }

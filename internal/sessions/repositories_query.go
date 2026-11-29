@@ -1,7 +1,7 @@
 package sessions
 
 // Reads: the default league, gets, lists and counts of sessions, and a session's weeks.
-// ListSessions and CountSessions share leagueSessionListFilters, so a page and its total
+// ListSessions and CountSessions share sessionListFilters, so a page and its total
 // apply the same filters. Every read hides soft-deleted sessions.
 
 import (
@@ -34,10 +34,10 @@ func (r *repository) GetDefaultLeagueID(ctx context.Context) (string, error) {
 	return ids[0], nil
 }
 
-func (r *repository) ListSessions(ctx context.Context, leagueID string, params ListLeagueSessionsServiceParams) ([]LeagueSession, error) {
-	filters, args := leagueSessionListFilters(leagueID, params)
+func (r *repository) ListSessions(ctx context.Context, leagueID string, params ListSessionsServiceParams) ([]Session, error) {
+	filters, args := sessionListFilters(leagueID, params)
 
-	column, columnType := leagueSessionSortColumn(params.Sort.Field)
+	column, columnType := sessionSortColumn(params.Sort.Field)
 	if after := params.Page.After; after != nil {
 		args = append(args, after.LastValue, after.LastID)
 		var (
@@ -54,10 +54,10 @@ func (r *repository) ListSessions(ctx context.Context, leagueID string, params L
 	args = append(args, params.Page.Limit+1)
 
 	query := fmt.Sprintf("SELECT %s FROM league_sessions ls WHERE %s ORDER BY %s %s, ls.id %s LIMIT $%d",
-		leagueSessionColumns, strings.Join(filters, " AND "),
+		sessionColumns, strings.Join(filters, " AND "),
 		column, params.Sort.Direction(), params.Sort.Direction(), len(args))
 
-	sessions, err := repo.QueryAll[LeagueSession](ctx, r.conn(ctx), query, args...)
+	sessions, err := repo.QueryAll[Session](ctx, r.conn(ctx), query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("sessions: list league sessions: %w", err)
 	}
@@ -66,8 +66,8 @@ func (r *repository) ListSessions(ctx context.Context, leagueID string, params L
 
 // CountSessions counts the sessions ListSessions pages through: the same filters, without
 // the cursor's keyset predicate or the limit.
-func (r *repository) CountSessions(ctx context.Context, leagueID string, params ListLeagueSessionsServiceParams) (int64, error) {
-	filters, args := leagueSessionListFilters(leagueID, params)
+func (r *repository) CountSessions(ctx context.Context, leagueID string, params ListSessionsServiceParams) (int64, error) {
+	filters, args := sessionListFilters(leagueID, params)
 	query := fmt.Sprintf("SELECT count(*) FROM league_sessions ls WHERE %s", strings.Join(filters, " AND "))
 
 	total, err := repo.QueryCount(ctx, r.conn(ctx), query, args...)
@@ -77,7 +77,7 @@ func (r *repository) CountSessions(ctx context.Context, leagueID string, params 
 	return total, nil
 }
 
-func leagueSessionListFilters(leagueID string, params ListLeagueSessionsServiceParams) (filters []string, args []any) {
+func sessionListFilters(leagueID string, params ListSessionsServiceParams) (filters []string, args []any) {
 	filters = []string{"NOT ls.is_deleted"}
 	add := func(clause string, value any) {
 		args = append(args, value)
@@ -100,12 +100,12 @@ func leagueSessionListFilters(leagueID string, params ListLeagueSessionsServiceP
 	return filters, args
 }
 
-func (r *repository) GetSessionByID(ctx context.Context, leagueID, sessionID string) (*LeagueSession, error) {
-	return getLeagueSession(ctx, r.conn(ctx), leagueID, sessionID)
+func (r *repository) GetSessionByID(ctx context.Context, leagueID, sessionID string) (*Session, error) {
+	return getSession(ctx, r.conn(ctx), leagueID, sessionID)
 }
 
-func getLeagueSession(ctx context.Context, conn db.Querier, leagueID, sessionID string) (*LeagueSession, error) {
-	const query = `SELECT ` + leagueSessionColumns + `
+func getSession(ctx context.Context, conn db.Querier, leagueID, sessionID string) (*Session, error) {
+	const query = `SELECT ` + sessionColumns + `
 FROM league_sessions ls
 WHERE ls.league_id = $1 AND ls.id = $2 AND NOT ls.is_deleted`
 	args := []any{
@@ -117,9 +117,9 @@ WHERE ls.league_id = $1 AND ls.id = $2 AND NOT ls.is_deleted`
 	if err != nil {
 		return nil, fmt.Errorf("sessions: get league session %s: %w", sessionID, err)
 	}
-	session, err := pgx.CollectOneRow(rows, pgx.RowToStructByName[LeagueSession])
+	session, err := pgx.CollectOneRow(rows, pgx.RowToStructByName[Session])
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, ErrLeagueSessionNotFound
+		return nil, ErrSessionNotFound
 	}
 	if err != nil {
 		return nil, fmt.Errorf("sessions: get league session %s: %w", sessionID, err)
@@ -129,7 +129,7 @@ WHERE ls.league_id = $1 AND ls.id = $2 AND NOT ls.is_deleted`
 
 // ListSessionWeeks checks the session first, so a missing session is a 404 rather
 // than an empty list.
-func (r *repository) ListSessionWeeks(ctx context.Context, leagueID, sessionID string) ([]LeagueSessionWeek, error) {
+func (r *repository) ListSessionWeeks(ctx context.Context, leagueID, sessionID string) ([]SessionWeek, error) {
 	const existsQuery = `
 SELECT EXISTS (SELECT 1 FROM league_sessions WHERE league_id = $1 AND id = $2 AND NOT is_deleted)`
 	existsArgs := []any{
@@ -142,7 +142,7 @@ SELECT EXISTS (SELECT 1 FROM league_sessions WHERE league_id = $1 AND id = $2 AN
 		return nil, fmt.Errorf("sessions: check league session %s: %w", sessionID, err)
 	}
 	if !exists {
-		return nil, ErrLeagueSessionNotFound
+		return nil, ErrSessionNotFound
 	}
 
 	// Bounded by the session's week numbers, a few dozen at most.
@@ -161,22 +161,22 @@ ORDER BY tm.week_no`
 		sessionID,
 	}
 
-	weeks, err := repo.QueryAll[LeagueSessionWeek](ctx, r.conn(ctx), weeksQuery, weeksArgs...)
+	weeks, err := repo.QueryAll[SessionWeek](ctx, r.conn(ctx), weeksQuery, weeksArgs...)
 	if err != nil {
 		return nil, fmt.Errorf("sessions: list league session %s weeks: %w", sessionID, err)
 	}
 	return weeks, nil
 }
 
-// leagueSessionSortColumn maps an allowed sort field to its column and the type a cursor's
+// sessionSortColumn maps an allowed sort field to its column and the type a cursor's
 // text value is cast to. ls.id always follows it, so rows with the same value keep one
 // order and a page boundary never skips or repeats one. Keep in step with
-// leagueSessionSortValue.
-func leagueSessionSortColumn(field string) (column, columnType string) {
+// sessionSortValue.
+func sessionSortColumn(field string) (column, columnType string) {
 	switch field {
-	case LeagueSessionSortByName:
+	case SessionSortByName:
 		return "ls.name", "text"
-	case LeagueSessionSortBySeasonYear:
+	case SessionSortBySeasonYear:
 		return "ls.season_year", "smallint"
 	default:
 		return "ls.starts_on", "date"

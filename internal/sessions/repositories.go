@@ -9,10 +9,10 @@ import (
 	"github.com/nguyentanvinh/league-be/internal/platform/db"
 )
 
-// leagueSessionColumns reads FROM league_sessions ls. The two derived values are
+// sessionColumns reads FROM league_sessions ls. The two derived values are
 // correlated subqueries: cheap at a handful of sessions per league, and covered by
 // team_matches_division_id_week_no_idx.
-const leagueSessionColumns = `
+const sessionColumns = `
     ls.id, ls.league_id, ls.name, ls.session_type, ls.season_year, ls.starts_on, ls.ends_on,
     ls.status, ls.is_active,
     (SELECT count(DISTINCT tm.week_no)
@@ -25,14 +25,14 @@ const leagueSessionColumns = `
 
 type Repository interface {
 	GetDefaultLeagueID(ctx context.Context) (string, error)
-	ListSessions(ctx context.Context, leagueID string, params ListLeagueSessionsServiceParams) ([]LeagueSession, error)
-	CountSessions(ctx context.Context, leagueID string, params ListLeagueSessionsServiceParams) (int64, error)
-	GetSessionByID(ctx context.Context, leagueID, sessionID string) (*LeagueSession, error)
-	CreateSession(ctx context.Context, leagueID string, params CreateLeagueSessionServiceParams) (*LeagueSession, error)
-	UpdateSession(ctx context.Context, leagueID, sessionID string, params UpdateLeagueSessionServiceParams) (*LeagueSession, error)
-	BulkSoftDeleteSessions(ctx context.Context, leagueID string, ids []string) (*BulkDeleteLeagueSessionsResult, error)
-	BulkPermanentDeleteSessions(ctx context.Context, leagueID string, ids []string) (*BulkDeleteLeagueSessionsResult, error)
-	ListSessionWeeks(ctx context.Context, leagueID, sessionID string) ([]LeagueSessionWeek, error)
+	ListSessions(ctx context.Context, leagueID string, params ListSessionsServiceParams) ([]Session, error)
+	CountSessions(ctx context.Context, leagueID string, params ListSessionsServiceParams) (int64, error)
+	GetSessionByID(ctx context.Context, leagueID, sessionID string) (*Session, error)
+	CreateSession(ctx context.Context, leagueID string, params CreateSessionServiceParams) (*Session, error)
+	UpdateSession(ctx context.Context, leagueID, sessionID string, params UpdateSessionServiceParams) (*Session, error)
+	BulkSoftDeleteSessions(ctx context.Context, leagueID string, ids []string) (*BulkDeleteSessionsResult, error)
+	BulkPermanentDeleteSessions(ctx context.Context, leagueID string, ids []string) (*BulkDeleteSessionsResult, error)
+	ListSessionWeeks(ctx context.Context, leagueID, sessionID string) ([]SessionWeek, error)
 }
 
 type repository struct {

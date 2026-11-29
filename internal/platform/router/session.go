@@ -10,7 +10,7 @@ import (
 	"github.com/nguyentanvinh/league-be/internal/sessions"
 )
 
-func (r *Router) registerLeagueSessionRoute(api *mux.Router, mw middleware.Middleware) {
+func (r *Router) registerSessionRoute(api *mux.Router, mw middleware.Middleware) {
 	sessionRepo := sessions.NewRepo(r.Pool, r.Logger)
 	sessionService := sessions.NewService(sessionRepo, r.Logger)
 	sessionHandler := sessions.NewHandler(r.Config, sessionService)

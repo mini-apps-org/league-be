@@ -561,7 +561,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-array_sessions_LeagueSessionResponse"
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-array_sessions_SessionResponse"
                         }
                     },
                     "400": {
@@ -608,7 +608,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/sessions.CreateLeagueSessionRequest"
+                            "$ref": "#/definitions/sessions.CreateSessionRequest"
                         }
                     }
                 ],
@@ -616,7 +616,7 @@ const docTemplate = `{
                     "201": {
                         "description": "Created",
                         "schema": {
-                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-sessions_LeagueSessionResponse"
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-sessions_SessionResponse"
                         }
                     },
                     "400": {
@@ -669,7 +669,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/sessions.BulkDeleteLeagueSessionsRequest"
+                            "$ref": "#/definitions/sessions.BulkDeleteSessionsRequest"
                         }
                     }
                 ],
@@ -677,7 +677,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-sessions_BulkDeleteLeagueSessionsResponse"
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-sessions_BulkDeleteSessionsResponse"
                         }
                     },
                     "400": {
@@ -726,7 +726,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/sessions.BulkDeleteLeagueSessionsRequest"
+                            "$ref": "#/definitions/sessions.BulkDeleteSessionsRequest"
                         }
                     }
                 ],
@@ -734,7 +734,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-sessions_BulkDeleteLeagueSessionsResponse"
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-sessions_BulkDeleteSessionsResponse"
                         }
                     },
                     "400": {
@@ -786,7 +786,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-sessions_LeagueSessionResponse"
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-sessions_SessionResponse"
                         }
                     },
                     "400": {
@@ -846,7 +846,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/sessions.UpdateLeagueSessionRequest"
+                            "$ref": "#/definitions/sessions.UpdateSessionRequest"
                         }
                     }
                 ],
@@ -854,7 +854,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-sessions_LeagueSessionResponse"
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-sessions_SessionResponse"
                         }
                     },
                     "400": {
@@ -913,7 +913,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-array_sessions_LeagueSessionWeekResponse"
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-array_sessions_SessionWeekResponse"
                         }
                     },
                     "400": {
@@ -1954,13 +1954,13 @@ const docTemplate = `{
                 }
             }
         },
-        "github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-array_sessions_LeagueSessionResponse": {
+        "github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-array_sessions_SessionResponse": {
             "type": "object",
             "properties": {
                 "data": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/sessions.LeagueSessionResponse"
+                        "$ref": "#/definitions/sessions.SessionResponse"
                     }
                 },
                 "metadata": {
@@ -1973,13 +1973,13 @@ const docTemplate = `{
                 }
             }
         },
-        "github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-array_sessions_LeagueSessionWeekResponse": {
+        "github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-array_sessions_SessionWeekResponse": {
             "type": "object",
             "properties": {
                 "data": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/sessions.LeagueSessionWeekResponse"
+                        "$ref": "#/definitions/sessions.SessionWeekResponse"
                     }
                 },
                 "metadata": {
@@ -2078,11 +2078,11 @@ const docTemplate = `{
                 }
             }
         },
-        "github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-sessions_BulkDeleteLeagueSessionsResponse": {
+        "github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-sessions_BulkDeleteSessionsResponse": {
             "type": "object",
             "properties": {
                 "data": {
-                    "$ref": "#/definitions/sessions.BulkDeleteLeagueSessionsResponse"
+                    "$ref": "#/definitions/sessions.BulkDeleteSessionsResponse"
                 },
                 "metadata": {
                     "description": "lists only; nil for a single item",
@@ -2094,11 +2094,11 @@ const docTemplate = `{
                 }
             }
         },
-        "github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-sessions_LeagueSessionResponse": {
+        "github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-sessions_SessionResponse": {
             "type": "object",
             "properties": {
                 "data": {
-                    "$ref": "#/definitions/sessions.LeagueSessionResponse"
+                    "$ref": "#/definitions/sessions.SessionResponse"
                 },
                 "metadata": {
                     "description": "lists only; nil for a single item",
@@ -2282,7 +2282,7 @@ const docTemplate = `{
                 }
             }
         },
-        "sessions.BulkDeleteLeagueSessionFailureResponse": {
+        "sessions.BulkDeleteSessionFailureResponse": {
             "type": "object",
             "properties": {
                 "code": {
@@ -2302,7 +2302,7 @@ const docTemplate = `{
                 }
             }
         },
-        "sessions.BulkDeleteLeagueSessionsRequest": {
+        "sessions.BulkDeleteSessionsRequest": {
             "type": "object",
             "properties": {
                 "ids": {
@@ -2316,7 +2316,7 @@ const docTemplate = `{
                 }
             }
         },
-        "sessions.BulkDeleteLeagueSessionsResponse": {
+        "sessions.BulkDeleteSessionsResponse": {
             "type": "object",
             "properties": {
                 "deleted_ids": {
@@ -2328,12 +2328,12 @@ const docTemplate = `{
                 "failed": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/sessions.BulkDeleteLeagueSessionFailureResponse"
+                        "$ref": "#/definitions/sessions.BulkDeleteSessionFailureResponse"
                     }
                 }
             }
         },
-        "sessions.CreateLeagueSessionRequest": {
+        "sessions.CreateSessionRequest": {
             "type": "object",
             "required": [
                 "ends_on",
@@ -2392,7 +2392,7 @@ const docTemplate = `{
                 }
             }
         },
-        "sessions.LeagueSessionResponse": {
+        "sessions.SessionResponse": {
             "type": "object",
             "properties": {
                 "created_at": {
@@ -2462,7 +2462,7 @@ const docTemplate = `{
                 }
             }
         },
-        "sessions.LeagueSessionWeekResponse": {
+        "sessions.SessionWeekResponse": {
             "type": "object",
             "properties": {
                 "first_scheduled_at": {
@@ -2482,7 +2482,7 @@ const docTemplate = `{
                 }
             }
         },
-        "sessions.UpdateLeagueSessionRequest": {
+        "sessions.UpdateSessionRequest": {
             "type": "object",
             "properties": {
                 "ends_on": {
