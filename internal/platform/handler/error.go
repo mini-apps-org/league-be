@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 // ErrorCode is a 6-digit number: the first three digits are the HTTP status the
@@ -173,4 +175,16 @@ func AsAPIError(err error) *APIError {
 		return apiErr
 	}
 	return Error(CodeInternal, err)
+}
+
+// ConstraintError returns the sentinel constraintErrors gives for the constraint err
+// violated, or nil when err is not a Postgres violation of a constraint in the table. Each
+// feature keys its table by the constraint names in db/migrations: one SQLSTATE covers
+// several constraints, so the code alone cannot tell them apart.
+func ConstraintError(err error, constraintErrors map[string]error) error {
+	var pgErr *pgconn.PgError
+	if !errors.As(err, &pgErr) {
+		return nil
+	}
+	return constraintErrors[pgErr.ConstraintName]
 }

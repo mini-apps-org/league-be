@@ -11,6 +11,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/nguyentanvinh/league-be/internal/common"
 	"github.com/nguyentanvinh/league-be/internal/platform/handler/repo"
 )
 
@@ -112,7 +113,7 @@ func teamListFilters(params ListTeamsServiceParams) (filters []string, args []an
 		add("venue_id = $%d", params.VenueID)
 	}
 	if params.Query != "" {
-		add(`(name ILIKE '%%' || $%[1]d || '%%' OR team_code ILIKE '%%' || $%[1]d || '%%')`, escapeLike(params.Query))
+		add(`(name ILIKE '%%' || $%[1]d || '%%' OR team_code ILIKE '%%' || $%[1]d || '%%')`, common.EscapeLike(params.Query))
 	}
 	return filters, args
 }
@@ -199,7 +200,7 @@ func rosterListFilters(params ListRosterPlayersServiceParams) (filters []string,
 	add("tr.division_id = $%d", params.DivisionID)
 	add("tr.team_id = $%d", params.TeamID)
 	if params.Query != "" {
-		add(`(p.full_name ILIKE '%%' || $%[1]d || '%%' OR p.member_id LIKE '%%' || $%[1]d || '%%')`, escapeLike(params.Query))
+		add(`(p.full_name ILIKE '%%' || $%[1]d || '%%' OR p.member_id LIKE '%%' || $%[1]d || '%%')`, common.EscapeLike(params.Query))
 	}
 	return filters, args
 }
@@ -315,10 +316,4 @@ func rosterSortColumn(field string) (column, columnType string) {
 	default:
 		return "p.full_name", "text"
 	}
-}
-
-// escapeLike makes a search term literal inside a LIKE pattern, so a search for "100%"
-// does not match everything.
-func escapeLike(value string) string {
-	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(value)
 }
