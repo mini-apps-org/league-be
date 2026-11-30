@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.10.3](https://github.com/mini-apps-org/league-be/releases/tag/0.10.3) - 2026-11-30
+  - refactor(db): drop `ON DELETE CASCADE` from every foreign key — breaking: deleting a row that is still referenced now fails instead of silently removing its children;
+  - refactor(teams, sessions, roles): permanent deletes and team withdrawal now remove their rosters, entries, matches and grants explicitly — the API behaves as before
+  - feat(seed): add `20261130-seed.sql`, which removes the dev users' roles and sessions itself instead of relying on the cascade
+  - docs(claude): add the rule "never `ON DELETE CASCADE` without a strong reason" to `.claude/rules/database.md`
+
 ## [0.10.0](https://github.com/mini-apps-org/league-be/releases/tag/0.10.0) - 2026-11-25
 
 - [#PR11](https://github.com/mini-apps-org/league-be/pull/11)
