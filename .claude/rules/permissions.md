@@ -98,4 +98,5 @@ ON CONFLICT (role_id, permission_id) DO NOTHING;
 - Never rename or re-purpose a code. Change its `name` and `description` freely; to change
   what a code means, add the new one and migrate grants to it.
 - Never delete a code a role holds without removing the grant in the same migration —
-  `roles_permissions` cascades, so a role would silently lose access.
+  `roles_permissions` does not cascade, so the delete fails; and removing the grant is
+  what makes the role lose that access, which the diff should show.

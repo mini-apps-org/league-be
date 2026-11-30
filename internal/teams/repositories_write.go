@@ -1,7 +1,7 @@
 package teams
 
 // Writes: create, update, soft and permanent delete, division entries and roster changes.
-// A constraint a write trips is mapped to its sentinel by constraintError.
+// A constraint a write trips is mapped to its sentinel by handler.ConstraintError.
 
 import (
 	"context"
@@ -9,9 +9,9 @@ import (
 	"fmt"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/nguyentanvinh/league-be/internal/platform/db"
+	"github.com/nguyentanvinh/league-be/internal/platform/handler"
 	"github.com/nguyentanvinh/league-be/internal/platform/handler/repo"
 )
 
@@ -68,7 +68,7 @@ RETURNING ` + teamColumns
 		_, err = tx.Exec(ctx, enterDivisionQuery, enterDivisionArgs...)
 		return err
 	})
-	if sentinel := constraintError(err); sentinel != nil {
+	if sentinel := handler.ConstraintError(err, constraintErrors); sentinel != nil {
 		return nil, sentinel
 	}
 	if err != nil {
@@ -101,7 +101,7 @@ RETURNING ` + teamColumns
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrTeamNotFound
 	}
-	if sentinel := constraintError(err); sentinel != nil {
+	if sentinel := handler.ConstraintError(err, constraintErrors); sentinel != nil {
 		return nil, sentinel
 	}
 	if err != nil {
@@ -145,17 +145,25 @@ WHERE team_id = $1 AND left_at IS NULL`
 	return nil
 }
 
-// PermanentDeleteTeam removes a soft-deleted team; its division entries and roster history
-// cascade. A team with a fixture is protected by the team_matches foreign keys, which do
-// not cascade.
+// PermanentDeleteTeam removes a soft-deleted team with its division entries and roster
+// history, in one statement. A team with a fixture is protected by the team_matches
+// foreign keys: the whole statement fails and nothing is removed.
 func (r *repository) PermanentDeleteTeam(ctx context.Context, id string) error {
-	const query = `DELETE FROM teams WHERE id = $1 AND is_deleted`
+	const query = `
+WITH rosters AS (
+    DELETE FROM team_rosters
+    WHERE team_id IN (SELECT id FROM teams WHERE id = $1 AND is_deleted)
+), entries AS (
+    DELETE FROM division_teams
+    WHERE team_id IN (SELECT id FROM teams WHERE id = $1 AND is_deleted)
+)
+DELETE FROM teams WHERE id = $1 AND is_deleted`
 	args := []any{
 		id,
 	}
 
 	tag, err := r.conn(ctx).Exec(ctx, query, args...)
-	if sentinel := constraintError(err); sentinel != nil {
+	if sentinel := handler.ConstraintError(err, constraintErrors); sentinel != nil {
 		return sentinel
 	}
 	if err != nil {
@@ -235,13 +243,21 @@ func (r *repository) BulkPermanentDeleteTeams(ctx context.Context, ids []string)
 	// A team with a fixture is skipped here rather than left to the team_matches foreign
 	// keys: a violation aborts the whole statement, and with it every other team.
 	const deleteQuery = `
+WITH doomed AS (
+    SELECT t.id FROM teams t
+    WHERE t.id = ANY($1::uuid[])
+      AND t.is_deleted
+      AND NOT EXISTS (
+          SELECT 1 FROM team_matches m
+          WHERE m.home_team_id = t.id OR m.away_team_id = t.id
+      )
+), rosters AS (
+    DELETE FROM team_rosters WHERE team_id IN (SELECT id FROM doomed)
+), entries AS (
+    DELETE FROM division_teams WHERE team_id IN (SELECT id FROM doomed)
+)
 DELETE FROM teams t
-WHERE t.id = ANY($1::uuid[])
-  AND t.is_deleted
-  AND NOT EXISTS (
-      SELECT 1 FROM team_matches m
-      WHERE m.home_team_id = t.id OR m.away_team_id = t.id
-  )
+WHERE t.id IN (SELECT id FROM doomed)
 RETURNING t.id`
 	const stateQuery = `
 SELECT
@@ -282,7 +298,7 @@ LEFT JOIN teams t ON t.id = requested.id`
 	})
 	// Only a fixture written between the NOT EXISTS and the DELETE reaches the foreign keys:
 	// the whole batch then fails as ErrTeamHasMatches.
-	if sentinel := constraintError(err); sentinel != nil {
+	if sentinel := handler.ConstraintError(err, constraintErrors); sentinel != nil {
 		return nil, sentinel
 	}
 	if err != nil {
@@ -335,7 +351,7 @@ RETURNING ` + divisionTeamColumns
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrTeamNotFound
 	}
-	if sentinel := constraintError(err); sentinel != nil {
+	if sentinel := handler.ConstraintError(err, constraintErrors); sentinel != nil {
 		return nil, sentinel
 	}
 	if err != nil {
@@ -344,17 +360,22 @@ RETURNING ` + divisionTeamColumns
 	return entry, nil
 }
 
-// RemoveDivisionTeam cascades to the team's roster in that division. A team with a
-// fixture in the division is protected by the team_matches foreign keys.
+// RemoveDivisionTeam removes the team's roster in that division with its entry, in one
+// statement. A team with a fixture in the division is protected by the team_matches
+// foreign keys: the whole statement fails and the roster stays.
 func (r *repository) RemoveDivisionTeam(ctx context.Context, divisionID, teamID string) error {
-	const query = `DELETE FROM division_teams WHERE division_id = $1 AND team_id = $2`
+	const query = `
+WITH rosters AS (
+    DELETE FROM team_rosters WHERE division_id = $1 AND team_id = $2
+)
+DELETE FROM division_teams WHERE division_id = $1 AND team_id = $2`
 	args := []any{
 		divisionID, // $1 division_id
 		teamID,     // $2 team_id
 	}
 
 	tag, err := r.conn(ctx).Exec(ctx, query, args...)
-	if sentinel := constraintError(err); sentinel != nil {
+	if sentinel := handler.ConstraintError(err, constraintErrors); sentinel != nil {
 		return sentinel
 	}
 	if err != nil {
@@ -414,7 +435,7 @@ WHERE EXISTS (SELECT 1 FROM teams WHERE id = $2 AND NOT is_deleted)`
 	}
 
 	tag, err := conn.Exec(ctx, query, args...)
-	if sentinel := constraintError(err); sentinel != nil {
+	if sentinel := handler.ConstraintError(err, constraintErrors); sentinel != nil {
 		return sentinel
 	}
 	if err != nil {
@@ -449,14 +470,4 @@ WHERE division_id = $1
 		return ErrRosterPlayerNotFound
 	}
 	return nil
-}
-
-// constraintError returns the sentinel for the constraint err violated, or nil when err
-// is not a violation this package knows.
-func constraintError(err error) error {
-	var pgErr *pgconn.PgError
-	if !errors.As(err, &pgErr) {
-		return nil
-	}
-	return constraintErrors[pgErr.ConstraintName]
 }

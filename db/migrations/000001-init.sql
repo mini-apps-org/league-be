@@ -27,13 +27,15 @@ CREATE TABLE IF NOT EXISTS users (
 -- Server-side sessions expire by absolute age and inactivity.
 CREATE TABLE IF NOT EXISTS users_sessions (
 	id            TEXT        PRIMARY KEY DEFAULT uuid_generate_v4(),
-	user_id       TEXT        NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+	user_id       TEXT        NOT NULL REFERENCES users (id),
 	created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
 	last_seen_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
--- Supports logout-everywhere and session-expiry lookups.
-CREATE INDEX IF NOT EXISTS sessions_user_id_idx ON users_sessions (user_id);
+-- One session per user: auth.ReplaceSession upserts with ON CONFLICT (user_id), which
+-- Postgres rejects unless user_id has a unique index. Also serves the logout-everywhere
+-- and session-expiry lookups.
+CREATE UNIQUE INDEX IF NOT EXISTS users_sessions_user_id_key ON users_sessions (user_id);
 
 -- Hierarchy: League -> Season -> Division -> Team -> Roster.
 -- Timezone controls league-local scheduling and season boundaries.
@@ -54,8 +56,8 @@ CREATE TABLE IF NOT EXISTS leagues (
 -- Maps users to the leagues they operate; RBAC defines permissions,
 -- while this table defines their league scope.
 CREATE TABLE IF NOT EXISTS league_operators (
-	league_id   UUID        NOT NULL REFERENCES leagues (id) ON DELETE CASCADE,
-	user_id     TEXT        NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+	league_id   UUID        NOT NULL REFERENCES leagues (id),
+	user_id     TEXT        NOT NULL REFERENCES users (id),
 	granted_by  TEXT        REFERENCES users (id),  -- audit trail
 	created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
 
@@ -67,16 +69,18 @@ CREATE INDEX IF NOT EXISTS league_operators_user_id_idx ON league_operators (use
 
 CREATE TABLE IF NOT EXISTS league_sessions (
 	id          UUID        PRIMARY KEY DEFAULT uuid_generate_v4(),
-	league_id   UUID        NOT NULL REFERENCES leagues (id) ON DELETE CASCADE,
+	league_id   UUID        NOT NULL REFERENCES leagues (id),
 	name        TEXT        NOT NULL,  -- e.g. 'Fall 2026'
 	session_type  TEXT      NOT NULL
 		CHECK (session_type IN ('SPRING', 'SUMMER', 'FALL')),
-	season_year   SMALLINT  NOT NULL,  -- Explicit because seasons may cross calendar years
+	session_year  SMALLINT  NOT NULL,  -- Explicit because seasons may cross calendar years
 	starts_on   DATE        NOT NULL,
 	ends_on     DATE        NOT NULL,
-	status      TEXT        NOT NULL DEFAULT 'IN_PROGRESS'
+	status      TEXT        NOT NULL DEFAULT 'DRAFT'
 		CHECK (status IN ('DRAFT', 'IN_PROGRESS', 'COMPLETE', 'CANCELLED')),
 	is_active   BOOLEAN     NOT NULL DEFAULT false,
+	-- A soft-deleted session is hidden from every read and never active; its name stays taken.
+	is_deleted  BOOLEAN     NOT NULL DEFAULT false,
 	created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
 	updated_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
 
@@ -84,9 +88,14 @@ CREATE TABLE IF NOT EXISTS league_sessions (
 	CHECK (ends_on >= starts_on)
 );
 
+-- The API deactivates the league's other sessions in the same transaction first,
+-- so this only fires on a bug or a manual write.
+CREATE UNIQUE INDEX IF NOT EXISTS league_sessions_one_active_per_league
+	ON league_sessions (league_id) WHERE is_active;
+
 CREATE TABLE IF NOT EXISTS divisions (
 	id               UUID        PRIMARY KEY DEFAULT uuid_generate_v4(),
-	season_id        UUID        NOT NULL REFERENCES league_sessions (id) ON DELETE CASCADE,
+	season_id        UUID        NOT NULL REFERENCES league_sessions (id),
 	name             TEXT        NOT NULL,             -- e.g. '8-Ball Open'
 	format           TEXT        NOT NULL DEFAULT '8-ball',
 	skill_level_cap  SMALLINT    NOT NULL DEFAULT 23,  -- 23-Rule
@@ -125,7 +134,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS players_member_id_key
 
 CREATE TABLE IF NOT EXISTS teams (
 	id                 UUID        PRIMARY KEY DEFAULT uuid_generate_v4(),
-	division_id        UUID        NOT NULL REFERENCES divisions (id) ON DELETE CASCADE,
+	division_id        UUID        NOT NULL REFERENCES divisions (id),
 	team_code          TEXT        NOT NULL,  -- External team code, XXyyA
 	name               TEXT        NOT NULL,
 	captain_player_id  UUID        REFERENCES players (id),
@@ -142,8 +151,8 @@ CREATE TABLE IF NOT EXISTS teams (
 -- One row per season a team plays. Rosters and fixtures reference this, not teams, so a
 -- team has neither in a division it never entered.
 CREATE TABLE IF NOT EXISTS division_teams (
-	division_id  UUID        NOT NULL REFERENCES divisions (id) ON DELETE CASCADE,
-	team_id      UUID        NOT NULL REFERENCES teams (id) ON DELETE CASCADE,
+	division_id  UUID        NOT NULL REFERENCES divisions (id),
+	team_id      UUID        NOT NULL REFERENCES teams (id),
 	created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
 
 	PRIMARY KEY (division_id, team_id)
@@ -158,14 +167,14 @@ CREATE TABLE IF NOT EXISTS team_rosters (
 	id           UUID        PRIMARY KEY DEFAULT uuid_generate_v4(),
 	division_id  UUID        NOT NULL,
 	team_id      UUID        NOT NULL,
-	player_id    UUID        NOT NULL REFERENCES players (id) ON DELETE CASCADE,
+	player_id    UUID        NOT NULL REFERENCES players (id),
 	joined_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
 	left_at      TIMESTAMPTZ,  -- NULL means currently active
 	created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
 	updated_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
 
 	CONSTRAINT team_rosters_division_team_fkey
-		FOREIGN KEY (division_id, team_id) REFERENCES division_teams (division_id, team_id) ON DELETE CASCADE,
+		FOREIGN KEY (division_id, team_id) REFERENCES division_teams (division_id, team_id),
 	UNIQUE (team_id, player_id, joined_at),
 	CHECK (left_at IS NULL OR left_at > joined_at)
 );
@@ -181,7 +190,7 @@ CREATE INDEX IF NOT EXISTS team_rosters_division_id_team_id_active_idx
 -- Audit trail for skill-level changes.
 CREATE TABLE IF NOT EXISTS skill_level_history (
 	id               BIGINT      GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-	player_id        UUID        NOT NULL REFERENCES players (id) ON DELETE CASCADE,
+	player_id        UUID        NOT NULL REFERENCES players (id),
 	old_skill_level  SMALLINT    NOT NULL,
 	new_skill_level  SMALLINT    NOT NULL CHECK (new_skill_level BETWEEN 2 AND 7),
 	reason           TEXT,
@@ -222,7 +231,7 @@ ON CONFLICT (skill_level_a, skill_level_b) DO NOTHING;
 -- One row per team night, consisting of five individual matches.
 CREATE TABLE IF NOT EXISTS team_matches (
 	id            UUID        PRIMARY KEY DEFAULT uuid_generate_v4(),
-	division_id   UUID        NOT NULL REFERENCES divisions (id) ON DELETE CASCADE,
+	division_id   UUID        NOT NULL REFERENCES divisions (id),
 	week_no       SMALLINT    NOT NULL,
 	home_team_id  UUID        NOT NULL REFERENCES teams (id),
 	away_team_id  UUID        NOT NULL REFERENCES teams (id),
@@ -251,7 +260,7 @@ CREATE INDEX IF NOT EXISTS team_matches_division_id_week_no_idx
 -- Snapshot skill levels and race values at put-up to preserve match history.
 CREATE TABLE IF NOT EXISTS individual_matches (
 	id                UUID        PRIMARY KEY DEFAULT uuid_generate_v4(),
-	team_match_id     UUID        NOT NULL REFERENCES team_matches (id) ON DELETE CASCADE,
+	team_match_id     UUID        NOT NULL REFERENCES team_matches (id),
 	match_order       SMALLINT    NOT NULL CHECK (match_order BETWEEN 1 AND 5),
 	first_put_up      TEXT        NOT NULL,  -- home in match 1, then alternate
 	home_player_id    UUID        REFERENCES players (id),
@@ -291,8 +300,8 @@ CREATE INDEX IF NOT EXISTS individual_matches_away_player_id_idx
 -- for per-match values: these are season sums, and a rollup is where a silent overflow
 -- would do the most damage.
 CREATE TABLE IF NOT EXISTS players_stats (
-	player_id        UUID        NOT NULL REFERENCES players (id) ON DELETE CASCADE,
-	division_id      UUID        NOT NULL REFERENCES divisions (id) ON DELETE CASCADE,
+	player_id        UUID        NOT NULL REFERENCES players (id),
+	division_id      UUID        NOT NULL REFERENCES divisions (id),
 	matches_played   INTEGER     NOT NULL DEFAULT 0 CHECK (matches_played >= 0),
 	matches_won      INTEGER     NOT NULL DEFAULT 0 CHECK (matches_won >= 0),
 	total_points     INTEGER     NOT NULL DEFAULT 0 CHECK (total_points >= 0),
@@ -343,19 +352,19 @@ CREATE TABLE IF NOT EXISTS permissions (
 	updated_at   TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
--- Both sides CASCADE: a deleted role or permission must not leave a row here that a
--- permission check would still read as a grant.
+-- No cascade: a role or permission is deleted only after its grants here, so a permission
+-- check never reads a grant to a row that is gone.
 CREATE TABLE IF NOT EXISTS roles_permissions (
-	role_id        UUID        NOT NULL REFERENCES roles (id) ON DELETE CASCADE,
-	permission_id  UUID        NOT NULL REFERENCES permissions (id) ON DELETE CASCADE,
+	role_id        UUID        NOT NULL REFERENCES roles (id),
+	permission_id  UUID        NOT NULL REFERENCES permissions (id),
 	created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
 
 	PRIMARY KEY (role_id, permission_id)
 );
 
 CREATE TABLE IF NOT EXISTS users_roles (
-	user_id     TEXT        NOT NULL REFERENCES users (id) ON DELETE CASCADE,
-	role_id     UUID        NOT NULL REFERENCES roles (id) ON DELETE CASCADE,
+	user_id     TEXT        NOT NULL REFERENCES users (id),
+	role_id     UUID        NOT NULL REFERENCES roles (id),
 	granted_by  TEXT        REFERENCES users (id),  -- audit trail
 	created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
 
