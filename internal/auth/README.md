@@ -282,7 +282,7 @@ CREATE TABLE users (
 
 CREATE TABLE users_sessions (
     id            TEXT        PRIMARY KEY DEFAULT uuid_generate_v4(),
-    user_id       TEXT        NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    user_id       TEXT        NOT NULL REFERENCES users (id),
     created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
     last_seen_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );

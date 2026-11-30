@@ -21,10 +21,11 @@ var constraintErrors = map[string]error{
 	"league_sessions_check":                 ErrInvalidSession, // ends_on >= starts_on
 	"league_sessions_session_type_check":    ErrInvalidSession,
 	"league_sessions_status_check":          ErrInvalidSession,
-	// A delete that races a team entering another session's division: the cascade
-	// removes the team but not that division's fixtures, which still reference it.
+	// A delete that races a team entering another session's division: the delete removes
+	// the team but not that division's entry, roster or fixtures, which still reference it.
 	"team_matches_home_division_team_fkey": ErrSessionHasSharedTeams,
 	"team_matches_away_division_team_fkey": ErrSessionHasSharedTeams,
+	"division_teams_team_id_fkey":          ErrSessionHasSharedTeams,
 }
 
 // CreateSession deactivates the league's other sessions first when the new one is
@@ -152,8 +153,8 @@ WHERE league_id = $1 AND is_active AND id IS DISTINCT FROM $2`
 
 // sessionHomesSharedTeams is true for the session ls when it homes a team
 // (teams.division_id) that has also entered a division of another session. A permanent
-// delete refuses such a session: the cascade through teams.division_id would delete that
-// team from the other session too, roster included.
+// delete refuses such a session: it deletes the teams the session homes, which would take
+// that team out of the other session too, roster included.
 const sessionHomesSharedTeams = `EXISTS (
     SELECT 1
     FROM teams t
@@ -221,12 +222,38 @@ RETURNING id`
 func (r *repository) BulkPermanentDeleteSessions(ctx context.Context, leagueID string, ids []string) (*BulkDeleteSessionsResult, error) {
 	// A session with shared teams is skipped here rather than left to the team_matches
 	// foreign keys: a violation aborts the whole statement, and with it every other session.
+	// No foreign key cascades, so every row under a deleted session goes in this same
+	// statement: its divisions, and in them the fixtures with their matches, player stats,
+	// rosters, division entries and the teams homed there.
 	const deleteQuery = `
+WITH doomed_sessions AS (
+    SELECT ls.id FROM league_sessions ls
+    WHERE ls.league_id = $1
+      AND ls.id = ANY($2::uuid[])
+      AND ls.is_deleted
+      AND NOT ` + sessionHomesSharedTeams + `
+), doomed_divisions AS (
+    SELECT id FROM divisions WHERE season_id IN (SELECT id FROM doomed_sessions)
+), removed_individual_matches AS (
+    DELETE FROM individual_matches
+    WHERE team_match_id IN (
+        SELECT id FROM team_matches WHERE division_id IN (SELECT id FROM doomed_divisions)
+    )
+), removed_team_matches AS (
+    DELETE FROM team_matches WHERE division_id IN (SELECT id FROM doomed_divisions)
+), removed_players_stats AS (
+    DELETE FROM players_stats WHERE division_id IN (SELECT id FROM doomed_divisions)
+), removed_team_rosters AS (
+    DELETE FROM team_rosters WHERE division_id IN (SELECT id FROM doomed_divisions)
+), removed_division_teams AS (
+    DELETE FROM division_teams WHERE division_id IN (SELECT id FROM doomed_divisions)
+), removed_teams AS (
+    DELETE FROM teams WHERE division_id IN (SELECT id FROM doomed_divisions)
+), removed_divisions AS (
+    DELETE FROM divisions WHERE id IN (SELECT id FROM doomed_divisions)
+)
 DELETE FROM league_sessions ls
-WHERE ls.league_id = $1
-  AND ls.id = ANY($2::uuid[])
-  AND ls.is_deleted
-  AND NOT ` + sessionHomesSharedTeams + `
+WHERE ls.id IN (SELECT id FROM doomed_sessions)
 RETURNING ls.id`
 	const stateQuery = `
 SELECT
@@ -267,7 +294,7 @@ LEFT JOIN league_sessions ls ON ls.id = requested.id AND ls.league_id = $1`
 		}
 		return nil
 	})
-	// Only a team entering another session between the NOT EXISTS and the cascade reaches
+	// Only a team entering another session between the NOT EXISTS and the DELETE reaches
 	// the foreign keys: the whole batch then fails as ErrSessionHasSharedTeams.
 	if sentinel := handler.ConstraintError(err, constraintErrors); sentinel != nil {
 		return nil, sentinel

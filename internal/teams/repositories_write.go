@@ -145,11 +145,19 @@ WHERE team_id = $1 AND left_at IS NULL`
 	return nil
 }
 
-// PermanentDeleteTeam removes a soft-deleted team; its division entries and roster history
-// cascade. A team with a fixture is protected by the team_matches foreign keys, which do
-// not cascade.
+// PermanentDeleteTeam removes a soft-deleted team with its division entries and roster
+// history, in one statement. A team with a fixture is protected by the team_matches
+// foreign keys: the whole statement fails and nothing is removed.
 func (r *repository) PermanentDeleteTeam(ctx context.Context, id string) error {
-	const query = `DELETE FROM teams WHERE id = $1 AND is_deleted`
+	const query = `
+WITH rosters AS (
+    DELETE FROM team_rosters
+    WHERE team_id IN (SELECT id FROM teams WHERE id = $1 AND is_deleted)
+), entries AS (
+    DELETE FROM division_teams
+    WHERE team_id IN (SELECT id FROM teams WHERE id = $1 AND is_deleted)
+)
+DELETE FROM teams WHERE id = $1 AND is_deleted`
 	args := []any{
 		id,
 	}
@@ -235,13 +243,21 @@ func (r *repository) BulkPermanentDeleteTeams(ctx context.Context, ids []string)
 	// A team with a fixture is skipped here rather than left to the team_matches foreign
 	// keys: a violation aborts the whole statement, and with it every other team.
 	const deleteQuery = `
+WITH doomed AS (
+    SELECT t.id FROM teams t
+    WHERE t.id = ANY($1::uuid[])
+      AND t.is_deleted
+      AND NOT EXISTS (
+          SELECT 1 FROM team_matches m
+          WHERE m.home_team_id = t.id OR m.away_team_id = t.id
+      )
+), rosters AS (
+    DELETE FROM team_rosters WHERE team_id IN (SELECT id FROM doomed)
+), entries AS (
+    DELETE FROM division_teams WHERE team_id IN (SELECT id FROM doomed)
+)
 DELETE FROM teams t
-WHERE t.id = ANY($1::uuid[])
-  AND t.is_deleted
-  AND NOT EXISTS (
-      SELECT 1 FROM team_matches m
-      WHERE m.home_team_id = t.id OR m.away_team_id = t.id
-  )
+WHERE t.id IN (SELECT id FROM doomed)
 RETURNING t.id`
 	const stateQuery = `
 SELECT
@@ -344,10 +360,15 @@ RETURNING ` + divisionTeamColumns
 	return entry, nil
 }
 
-// RemoveDivisionTeam cascades to the team's roster in that division. A team with a
-// fixture in the division is protected by the team_matches foreign keys.
+// RemoveDivisionTeam removes the team's roster in that division with its entry, in one
+// statement. A team with a fixture in the division is protected by the team_matches
+// foreign keys: the whole statement fails and the roster stays.
 func (r *repository) RemoveDivisionTeam(ctx context.Context, divisionID, teamID string) error {
-	const query = `DELETE FROM division_teams WHERE division_id = $1 AND team_id = $2`
+	const query = `
+WITH rosters AS (
+    DELETE FROM team_rosters WHERE division_id = $1 AND team_id = $2
+)
+DELETE FROM division_teams WHERE division_id = $1 AND team_id = $2`
 	args := []any{
 		divisionID, // $1 division_id
 		teamID,     // $2 team_id

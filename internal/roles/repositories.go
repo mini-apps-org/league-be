@@ -147,10 +147,18 @@ WHERE id = $1 AND NOT is_deleted`
 	return nil
 }
 
-// PermanentDeleteRole removes a soft-deleted role; rows in roles_permissions and users_roles
-// cascade with it.
+// PermanentDeleteRole removes a soft-deleted role with its rows in roles_permissions and
+// users_roles, in one statement.
 func (r *repository) PermanentDeleteRole(ctx context.Context, id string) error {
-	const query = `DELETE FROM roles WHERE id = $1 AND is_deleted`
+	const query = `
+WITH grants AS (
+    DELETE FROM roles_permissions
+    WHERE role_id IN (SELECT id FROM roles WHERE id = $1 AND is_deleted)
+), holders AS (
+    DELETE FROM users_roles
+    WHERE role_id IN (SELECT id FROM roles WHERE id = $1 AND is_deleted)
+)
+DELETE FROM roles WHERE id = $1 AND is_deleted`
 	args := []any{
 		id,
 	}

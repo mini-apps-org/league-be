@@ -132,7 +132,7 @@ func (h *Handler) GetCurrentUser(w http.ResponseWriter, r *http.Request) {
 	user, err := h.service.GetUser(ctx, userID)
 	switch {
 	case errors.Is(err, ErrNoUser):
-		// Deleted after RequireSession; the cascade dropped the session.
+		// Deleted after RequireSession, its session removed first.
 		h.ReturnWithError(w, r, handler.Error(handler.CodeSessionInvalid, err))
 		return
 	case err != nil:

@@ -80,6 +80,8 @@ Test both paths on a throwaway database before committing: init alone, and the p
   further down fails with `relation "…" does not exist` and rolls the whole file back.
 - Keep each constraint name the code maps errors from (`constraintErrors` in
   `internal/*/repositories*.go`); renaming one silently turns a 409 into a 500.
+- A foreign key never gets `ON DELETE CASCADE` without a strong reason in a comment —
+  see `database.md` §11.
 - An index or constraint the code relies on (`users_sessions_user_id_key`, used by
   `ON CONFLICT (user_id)`) belongs in init, not only in a dated file.
 

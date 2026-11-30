@@ -1,7 +1,7 @@
 -- Development seed, not part of the schema. Apply with psql after the schema is in place.
 --
--- This is the latest seed: the one to apply on a new checkout, after 000001-init.sql and
--- the migrations under db/migrations/<year>/. Older seeds match older schemas and are kept
+-- Superseded by 20261130-seed.sql: this seed matches the schema before ON DELETE CASCADE
+-- was dropped (it relies on deleting a user to remove its roles and sessions), and is kept
 -- for history only.
 --
 -- Re-runnable: it first empties the league data it owns, so applying it again resets the

@@ -349,3 +349,59 @@ ignores `rows.Err()` silently truncates the result on a mid-iteration failure.
 
 	return out, nil
 ```
+
+---
+
+## 11. Never `ON DELETE CASCADE`, unless there is a strong reason
+
+Don't put `ON DELETE CASCADE` on a foreign key — ever — unless there is a strong reason,
+written in a comment on that constraint. A cascade turns one `DELETE` into an invisible
+delete of every row beneath it: a permanent session delete once removed its divisions,
+teams, rosters and match results without one line of Go saying so. Leave the default
+`NO ACTION`, so deleting a referenced row fails, and have the repository delete the
+children itself — in the same statement, where the reader can see them.
+
+### Avoid
+```sql
+CREATE TABLE IF NOT EXISTS team_rosters (
+	…
+	player_id  UUID  NOT NULL REFERENCES players (id) ON DELETE CASCADE,
+```
+
+```go
+// Deletes the rosters too — but only the schema says so.
+const query = `DELETE FROM teams WHERE id = $1 AND is_deleted`
+```
+
+### Prefer
+```sql
+CREATE TABLE IF NOT EXISTS team_rosters (
+	…
+	player_id  UUID  NOT NULL REFERENCES players (id),
+```
+
+```go
+// Children first, in writable CTEs: one statement, so one transaction, and every row it
+// removes is named here.
+const query = `
+WITH rosters AS (
+    DELETE FROM team_rosters
+    WHERE team_id IN (SELECT id FROM teams WHERE id = $1 AND is_deleted)
+), entries AS (
+    DELETE FROM division_teams
+    WHERE team_id IN (SELECT id FROM teams WHERE id = $1 AND is_deleted)
+)
+DELETE FROM teams WHERE id = $1 AND is_deleted`
+```
+
+- **`NO ACTION`, not `RESTRICT`.** `NO ACTION` checks at the end of the statement, so a
+  parent and its children can be deleted by one statement as above; `RESTRICT` checks
+  each row at once and rejects it. Write no `ON DELETE` clause at all.
+- **A row that must not go stays protected.** Children that should block the delete
+  (a team's fixtures) are not deleted in the CTEs; their foreign key fails the whole
+  statement, and `constraintErrors` maps it to a 409.
+- **`ON DELETE SET NULL` is fine** for an optional link (`players.user_id`,
+  `teams.venue_id`): it removes no data.
+- **A strong reason** is one where a leftover child row is wrong *and* no code path can
+  be trusted to remove it — never "it saves writing the `DELETE`". Name the reason in a
+  comment on the constraint, so a reviewer can disagree with it.

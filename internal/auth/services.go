@@ -127,8 +127,8 @@ func (s *service) CompleteLogin(ctx context.Context, input CallbackInput) (Login
 	return LoginResult{SessionID: sessionID, IsNewUser: isNewUser, User: user}, nil
 }
 
-// GetSessionUserID skips loading the user: user_id cascades on delete, so a live
-// session always points at an existing user.
+// GetSessionUserID skips loading the user: a user cannot be deleted while a session
+// references it, so a live session always points at an existing user.
 func (s *service) GetSessionUserID(ctx context.Context, sessionID string) (string, error) {
 	now := time.Now()
 
