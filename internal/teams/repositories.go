@@ -29,15 +29,7 @@ type Repository interface {
 	GetDivisionTeam(ctx context.Context, divisionID, teamID string) (*DivisionTeam, error)
 	RemoveDivisionTeam(ctx context.Context, divisionID, teamID string) error
 
-	ListRosterPlayers(ctx context.Context, params ListRosterPlayersServiceParams) ([]RosterPlayer, error)
-	CountRosterPlayers(ctx context.Context, params ListRosterPlayersServiceParams) (int64, error)
-	GetRosterPlayer(ctx context.Context, params RosterEntryServiceParams) (*RosterPlayer, error)
 	IsActiveTeamPlayer(ctx context.Context, teamID, playerID string) (bool, error)
-	GetPlayerIDByUserID(ctx context.Context, userID string) (string, error)
-	IsPaidPlayer(ctx context.Context, playerID string) (bool, error)
-	AddRosterPlayer(ctx context.Context, params RosterEntryServiceParams) error
-	RemoveRosterPlayer(ctx context.Context, params RosterEntryServiceParams) error
-	TransferRosterPlayer(ctx context.Context, params TransferRosterPlayerServiceParams) error
 }
 
 type repository struct {

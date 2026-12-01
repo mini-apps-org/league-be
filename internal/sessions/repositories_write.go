@@ -224,7 +224,7 @@ func (r *repository) BulkPermanentDeleteSessions(ctx context.Context, leagueID s
 	// foreign keys: a violation aborts the whole statement, and with it every other session.
 	// No foreign key cascades, so every row under a deleted session goes in this same
 	// statement: its divisions, and in them the fixtures with their matches, player stats,
-	// rosters, division entries and the teams homed there.
+	// rosters with their change log, division entries and the teams homed there.
 	const deleteQuery = `
 WITH doomed_sessions AS (
     SELECT ls.id FROM league_sessions ls
@@ -243,6 +243,8 @@ WITH doomed_sessions AS (
     DELETE FROM team_matches WHERE division_id IN (SELECT id FROM doomed_divisions)
 ), removed_players_stats AS (
     DELETE FROM players_stats WHERE division_id IN (SELECT id FROM doomed_divisions)
+), removed_team_roster_events AS (
+    DELETE FROM team_roster_events WHERE division_id IN (SELECT id FROM doomed_divisions)
 ), removed_team_rosters AS (
     DELETE FROM team_rosters WHERE division_id IN (SELECT id FROM doomed_divisions)
 ), removed_division_teams AS (

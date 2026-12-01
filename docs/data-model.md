@@ -1,7 +1,8 @@
 # Data model: teams, players and members
 
 How a person, their membership and their teams relate. The schema is
-`db/migrations/00001`–`00004`; the code that reads it is `internal/teams`.
+`db/migrations/00001`–`00004`; the code that reads it is `internal/teams` (teams and their
+division entries) and `internal/roster` (who is on each roster).
 
 ---
 
@@ -30,6 +31,8 @@ erDiagram
     divisions ||--o{ division_teams : "has"
     division_teams ||--o{ team_rosters : "roster of"
     players ||--o{ team_rosters : "is listed in"
+    division_teams ||--o{ team_roster_events : "change log of"
+    users |o--o{ team_roster_events : "changed by"
     players ||--o{ players_stats : "has"
     divisions ||--o{ players_stats : "per"
     member_id_sequences ||..o{ players : "numbers"
@@ -67,11 +70,23 @@ erDiagram
         timestamptz joined_at
         timestamptz left_at "NULL = active"
     }
+    team_roster_events {
+        uuid id PK
+        uuid division_id FK
+        uuid team_id FK
+        uuid player_id FK "NULL for CONFIRMED"
+        text event_type "ADDED … CONFIRMED"
+        text changed_by FK
+        uuid transfer_team_id "other team of a transfer"
+        timestamptz created_at
+    }
     divisions {
         uuid id PK
         uuid season_id FK
         text name
-        smallint skill_level_cap "23-Rule"
+        smallint skill_level_cap "23-Rule, per match"
+        smallint roster_min_players "default 2"
+        smallint roster_max_players "default 8"
     }
     players_stats {
         uuid player_id PK,FK
@@ -101,6 +116,19 @@ Reading it:
   has a fixture.
 - **A roster is history.** One `team_rosters` row per stint. Removing a player sets
   `left_at`; a transfer closes one row and opens another in the same transaction.
+- **Every roster change is logged.** Each add, removal, transfer and confirm writes a
+  `team_roster_events` row with `changed_by` (the user) and `created_at`, in the same
+  transaction as the change; a transfer writes `TRANSFERRED_OUT` and `TRANSFERRED_IN`,
+  linked by `transfer_team_id`. `GET /teams-roster/{id}/history` pages through it. The log
+  has no `ON DELETE`: a permanent team delete or a division withdrawal deletes it first.
+- **A finished session's rosters are read-only.** When the division's session is
+  `COMPLETE` or `CANCELLED`, every roster write and confirm is a 409; the roster and its
+  history stay readable. `status` decides, not `ends_on`.
+- **Rosters follow the division's rules.** Every division has a player range, 2 to 8
+  unless set otherwise. `roster_max_players` is checked when a player joins; a confirm
+  (`PATCH /teams-roster/{id}/confirm`) also checks `roster_min_players` and that every
+  player has paid, and logs `CONFIRMED`. A roster is confirmed while its latest
+  `team_roster_events` row is `CONFIRMED`, so any later roster change unconfirms it.
 - **One active team per player per division**, enforced by the partial unique index
   `team_rosters (player_id, division_id) WHERE left_at IS NULL`. The same player can be on
   a 8-Ball team and a 9-Ball team at once — those are different divisions.

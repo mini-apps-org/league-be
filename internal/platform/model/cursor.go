@@ -119,3 +119,16 @@ func NewCursorResponse[T any](rows []T, limit int, cursorOf func(T) Cursor) *Cur
 
 	return page
 }
+
+// CountOnFirstPage counts only for the first page (no cursor) and returns nil after: one
+// COUNT per list view. A row written between the count and the page can skew the total.
+func CountOnFirstPage(page CursorParams, count func() (int64, error)) (*int64, error) {
+	if page.After != nil {
+		return nil, nil
+	}
+	total, err := count()
+	if err != nil {
+		return nil, err
+	}
+	return &total, nil
+}

@@ -10,9 +10,9 @@ import (
 	"github.com/nguyentanvinh/league-be/internal/teams"
 )
 
-func (r *Router) registerTeamRoute(api *mux.Router, mw middleware.Middleware, permissionReader teams.PermissionReader) {
+func (r *Router) registerTeamRoute(api *mux.Router, mw middleware.Middleware) {
 	teamRepo := teams.NewRepo(r.Pool, r.Logger)
-	teamService := teams.NewService(teamRepo, permissionReader, r.Logger)
+	teamService := teams.NewService(teamRepo, r.Logger)
 	teamHandler := teams.NewHandler(r.Config, teamService)
 
 	guard := func(feature config.PermissionFeature, next http.HandlerFunc) http.Handler {
@@ -29,10 +29,4 @@ func (r *Router) registerTeamRoute(api *mux.Router, mw middleware.Middleware, pe
 	api.Handle("/teams/{id}/permanent", guard(config.PermissionFeatureTeams, teamHandler.PermanentDeleteTeam)).Methods(http.MethodDelete)
 	api.Handle("/teams/{id}/divisions", guard(config.PermissionFeatureTeams, teamHandler.AddDivisionTeam)).Methods(http.MethodPost)
 	api.Handle("/teams/{id}/divisions/{division_id}", guard(config.PermissionFeatureTeams, teamHandler.RemoveDivisionTeam)).Methods(http.MethodDelete)
-
-	// TODO vincent: Will move another file later
-	api.Handle("/teams-roster/{id}", guard(config.PermissionFeatureTeamRosters, teamHandler.ListRosterPlayers)).Methods(http.MethodGet)
-	api.Handle("/teams-roster/{id}", guard(config.PermissionFeatureTeamRosters, teamHandler.AddRosterPlayer)).Methods(http.MethodPost)
-	api.Handle("/teams-roster/{id}/{player_id}", guard(config.PermissionFeatureTeamRosters, teamHandler.TransferRosterPlayer)).Methods(http.MethodPatch)
-	api.Handle("/teams-roster/{id}/{player_id}", guard(config.PermissionFeatureTeamRosters, teamHandler.RemoveRosterPlayer)).Methods(http.MethodDelete)
 }

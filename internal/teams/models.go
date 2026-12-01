@@ -1,4 +1,5 @@
-// Package teams owns team CRUD, a team's entries into divisions, and its roster in each.
+// Package teams owns team CRUD and a team's entries into divisions. Who is on a team's
+// roster is the roster package's.
 package teams
 
 import (
@@ -15,22 +16,6 @@ const (
 )
 
 var teamSortFields = []string{TeamSortByTeamCode, TeamSortByName, TeamSortByCreatedAt}
-
-// Fields a roster can be sorted by: the columns of the roster screen.
-const (
-	RosterSortByFullName      = "full_name"
-	RosterSortByMemberID      = "member_id"
-	RosterSortBySkillLevel    = "skill_level"
-	RosterSortByMatchesPlayed = "matches_played"
-	RosterSortByMatchesWon    = "matches_won"
-	RosterSortByTotalPoints   = "total_points"
-	RosterSortByJoinedAt      = "joined_at"
-)
-
-var rosterSortFields = []string{
-	RosterSortByFullName, RosterSortByMemberID, RosterSortBySkillLevel,
-	RosterSortByMatchesPlayed, RosterSortByMatchesWon, RosterSortByTotalPoints, RosterSortByJoinedAt,
-}
 
 // Team is permanent: one row and one team_code for life. It plays a season by entering
 // a division (DivisionTeam).
@@ -50,37 +35,11 @@ type DivisionTeam struct {
 	CreatedAt  time.Time `db:"created_at"`
 }
 
-// RosterPlayer is an active team_rosters row joined with its player and the player's
-// stats in that division. Stats are zero before the first match.
-type RosterPlayer struct {
-	RosterID      string    `db:"roster_id"`
-	DivisionID    string    `db:"division_id"`
-	TeamID        string    `db:"team_id"`
-	PlayerID      string    `db:"player_id"`
-	MemberID      string    `db:"member_id"`
-	FullName      string    `db:"full_name"`
-	SkillLevel    int16     `db:"skill_level"`
-	IsPaid        bool      `db:"is_paid"`
-	IsCaptain     bool      `db:"is_captain"`
-	MatchesPlayed int32     `db:"matches_played"`
-	MatchesWon    int32     `db:"matches_won"`
-	TotalPoints   int32     `db:"total_points"`
-	JoinedAt      time.Time `db:"joined_at"`
-}
-
 // ListTeamsServiceParams filters are ANDed; an empty one is not applied.
 type ListTeamsServiceParams struct {
 	DivisionID string
 	VenueID    string
 	Query      string // matches name or team_code, case-insensitive
-	Sort       model.SortParams
-	Page       model.CursorParams
-}
-
-type ListRosterPlayersServiceParams struct {
-	DivisionID string
-	TeamID     string
-	Query      string // matches full_name or member_id, case-insensitive
 	Sort       model.SortParams
 	Page       model.CursorParams
 }
@@ -100,19 +59,6 @@ type UpdateTeamServiceParams struct {
 	Name            *string
 	CaptainPlayerID *string
 	VenueID         *string
-}
-
-// RosterEntryServiceParams names one player's place on a team within a division.
-type RosterEntryServiceParams struct {
-	DivisionID string
-	TeamID     string
-	PlayerID   string
-}
-
-type TransferRosterPlayerServiceParams struct {
-	From         RosterEntryServiceParams
-	ToDivisionID string
-	ToTeamID     string
 }
 
 // BulkDeleteTeamsResult is the outcome of a best-effort bulk delete: every requested team

@@ -18,31 +18,12 @@ const (
 	testOtherTeam  = "22222222-2222-4222-8222-222222222222"
 	testCaptainID  = "33333333-3333-4333-8333-333333333333"
 	testPlayerID   = "44444444-4444-4444-8444-444444444444"
-	testUnpaidID   = "66666666-6666-4666-8666-666666666666"
-	testOtherCapID = "77777777-7777-4777-8777-777777777777"
-
-	testAdminUser        = "user-admin"
-	testCaptainUser      = "user-captain"
-	testOtherCaptainUser = "user-other-captain"
-	testNoPlayerUser     = "user-without-player"
 )
 
 // testLogger discards: the tests assert on results, not on log lines.
 var testLogger = slog.New(slog.DiscardHandler)
 
-// fakePermissions grants team.update to testAdminUser only, as the seed does to SUPER_ADMIN.
-type fakePermissions struct{}
-
-func (fakePermissions) GetPermissionCodesByUserID(_ context.Context, userID string) ([]string, error) {
-	if userID == testAdminUser {
-		return []string{"roster.create", "team.update"}, nil
-	}
-	return []string{"roster.create", "roster.update", "roster.delete"}, nil
-}
-
-// fakeRepository holds testTeamID captained by testCaptainID and testOtherTeam captained
-// by testOtherCapID, and records which writes reached it, so a test can assert a rule
-// stopped the request before the database.
+// fakeRepository records the writes that reach it.
 type fakeRepository struct {
 	Repository
 	activePlayerIDs  map[string]bool
@@ -52,50 +33,11 @@ type fakeRepository struct {
 	countCalls       int
 	softDeletes      fakeBulkDeletes
 	permanentDeletes fakeBulkDeletes
-	listedRoster     *ListRosterPlayersServiceParams
-	added            bool
-	removed          bool
-	transferred      bool
 	updated          bool
 }
 
 func newFakeRepository() *fakeRepository {
 	return &fakeRepository{activePlayerIDs: map[string]bool{testCaptainID: true, testPlayerID: true}}
-}
-
-func (f *fakeRepository) GetTeamByID(_ context.Context, id string) (*Team, error) {
-	if id != testTeamID && id != testOtherTeam {
-		return nil, ErrTeamNotFound
-	}
-	captainID := testCaptainID
-	if id == testOtherTeam {
-		captainID = testOtherCapID
-	}
-	return &Team{ID: id, CaptainPlayerID: &captainID}, nil
-}
-
-func (f *fakeRepository) GetPlayerIDByUserID(_ context.Context, userID string) (string, error) {
-	switch userID {
-	case testCaptainUser:
-		return testCaptainID, nil
-	case testOtherCaptainUser:
-		return testOtherCapID, nil
-	default:
-		return "", ErrPlayerNotFound
-	}
-}
-
-func (f *fakeRepository) IsPaidPlayer(_ context.Context, playerID string) (bool, error) {
-	return playerID != testUnpaidID, nil
-}
-
-func (f *fakeRepository) AddRosterPlayer(context.Context, RosterEntryServiceParams) error {
-	f.added = true
-	return nil
-}
-
-func (f *fakeRepository) GetRosterPlayer(_ context.Context, params RosterEntryServiceParams) (*RosterPlayer, error) {
-	return &RosterPlayer{TeamID: params.TeamID, PlayerID: params.PlayerID}, nil
 }
 
 func (f *fakeRepository) CreateTeam(_ context.Context, params CreateTeamServiceParams) (*Team, error) {
@@ -112,16 +54,6 @@ func (f *fakeRepository) UpdateTeamByID(_ context.Context, id string, _ UpdateTe
 	return &Team{ID: id}, nil
 }
 
-func (f *fakeRepository) RemoveRosterPlayer(context.Context, RosterEntryServiceParams) error {
-	f.removed = true
-	return nil
-}
-
-func (f *fakeRepository) TransferRosterPlayer(context.Context, TransferRosterPlayerServiceParams) error {
-	f.transferred = true
-	return nil
-}
-
 func (f *fakeRepository) ListTeams(_ context.Context, params ListTeamsServiceParams) ([]Team, error) {
 	f.listedTeams = &params
 	return f.teamRows, nil
@@ -130,20 +62,6 @@ func (f *fakeRepository) ListTeams(_ context.Context, params ListTeamsServicePar
 func (f *fakeRepository) CountTeams(context.Context, ListTeamsServiceParams) (int64, error) {
 	f.countCalls++
 	return 42, nil
-}
-
-func (f *fakeRepository) CountRosterPlayers(context.Context, ListRosterPlayersServiceParams) (int64, error) {
-	f.countCalls++
-	return 7, nil
-}
-
-func (f *fakeRepository) GetDivisionTeam(_ context.Context, divisionID, teamID string) (*DivisionTeam, error) {
-	return &DivisionTeam{DivisionID: divisionID, TeamID: teamID}, nil
-}
-
-func (f *fakeRepository) ListRosterPlayers(_ context.Context, params ListRosterPlayersServiceParams) ([]RosterPlayer, error) {
-	f.listedRoster = &params
-	return []RosterPlayer{}, nil
 }
 
 // fakeBulkDeletes answers BulkSoftDeleteTeams and BulkPermanentDeleteTeams: an id in
@@ -203,7 +121,7 @@ func TestCreateTeamValidatesTeamCode(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.teamCode, func(t *testing.T) {
 			repo := newFakeRepository()
-			_, err := NewService(repo, fakePermissions{}, testLogger).CreateTeam(context.Background(), CreateTeamServiceParams{
+			_, err := NewService(repo, testLogger).CreateTeam(context.Background(), CreateTeamServiceParams{
 				DivisionID: testDivisionID,
 				TeamCode:   tt.teamCode,
 				Name:       "Cue Masters",
@@ -214,42 +132,6 @@ func TestCreateTeamValidatesTeamCode(t *testing.T) {
 			}
 			if tt.wantCode == 0 && repo.created.TeamCode != tt.wantStored {
 				t.Errorf("stored team_code = %q, want %q", repo.created.TeamCode, tt.wantStored)
-			}
-		})
-	}
-}
-
-// Removing or transferring the captain would leave teams.captain_player_id pointing
-// at a player who is no longer on the team, and the Start Match screen would offer a
-// captain who cannot put anyone up.
-func TestCaptainCannotLeaveRoster(t *testing.T) {
-	captainEntry := RosterEntryServiceParams{DivisionID: testDivisionID, TeamID: testTeamID, PlayerID: testCaptainID}
-
-	tests := []struct {
-		name string
-		run  func(Service) error
-	}{
-		{"remove", func(s Service) error {
-			return s.RemoveRosterPlayer(context.Background(), testAdminUser, captainEntry)
-		}},
-		{"transfer", func(s Service) error {
-			_, err := s.TransferRosterPlayer(context.Background(), testAdminUser, TransferRosterPlayerServiceParams{
-				From: captainEntry, ToTeamID: testOtherTeam,
-			})
-			return err
-		}},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			repo := newFakeRepository()
-			err := tt.run(NewService(repo, fakePermissions{}, testLogger))
-
-			if got := errorCode(err); got != handler.CodeConflict {
-				t.Fatalf("error code = %d, want %d (err: %v)", got, handler.CodeConflict, err)
-			}
-			if repo.removed || repo.transferred {
-				t.Error("the roster write reached the repository")
 			}
 		})
 	}
@@ -272,7 +154,7 @@ func TestUpdateTeamCaptainMustBeOnRoster(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			repo := newFakeRepository()
-			_, err := NewService(repo, fakePermissions{}, testLogger).UpdateTeamByID(context.Background(), testTeamID, UpdateTeamServiceParams{
+			_, err := NewService(repo, testLogger).UpdateTeamByID(context.Background(), testTeamID, UpdateTeamServiceParams{
 				CaptainPlayerID: &tt.playerID,
 			})
 
@@ -281,83 +163,6 @@ func TestUpdateTeamCaptainMustBeOnRoster(t *testing.T) {
 			}
 			if repo.updated != tt.wantSave {
 				t.Errorf("updated = %v, want %v", repo.updated, tt.wantSave)
-			}
-		})
-	}
-}
-
-// Transferring to the same team and division would close the roster row and reopen an
-// identical one, silently resetting joined_at. An absent target division means the
-// current one, so omitting it must not slip past this check.
-func TestTransferToSameRosterRejected(t *testing.T) {
-	repo := newFakeRepository()
-	_, err := NewService(repo, fakePermissions{}, testLogger).TransferRosterPlayer(context.Background(), testAdminUser, TransferRosterPlayerServiceParams{
-		From:     RosterEntryServiceParams{DivisionID: testDivisionID, TeamID: testTeamID, PlayerID: testPlayerID},
-		ToTeamID: testTeamID,
-	})
-
-	if got := errorCode(err); got != handler.CodeValidationFailed {
-		t.Fatalf("error code = %d, want %d (err: %v)", got, handler.CodeValidationFailed, err)
-	}
-	if repo.transferred {
-		t.Error("the transfer reached the repository")
-	}
-}
-
-// roster.create/update/delete are granted to every captain, so without this scope check
-// the captain of one team could strip or poach another team's players.
-func TestRosterWritesAreCaptainScoped(t *testing.T) {
-	ownPlayer := RosterEntryServiceParams{DivisionID: testDivisionID, TeamID: testTeamID, PlayerID: testPlayerID}
-	otherTeamPlayer := RosterEntryServiceParams{DivisionID: testDivisionID, TeamID: testOtherTeam, PlayerID: testPlayerID}
-	unpaidPlayer := RosterEntryServiceParams{DivisionID: testDivisionID, TeamID: testTeamID, PlayerID: testUnpaidID}
-
-	add := func(entry RosterEntryServiceParams) func(Service, string) error {
-		return func(s Service, user string) error {
-			_, err := s.AddRosterPlayer(context.Background(), user, entry)
-			return err
-		}
-	}
-	remove := func(entry RosterEntryServiceParams) func(Service, string) error {
-		return func(s Service, user string) error {
-			return s.RemoveRosterPlayer(context.Background(), user, entry)
-		}
-	}
-	transfer := func(from RosterEntryServiceParams, toTeamID string) func(Service, string) error {
-		return func(s Service, user string) error {
-			_, err := s.TransferRosterPlayer(context.Background(), user, TransferRosterPlayerServiceParams{From: from, ToTeamID: toTeamID})
-			return err
-		}
-	}
-
-	tests := []struct {
-		name     string
-		user     string
-		run      func(Service, string) error
-		wantCode handler.ErrorCode
-	}{
-		{"captain adds to own team", testCaptainUser, add(ownPlayer), 0},
-		{"captain adds to another team", testCaptainUser, add(otherTeamPlayer), handler.CodePermissionDenied},
-		{"captain adds unpaid member", testCaptainUser, add(unpaidPlayer), handler.CodePermissionDenied},
-		{"admin adds unpaid member", testAdminUser, add(unpaidPlayer), 0},
-		{"captain removes from own team", testCaptainUser, remove(ownPlayer), 0},
-		{"captain removes from another team", testCaptainUser, remove(otherTeamPlayer), handler.CodePermissionDenied},
-		{"user with no player removes", testNoPlayerUser, remove(ownPlayer), handler.CodePermissionDenied},
-		{"captain poaches onto own team", testCaptainUser, transfer(otherTeamPlayer, testTeamID), handler.CodePermissionDenied},
-		{"captain pushes onto another team", testCaptainUser, transfer(ownPlayer, testOtherTeam), handler.CodePermissionDenied},
-		{"admin transfers", testAdminUser, transfer(ownPlayer, testOtherTeam), 0},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			repo := newFakeRepository()
-			err := tt.run(NewService(repo, fakePermissions{}, testLogger), tt.user)
-
-			if got := errorCode(err); got != tt.wantCode {
-				t.Fatalf("error code = %d, want %d (err: %v)", got, tt.wantCode, err)
-			}
-			wrote := repo.added || repo.removed || repo.transferred
-			if wrote != (tt.wantCode == 0) {
-				t.Errorf("write reached repository = %v, want %v", wrote, tt.wantCode == 0)
 			}
 		})
 	}
@@ -373,14 +178,12 @@ func TestMapFeatureErrorUnwrapsSentinels(t *testing.T) {
 		{ErrTeamNotFound, handler.CodeNotFound},
 		{ErrPlayerNotFound, handler.CodeNotFound},
 		{ErrTeamNotInDivision, handler.CodeNotFound},
-		{ErrRosterPlayerNotFound, handler.CodeNotFound},
 		{ErrDivisionNotFound, handler.CodeValidationFailed},
 		{ErrVenueNotFound, handler.CodeValidationFailed},
 		{ErrDuplicateTeamCode, handler.CodeConflict},
 		{ErrTeamAlreadyInDivision, handler.CodeConflict},
 		{ErrTeamHasMatches, handler.CodeConflict},
 		{ErrTeamNotSoftDeleted, handler.CodeConflict},
-		{ErrPlayerAlreadyInDivision, handler.CodeConflict},
 	}
 
 	for _, tt := range tests {
@@ -415,7 +218,7 @@ func TestListFiltersAreValidated(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			repo := newFakeRepository()
-			_, err := NewService(repo, fakePermissions{}, testLogger).ListTeams(context.Background(), tt.params)
+			_, err := NewService(repo, testLogger).ListTeams(context.Background(), tt.params)
 
 			if got := errorCode(err); got != tt.wantCode {
 				t.Fatalf("error code = %d, want %d (err: %v)", got, tt.wantCode, err)
@@ -431,19 +234,6 @@ func TestListFiltersAreValidated(t *testing.T) {
 			}
 		})
 	}
-
-	t.Run("roster search too long", func(t *testing.T) {
-		repo := newFakeRepository()
-		_, err := NewService(repo, fakePermissions{}, testLogger).ListRosterPlayers(context.Background(), ListRosterPlayersServiceParams{
-			DivisionID: testDivisionID, TeamID: testTeamID, Query: longQuery,
-		})
-		if got := errorCode(err); got != handler.CodeValidationFailed {
-			t.Fatalf("error code = %d, want %d (err: %v)", got, handler.CodeValidationFailed, err)
-		}
-		if repo.listedRoster != nil {
-			t.Error("an invalid search reached the repository")
-		}
-	})
 }
 
 // The cursor is client-held. An edited value must stop at a 400: in SQL it becomes
@@ -467,7 +257,7 @@ func TestListCursorIsValidated(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			repo := newFakeRepository()
-			_, err := NewService(repo, fakePermissions{}, testLogger).ListTeams(context.Background(), ListTeamsServiceParams{
+			_, err := NewService(repo, testLogger).ListTeams(context.Background(), ListTeamsServiceParams{
 				Sort: byCreatedAt,
 				Page: model.CursorParams{Cursor: tt.cursor},
 			})
@@ -491,7 +281,7 @@ func TestListTeamsNextCursor(t *testing.T) {
 	}
 
 	byNameDesc := model.SortParams{Field: TeamSortByName, Desc: true}
-	page, err := NewService(repo, fakePermissions{}, testLogger).ListTeams(context.Background(), ListTeamsServiceParams{Sort: byNameDesc})
+	page, err := NewService(repo, testLogger).ListTeams(context.Background(), ListTeamsServiceParams{Sort: byNameDesc})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -521,7 +311,7 @@ func TestListTeamsHonoursLimit(t *testing.T) {
 		repo.teamRows = append(repo.teamRows, Team{ID: string(rune('a' + i)), TeamCode: string(rune('A' + i))})
 	}
 
-	page, err := NewService(repo, fakePermissions{}, testLogger).ListTeams(context.Background(), ListTeamsServiceParams{
+	page, err := NewService(repo, testLogger).ListTeams(context.Background(), ListTeamsServiceParams{
 		Page: model.CursorParams{Limit: 5},
 	})
 	if err != nil {
@@ -554,7 +344,7 @@ func TestListTotalOnFirstPageOnly(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			repo := newFakeRepository()
-			page, err := NewService(repo, fakePermissions{}, testLogger).ListTeams(context.Background(), ListTeamsServiceParams{
+			page, err := NewService(repo, testLogger).ListTeams(context.Background(), ListTeamsServiceParams{
 				Sort: sort,
 				Page: model.CursorParams{Cursor: tt.cursor},
 			})
@@ -569,19 +359,6 @@ func TestListTotalOnFirstPageOnly(t *testing.T) {
 			}
 		})
 	}
-
-	t.Run("roster first page", func(t *testing.T) {
-		repo := newFakeRepository()
-		page, err := NewService(repo, fakePermissions{}, testLogger).ListRosterPlayers(context.Background(), ListRosterPlayersServiceParams{
-			DivisionID: testDivisionID, TeamID: testTeamID, Sort: model.SortParams{Field: RosterSortByFullName},
-		})
-		if err != nil {
-			t.Fatal(err)
-		}
-		if page.Total == nil || *page.Total != 7 {
-			t.Errorf("total = %v, want 7", page.Total)
-		}
-	})
 }
 
 func ptrInt64(value int64) *int64 { return &value }
@@ -602,7 +379,7 @@ func TestCreateTeamRequiresDivision(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			repo := newFakeRepository()
-			_, err := NewService(repo, fakePermissions{}, testLogger).CreateTeam(context.Background(), CreateTeamServiceParams{
+			_, err := NewService(repo, testLogger).CreateTeam(context.Background(), CreateTeamServiceParams{
 				DivisionID: tt.divisionID,
 				TeamCode:   "41503",
 				Name:       "Cue Masters",
@@ -651,7 +428,7 @@ func TestBulkDeleteTeamsRequestIsValidated(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			repo := newFakeRepository()
-			_, err := NewService(repo, fakePermissions{}, testLogger).BulkSoftDeleteTeams(context.Background(), tt.ids)
+			_, err := NewService(repo, testLogger).BulkSoftDeleteTeams(context.Background(), tt.ids)
 
 			if got := errorCode(err); got != tt.wantCode {
 				t.Fatalf("error code = %d, want %d (err: %v)", got, tt.wantCode, err)
@@ -664,7 +441,7 @@ func TestBulkDeleteTeamsRequestIsValidated(t *testing.T) {
 
 	t.Run("ids reach the repository canonical", func(t *testing.T) {
 		repo := newFakeRepository()
-		_, err := NewService(repo, fakePermissions{}, testLogger).
+		_, err := NewService(repo, testLogger).
 			BulkSoftDeleteTeams(context.Background(), []string{strings.ToUpper(testTeamID), "{" + testOtherTeam + "}"})
 		if err != nil {
 			t.Fatal(err)
@@ -686,7 +463,7 @@ func TestBulkDeleteTeamsIsBestEffort(t *testing.T) {
 		repo := newFakeRepository()
 		repo.softDeletes.failures = map[string]error{missingID: ErrTeamNotFound}
 
-		result, err := NewService(repo, fakePermissions{}, testLogger).
+		result, err := NewService(repo, testLogger).
 			BulkSoftDeleteTeams(context.Background(), []string{testTeamID, missingID, testOtherTeam})
 		if err != nil {
 			t.Fatal(err)
@@ -708,7 +485,7 @@ func TestBulkDeleteTeamsIsBestEffort(t *testing.T) {
 			testTeamID: ErrTeamHasMatches,
 		}
 
-		result, err := NewService(repo, fakePermissions{}, testLogger).
+		result, err := NewService(repo, testLogger).
 			BulkPermanentDeleteTeams(context.Background(), []string{testTeamID, missingID, liveID, testOtherTeam})
 		if err != nil {
 			t.Fatal(err)
@@ -730,7 +507,7 @@ func TestBulkDeleteTeamsIsBestEffort(t *testing.T) {
 		repo := newFakeRepository()
 		repo.softDeletes.err = errors.New("teams: bulk soft delete teams: connection reset by peer")
 
-		_, err := NewService(repo, fakePermissions{}, testLogger).
+		_, err := NewService(repo, testLogger).
 			BulkSoftDeleteTeams(context.Background(), []string{testTeamID})
 		if got := handler.AsAPIError(err); got.Code != handler.CodeInternal || strings.Contains(got.Message, "connection reset") {
 			t.Errorf("error = %d %q, want %d without its cause", got.Code, got.Message, handler.CodeInternal)

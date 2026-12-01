@@ -111,6 +111,28 @@ definitions:
         - $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.Metadata'
         description: lists only; nil for a single item
     type: object
+  github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-array_roster_RosterEventResponse:
+    properties:
+      data:
+        items:
+          $ref: '#/definitions/roster.RosterEventResponse'
+        type: array
+      metadata:
+        allOf:
+        - $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.Metadata'
+        description: lists only; nil for a single item
+    type: object
+  github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-array_roster_RosterPlayerResponse:
+    properties:
+      data:
+        items:
+          $ref: '#/definitions/roster.RosterPlayerResponse'
+        type: array
+      metadata:
+        allOf:
+        - $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.Metadata'
+        description: lists only; nil for a single item
+    type: object
   github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-array_sessions_SessionResponse:
     properties:
       data:
@@ -127,17 +149,6 @@ definitions:
       data:
         items:
           $ref: '#/definitions/sessions.SessionWeekResponse'
-        type: array
-      metadata:
-        allOf:
-        - $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.Metadata'
-        description: lists only; nil for a single item
-    type: object
-  github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-array_teams_RosterPlayerResponse:
-    properties:
-      data:
-        items:
-          $ref: '#/definitions/teams.RosterPlayerResponse'
         type: array
       metadata:
         allOf:
@@ -182,6 +193,24 @@ definitions:
         - $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.Metadata'
         description: lists only; nil for a single item
     type: object
+  github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-roster_RosterConfirmationResponse:
+    properties:
+      data:
+        $ref: '#/definitions/roster.RosterConfirmationResponse'
+      metadata:
+        allOf:
+        - $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.Metadata'
+        description: lists only; nil for a single item
+    type: object
+  github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-roster_RosterPlayerResponse:
+    properties:
+      data:
+        $ref: '#/definitions/roster.RosterPlayerResponse'
+      metadata:
+        allOf:
+        - $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.Metadata'
+        description: lists only; nil for a single item
+    type: object
   github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-sessions_BulkDeleteSessionsResponse:
     properties:
       data:
@@ -213,15 +242,6 @@ definitions:
     properties:
       data:
         $ref: '#/definitions/teams.DivisionTeamResponse'
-      metadata:
-        allOf:
-        - $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.Metadata'
-        description: lists only; nil for a single item
-    type: object
-  github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-teams_RosterPlayerResponse:
-    properties:
-      data:
-        $ref: '#/definitions/teams.RosterPlayerResponse'
       metadata:
         allOf:
         - $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.Metadata'
@@ -307,6 +327,89 @@ definitions:
         type: string
       name:
         example: Team Captain
+        type: string
+    type: object
+  roster.AddRosterPlayerRequest:
+    properties:
+      player_id:
+        example: 2d9c4b1e-8f3a-4c57-b6d2-0e7a1f5c9b30
+        type: string
+    type: object
+  roster.RosterConfirmationResponse:
+    properties:
+      division_id:
+        type: string
+      roster_confirmed_at:
+        type: string
+      roster_confirmed_by:
+        type: string
+      team_id:
+        type: string
+    type: object
+  roster.RosterEventResponse:
+    properties:
+      changed_by:
+        type: string
+      changed_by_name:
+        type: string
+      created_at:
+        type: string
+      division_id:
+        type: string
+      event_type:
+        enum:
+        - ADDED
+        - REMOVED
+        - TRANSFERRED_IN
+        - TRANSFERRED_OUT
+        - CONFIRMED
+        type: string
+      id:
+        type: string
+      player_id:
+        type: string
+      player_name:
+        type: string
+      related_team_id:
+        type: string
+      team_id:
+        type: string
+    type: object
+  roster.RosterPlayerResponse:
+    properties:
+      division_id:
+        type: string
+      full_name:
+        type: string
+      is_captain:
+        type: boolean
+      is_paid:
+        type: boolean
+      joined_at:
+        type: string
+      matches_played:
+        type: integer
+      matches_won:
+        type: integer
+      member_id:
+        type: string
+      player_id:
+        type: string
+      roster_id:
+        type: string
+      skill_level:
+        type: integer
+      team_id:
+        type: string
+      total_points:
+        type: integer
+    type: object
+  roster.TransferRosterPlayerRequest:
+    properties:
+      division_id:
+        type: string
+      team_id:
+        example: 5e8a2c1d-3b7f-4a90-8c6e-2d1f0b9a7e44
         type: string
     type: object
   sessions.BulkDeleteSessionFailureResponse:
@@ -500,12 +603,6 @@ definitions:
         example: 7b1f0a52-2c6e-4d0a-9a3e-1f0c2b9d4e11
         type: string
     type: object
-  teams.AddRosterPlayerRequest:
-    properties:
-      player_id:
-        example: 2d9c4b1e-8f3a-4c57-b6d2-0e7a1f5c9b30
-        type: string
-    type: object
   teams.BulkDeleteTeamFailureResponse:
     properties:
       code:
@@ -561,35 +658,6 @@ definitions:
       team_id:
         type: string
     type: object
-  teams.RosterPlayerResponse:
-    properties:
-      division_id:
-        type: string
-      full_name:
-        type: string
-      is_captain:
-        type: boolean
-      is_paid:
-        type: boolean
-      joined_at:
-        type: string
-      matches_played:
-        type: integer
-      matches_won:
-        type: integer
-      member_id:
-        type: string
-      player_id:
-        type: string
-      roster_id:
-        type: string
-      skill_level:
-        type: integer
-      team_id:
-        type: string
-      total_points:
-        type: integer
-    type: object
   teams.TeamResponse:
     properties:
       captain_player_id:
@@ -605,14 +673,6 @@ definitions:
       updated_at:
         type: string
       venue_id:
-        type: string
-    type: object
-  teams.TransferRosterPlayerRequest:
-    properties:
-      division_id:
-        type: string
-      team_id:
-        example: 5e8a2c1d-3b7f-4a90-8c6e-2d1f0b9a7e44
         type: string
     type: object
   teams.UpdateTeamRequest:
@@ -1418,10 +1478,9 @@ paths:
       - teams
   /teams-roster/{id}:
     get:
-      description: 'Active players only, with their stats in the division (zero before
-        the first match). Paged: `limit` rows per page (default 10); pass `metadata.next_cursor`
-        back as `cursor`, with the same search and sort; it is null on the last page.
-        `metadata.total` (rows matching the filters) is sent on the first page only.'
+      description: 'Active players with their division stats (0 before the first match).
+        Paged: pass `metadata.next_cursor` back as `cursor` with the same search and
+        sort; `metadata.total` comes on the first page only.'
       parameters:
       - description: team id (uuid)
         in: path
@@ -1470,7 +1529,7 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-array_teams_RosterPlayerResponse'
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-array_roster_RosterPlayerResponse'
         "400":
           description: 400001 VALIDATION_FAILED
           schema:
@@ -1503,14 +1562,14 @@ paths:
         name: body
         required: true
         schema:
-          $ref: '#/definitions/teams.AddRosterPlayerRequest'
+          $ref: '#/definitions/roster.AddRosterPlayerRequest'
       produces:
       - application/json
       responses:
         "201":
           description: Created
           schema:
-            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-teams_RosterPlayerResponse'
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-roster_RosterPlayerResponse'
         "400":
           description: 400001 VALIDATION_FAILED
           schema:
@@ -1525,7 +1584,8 @@ paths:
           schema:
             $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
         "409":
-          description: 409001 CONFLICT (already on a roster in the division)
+          description: 409001 CONFLICT (already on a roster in the division, over
+            a roster rule, or the session has ended)
           schema:
             $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
       security:
@@ -1572,7 +1632,7 @@ paths:
           schema:
             $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
         "409":
-          description: 409001 CONFLICT (captain)
+          description: 409001 CONFLICT (captain, or the session has ended)
           schema:
             $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
       security:
@@ -1583,9 +1643,8 @@ paths:
     patch:
       consumes:
       - application/json
-      description: Closes the player's roster entry and opens one on `team_id`, in
-        `division_id` or the current division when absent, in one transaction. The
-        team captain cannot be transferred.
+      description: Closes the player's entry and opens one on `team_id` (in `division_id`,
+        default the current one) in one transaction. The captain cannot be transferred.
       parameters:
       - description: current team id (uuid)
         in: path
@@ -1607,14 +1666,14 @@ paths:
         name: body
         required: true
         schema:
-          $ref: '#/definitions/teams.TransferRosterPlayerRequest'
+          $ref: '#/definitions/roster.TransferRosterPlayerRequest'
       produces:
       - application/json
       responses:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-teams_RosterPlayerResponse'
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-roster_RosterPlayerResponse'
         "400":
           description: 400001 VALIDATION_FAILED
           schema:
@@ -1630,13 +1689,131 @@ paths:
           schema:
             $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
         "409":
-          description: 409001 CONFLICT (captain, or already on a roster in the target
-            division)
+          description: 409001 CONFLICT (captain, already on a roster in the target
+            division, over a roster rule there, or a session has ended)
           schema:
             $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
       security:
       - CSRFToken: []
       summary: Transfer a player to another team
+      tags:
+      - rosters
+  /teams-roster/{id}/confirm:
+    get:
+      description: '`roster_confirmed_at` and `roster_confirmed_by` are null until
+        a confirm and after any roster change.'
+      parameters:
+      - description: team id (uuid)
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: division id (uuid)
+        in: query
+        name: division_id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-roster_RosterConfirmationResponse'
+        "400":
+          description: 400001 VALIDATION_FAILED
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "404":
+          description: 404001 NOT_FOUND (team has not entered the division)
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+      summary: Get whether a team's roster in a division is confirmed
+      tags:
+      - rosters
+    patch:
+      description: Checks the division's rules (player range, every player paid) and
+        records who confirmed and when; a failure lists every broken rule. Any later
+        roster change clears it.
+      parameters:
+      - description: team id (uuid)
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: division id (uuid)
+        in: query
+        name: division_id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-roster_RosterConfirmationResponse'
+        "400":
+          description: 400001 VALIDATION_FAILED (lists every broken rule)
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "403":
+          description: 403005 PERMISSION_DENIED (not the team captain)
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "404":
+          description: 404001 NOT_FOUND (team has not entered the division)
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "409":
+          description: 409001 CONFLICT (the session has ended)
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+      security:
+      - CSRFToken: []
+      summary: Confirm a team's roster in a division
+      tags:
+      - rosters
+  /teams-roster/{id}/history:
+    get:
+      description: 'Every add, removal, transfer and confirm, newest first, with who
+        made it; readable after the session ends. Paged: pass `metadata.next_cursor`
+        back as `cursor`.'
+      parameters:
+      - description: team id (uuid)
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: division id (uuid)
+        in: query
+        name: division_id
+        required: true
+        type: string
+      - description: rows per page, 1-200 (default 10)
+        in: query
+        name: limit
+        type: integer
+      - description: metadata.next_cursor of the previous page
+        in: query
+        name: cursor
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-array_roster_RosterEventResponse'
+        "400":
+          description: 400001 VALIDATION_FAILED
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "404":
+          description: 404001 NOT_FOUND (team has not entered the division)
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+      summary: List the change history of a team's roster in a division
       tags:
       - rosters
   /teams/{id}:

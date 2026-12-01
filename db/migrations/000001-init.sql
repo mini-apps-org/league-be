@@ -99,10 +99,15 @@ CREATE TABLE IF NOT EXISTS divisions (
 	name             TEXT        NOT NULL,             -- e.g. '8-Ball Open'
 	format           TEXT        NOT NULL DEFAULT '8-ball',
 	skill_level_cap  SMALLINT    NOT NULL DEFAULT 23,  -- 23-Rule
+	-- Roster player range, checked on join (max) and on confirm (min); default 2-8.
+	roster_min_players      SMALLINT NOT NULL DEFAULT 2 CHECK (roster_min_players > 0),
+	roster_max_players      SMALLINT NOT NULL DEFAULT 8 CHECK (roster_max_players > 0),
 	created_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
 	updated_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
 
-	UNIQUE (season_id, name)
+	UNIQUE (season_id, name),
+	CONSTRAINT divisions_roster_min_max_check
+		CHECK (roster_min_players IS NULL OR roster_max_players IS NULL OR roster_min_players <= roster_max_players)
 );
 
 CREATE TABLE IF NOT EXISTS venues (
@@ -186,6 +191,32 @@ CREATE UNIQUE INDEX IF NOT EXISTS team_rosters_player_id_division_id_active_key
 -- Supports lookups of a team's current players in a division.
 CREATE INDEX IF NOT EXISTS team_rosters_division_id_team_id_active_idx
 	ON team_rosters (division_id, team_id) WHERE left_at IS NULL;
+
+-- Append-only log of who changed a roster and when. No ON DELETE (database.md §11): a hard
+-- delete removes these rows first. transfer_team_id has no foreign key, so deleting that
+-- team keeps this team's history.
+CREATE TABLE IF NOT EXISTS team_roster_events (
+	id               UUID        PRIMARY KEY DEFAULT uuid_generate_v4(),
+	division_id      UUID        NOT NULL,
+	team_id          UUID        NOT NULL,
+	player_id        UUID,  -- NULL for CONFIRMED
+	event_type       TEXT        NOT NULL,  -- ADDED, REMOVED, TRANSFERRED_IN, TRANSFERRED_OUT, CONFIRMED
+	changed_by       TEXT,
+	-- TRANSFERRED_OUT: the team the player went to; TRANSFERRED_IN: the team they came from.
+	transfer_team_id UUID,
+	created_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
+
+	CONSTRAINT team_roster_events_division_team_fkey
+		FOREIGN KEY (division_id, team_id) REFERENCES division_teams (division_id, team_id),
+	CONSTRAINT team_roster_events_player_id_fkey
+		FOREIGN KEY (player_id) REFERENCES players (id),
+	CONSTRAINT team_roster_events_changed_by_fkey
+		FOREIGN KEY (changed_by) REFERENCES users (id) ON DELETE SET NULL
+);
+
+-- A team's history, newest first.
+CREATE INDEX IF NOT EXISTS team_roster_events_division_id_team_id_created_at_idx
+	ON team_roster_events (division_id, team_id, created_at DESC, id DESC);
 
 -- Audit trail for skill-level changes.
 CREATE TABLE IF NOT EXISTS skill_level_history (
