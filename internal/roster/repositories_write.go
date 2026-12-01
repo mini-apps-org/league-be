@@ -1,7 +1,7 @@
 package roster
 
 // Writes: adding, removing and transferring a player, and logging the change. A constraint
-// a write trips is mapped to its sentinel by constraintError.
+// a write trips is mapped to its sentinel by handler.ConstraintError.
 
 import (
 	"context"
@@ -9,9 +9,9 @@ import (
 	"fmt"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/nguyentanvinh/league-be/internal/platform/db"
+	"github.com/nguyentanvinh/league-be/internal/platform/handler"
 	"github.com/nguyentanvinh/league-be/internal/teams"
 )
 
@@ -117,7 +117,7 @@ VALUES ($1, $2, NULLIF($3, '')::uuid, $4, $5, NULLIF($6, '')::uuid, clock_timest
 	}
 
 	_, err := r.conn(ctx).Exec(ctx, query, args...)
-	if sentinel := constraintError(err); sentinel != nil {
+	if sentinel := handler.ConstraintError(err, constraintErrors); sentinel != nil {
 		return sentinel
 	}
 	if err != nil {
@@ -139,7 +139,7 @@ WHERE EXISTS (SELECT 1 FROM teams WHERE id = $2 AND NOT is_deleted)`
 	}
 
 	tag, err := conn.Exec(ctx, query, args...)
-	if sentinel := constraintError(err); sentinel != nil {
+	if sentinel := handler.ConstraintError(err, constraintErrors); sentinel != nil {
 		return sentinel
 	}
 	if err != nil {
@@ -174,13 +174,4 @@ WHERE division_id = $1
 		return ErrRosterPlayerNotFound
 	}
 	return nil
-}
-
-// constraintError returns the sentinel for err's constraint, or nil.
-func constraintError(err error) error {
-	var pgErr *pgconn.PgError
-	if !errors.As(err, &pgErr) {
-		return nil
-	}
-	return constraintErrors[pgErr.ConstraintName]
 }

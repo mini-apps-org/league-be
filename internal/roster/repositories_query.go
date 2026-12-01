@@ -10,6 +10,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/nguyentanvinh/league-be/internal/common"
 	"github.com/nguyentanvinh/league-be/internal/platform/handler/repo"
 	"github.com/nguyentanvinh/league-be/internal/teams"
 )
@@ -94,7 +95,7 @@ func rosterListFilters(params ListRosterPlayersServiceParams) (filters []string,
 	add("tr.division_id = $%d", params.DivisionID)
 	add("tr.team_id = $%d", params.TeamID)
 	if params.Query != "" {
-		add(`(p.full_name ILIKE '%%' || $%[1]d || '%%' OR p.member_id LIKE '%%' || $%[1]d || '%%')`, repo.EscapeLike(params.Query))
+		add(`(p.full_name ILIKE '%%' || $%[1]d || '%%' OR p.member_id LIKE '%%' || $%[1]d || '%%')`, common.EscapeLike(params.Query))
 	}
 	return filters, args
 }

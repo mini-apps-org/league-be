@@ -2,7 +2,6 @@ package repo
 
 import (
 	"context"
-	"strings"
 
 	"github.com/jackc/pgx/v5"
 
@@ -68,10 +67,4 @@ func QueryCount(ctx context.Context, conn db.Querier, query string, args ...any)
 		return 0, err
 	}
 	return count, nil
-}
-
-// EscapeLike makes a search term literal inside a LIKE pattern, so a search for "100%"
-// does not match everything.
-func EscapeLike(value string) string {
-	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(value)
 }
