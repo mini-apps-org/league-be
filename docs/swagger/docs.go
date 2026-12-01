@@ -1533,7 +1533,7 @@ const docTemplate = `{
                         "CSRFToken": []
                     }
                 ],
-                "description": "Closes the player's entry and opens one on ` + "`" + `team_id` + "`" + ` (in ` + "`" + `division_id` + "`" + `, default the current one) in one transaction. The captain cannot be transferred.",
+                "description": "Closes the player's entry and opens one on ` + "`" + `team_id` + "`" + `, in that team's division, in one transaction. The captain cannot be transferred.",
                 "consumes": [
                     "application/json"
                 ],
@@ -2461,9 +2461,6 @@ const docTemplate = `{
         "roster.TransferRosterPlayerRequest": {
             "type": "object",
             "properties": {
-                "division_id": {
-                    "type": "string"
-                },
                 "team_id": {
                     "type": "string",
                     "example": "5e8a2c1d-3b7f-4a90-8c6e-2d1f0b9a7e44"

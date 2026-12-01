@@ -58,7 +58,7 @@ type RosterEntryServiceParams struct {
 
 type TransferRosterPlayerServiceParams struct {
 	From         RosterEntryServiceParams
-	ToDivisionID string
+	ToDivisionID string // the target team's division, set by the service
 	ToTeamID     string
 }
 

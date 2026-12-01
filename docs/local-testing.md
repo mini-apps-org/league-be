@@ -226,7 +226,7 @@ curl -s "${AUTH[@]}" "$BASE/teams-roster/$TEAM_ID?division_id=$DIVISION_ID"
 curl -s "${WRITE[@]}" -X POST "$BASE/teams-roster/$TEAM_ID?division_id=$DIVISION_ID" \
   -d "{\"player_id\": \"$PLAYER_ID\"}"
 
-# Transfer the player to another team (same division unless division_id is given)
+# Transfer the player to another team; they land in that team's division
 curl -s "${WRITE[@]}" -X PATCH "$BASE/teams-roster/$TEAM_ID/$PLAYER_ID?division_id=$DIVISION_ID" \
   -d "{\"team_id\": \"$OTHER_TEAM_ID\"}"
 

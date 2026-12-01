@@ -31,7 +31,7 @@ CREATE TABLE IF NOT EXISTS team_roster_events (
 	CONSTRAINT team_roster_events_division_team_fkey
 		FOREIGN KEY (division_id, team_id) REFERENCES division_teams (division_id, team_id),
 	CONSTRAINT team_roster_events_player_id_fkey
-		FOREIGN KEY (player_id) REFERENCES players (id),
+		FOREIGN KEY (player_id) REFERENCES players (id)
 );
 
 -- An earlier copy of this file created related_team_id and an event_type CHECK.

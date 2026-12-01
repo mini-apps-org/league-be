@@ -10,10 +10,9 @@ type AddRosterPlayerRequest struct {
 	PlayerID string `json:"player_id" example:"2d9c4b1e-8f3a-4c57-b6d2-0e7a1f5c9b30"`
 }
 
-// TransferRosterPlayerRequest moves a player to TeamID; DivisionID defaults to the current one.
+// TransferRosterPlayerRequest moves a player to TeamID, in that team's division.
 type TransferRosterPlayerRequest struct {
-	TeamID     string `json:"team_id" example:"5e8a2c1d-3b7f-4a90-8c6e-2d1f0b9a7e44"`
-	DivisionID string `json:"division_id,omitempty"`
+	TeamID string `json:"team_id" example:"5e8a2c1d-3b7f-4a90-8c6e-2d1f0b9a7e44"`
 }
 
 type RosterPlayerResponse struct {

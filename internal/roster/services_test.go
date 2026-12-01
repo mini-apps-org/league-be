@@ -54,7 +54,7 @@ func (fakeTeamReader) GetTeamByID(_ context.Context, id string) (*teams.Team, er
 	if id == testOtherTeam {
 		captainID = testOtherCapID
 	}
-	return &teams.Team{ID: id, CaptainPlayerID: &captainID}, nil
+	return &teams.Team{ID: id, DivisionID: testDivisionID, CaptainPlayerID: &captainID}, nil
 }
 
 func (fakeTeamReader) GetTeamInDivision(_ context.Context, divisionID, teamID string) (*teams.Team, error) {
@@ -228,7 +228,7 @@ func TestCaptainCannotLeaveRoster(t *testing.T) {
 	}
 }
 
-// A transfer to the same team would reset joined_at; an absent division means the current one.
+// A transfer to the same team would close the roster row and reopen it, resetting joined_at.
 func TestTransferToSameRosterRejected(t *testing.T) {
 	repo := newFakeRepository()
 	_, err := newTestService(repo).TransferRosterPlayer(context.Background(), testAdminUser, TransferRosterPlayerServiceParams{

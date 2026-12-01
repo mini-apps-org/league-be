@@ -226,22 +226,21 @@ func (s *service) RemoveRosterPlayer(ctx context.Context, actorUserID string, pa
 }
 
 func (s *service) TransferRosterPlayer(ctx context.Context, actorUserID string, params TransferRosterPlayerServiceParams) (*RosterPlayer, error) {
-	if params.ToDivisionID == "" {
-		params.ToDivisionID = params.From.DivisionID
-	}
-
 	if err := validateUUIDByFieldAndValue("division_id", params.From.DivisionID); err != nil {
 		return nil, err
 	}
 	if err := validateUUIDByFieldAndValue("team_id", params.ToTeamID); err != nil {
 		return nil, err
 	}
-	if err := validateUUIDByFieldAndValue("target division_id", params.ToDivisionID); err != nil {
-		return nil, err
+	if params.ToTeamID == params.From.TeamID {
+		return nil, handler.ErrorWithMessage(handler.CodeValidationFailed, "the target team must differ from the player's current one", nil)
 	}
-	if params.ToTeamID == params.From.TeamID && params.ToDivisionID == params.From.DivisionID {
-		return nil, handler.ErrorWithMessage(handler.CodeValidationFailed, "the target team and division must differ from the player's current ones", nil)
+	// A team belongs to one division: the player lands in the target team's.
+	toTeam, err := s.teamReader.GetTeamByID(ctx, params.ToTeamID)
+	if err != nil {
+		return nil, handler.MapFeatureError(err, rosterErrorMappings)
 	}
+	params.ToDivisionID = toTeam.DivisionID
 	// Both teams: otherwise a captain could pull a player off another team.
 	if _, err := s.authorizeRosterWrite(ctx, actorUserID, params.From.TeamID, params.ToTeamID); err != nil {
 		return nil, err
@@ -253,7 +252,7 @@ func (s *service) TransferRosterPlayer(ctx context.Context, actorUserID string, 
 	from := divisionTeam{DivisionID: params.From.DivisionID, TeamID: params.From.TeamID}
 	to := divisionTeam{DivisionID: params.ToDivisionID, TeamID: params.ToTeamID}
 
-	err := s.transactor.RunInTransaction(ctx, func(txCtx context.Context) error {
+	err = s.transactor.RunInTransaction(ctx, func(txCtx context.Context) error {
 		// Lock both rosters in a fixed order, so opposite transfers cannot deadlock.
 		var toRules *RosterRules
 		for _, entry := range lockOrder(from, to) {

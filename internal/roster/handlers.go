@@ -123,7 +123,7 @@ func (h *Handler) AddRosterPlayer(w http.ResponseWriter, r *http.Request) {
 }
 
 // @Summary		Transfer a player to another team
-// @Description	Closes the player's entry and opens one on `team_id` (in `division_id`, default the current one) in one transaction. The captain cannot be transferred.
+// @Description	Closes the player's entry and opens one on `team_id`, in that team's division, in one transaction. The captain cannot be transferred.
 // @Tags			rosters
 // @Accept			json
 // @Produce		json
@@ -168,8 +168,7 @@ func (h *Handler) TransferRosterPlayer(w http.ResponseWriter, r *http.Request) {
 			TeamID:     fromTeamID,
 			PlayerID:   playerID,
 		},
-		ToDivisionID: body.DivisionID,
-		ToTeamID:     body.TeamID,
+		ToTeamID: body.TeamID,
 	})
 	if err != nil {
 		h.ReturnWithError(w, r, err)
