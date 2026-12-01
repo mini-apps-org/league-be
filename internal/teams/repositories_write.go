@@ -77,9 +77,9 @@ RETURNING ` + teamColumns
 	return &team, nil
 }
 
-// UpdateTeam is one statement: COALESCE leaves a column alone when its argument is
+// UpdateTeamByID is one statement: COALESCE leaves a column alone when its argument is
 // NULL, so concurrent PATCHes cannot lose an update.
-func (r *repository) UpdateTeam(ctx context.Context, id string, params UpdateTeamServiceParams) (*Team, error) {
+func (r *repository) UpdateTeamByID(ctx context.Context, id string, params UpdateTeamServiceParams) (*Team, error) {
 	const query = `
 UPDATE teams SET
     team_code       = COALESCE($2, team_code),

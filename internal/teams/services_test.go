@@ -107,7 +107,7 @@ func (f *fakeRepository) IsActiveTeamPlayer(_ context.Context, _, playerID strin
 	return f.activePlayerIDs[playerID], nil
 }
 
-func (f *fakeRepository) UpdateTeam(_ context.Context, id string, _ UpdateTeamServiceParams) (*Team, error) {
+func (f *fakeRepository) UpdateTeamByID(_ context.Context, id string, _ UpdateTeamServiceParams) (*Team, error) {
 	f.updated = true
 	return &Team{ID: id}, nil
 }
@@ -272,7 +272,7 @@ func TestUpdateTeamCaptainMustBeOnRoster(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			repo := newFakeRepository()
-			_, err := NewService(repo, fakePermissions{}, testLogger).UpdateTeam(context.Background(), testTeamID, UpdateTeamServiceParams{
+			_, err := NewService(repo, fakePermissions{}, testLogger).UpdateTeamByID(context.Background(), testTeamID, UpdateTeamServiceParams{
 				CaptainPlayerID: &tt.playerID,
 			})
 

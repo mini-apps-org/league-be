@@ -140,7 +140,7 @@ func (h *Handler) GetTeamByID(w http.ResponseWriter, r *http.Request) {
 // @Failure		409		{object}	handler.ErrorResponse	"409001 CONFLICT (team_code taken)"
 // @Security		CSRFToken
 // @Router			/teams/{id} [patch]
-func (h *Handler) UpdateTeam(w http.ResponseWriter, r *http.Request) {
+func (h *Handler) UpdateTeamByID(w http.ResponseWriter, r *http.Request) {
 	id, err := handler.ParsePathUUID(r, "id")
 	if err != nil {
 		h.ReturnWithError(w, r, err)
@@ -153,7 +153,7 @@ func (h *Handler) UpdateTeam(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	team, err := h.service.UpdateTeam(r.Context(), id, UpdateTeamServiceParams{ //nolint:staticcheck // S1016: explicit mapping keeps the JSON and service types independent
+	team, err := h.service.UpdateTeamByID(r.Context(), id, UpdateTeamServiceParams{ //nolint:staticcheck // S1016: explicit mapping keeps the JSON and service types independent
 		TeamCode:        body.TeamCode,
 		Name:            body.Name,
 		CaptainPlayerID: body.CaptainPlayerID,

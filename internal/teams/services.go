@@ -43,7 +43,7 @@ type Service interface {
 	CreateTeam(ctx context.Context, params CreateTeamServiceParams) (*Team, error)
 	GetTeamByID(ctx context.Context, id string) (*Team, error)
 	ListTeams(ctx context.Context, params ListTeamsServiceParams) (*model.CursorResponse[Team], error)
-	UpdateTeam(ctx context.Context, id string, params UpdateTeamServiceParams) (*Team, error)
+	UpdateTeamByID(ctx context.Context, id string, params UpdateTeamServiceParams) (*Team, error)
 	DeleteTeamByID(ctx context.Context, id string) error
 	PermanentDeleteTeam(ctx context.Context, id string) error
 	BulkSoftDeleteTeams(ctx context.Context, ids []string) (*BulkDeleteTeamsResult, error)
@@ -131,7 +131,7 @@ func (s *service) ListTeams(ctx context.Context, params ListTeamsServiceParams) 
 	return page, nil
 }
 
-func (s *service) UpdateTeam(ctx context.Context, id string, params UpdateTeamServiceParams) (*Team, error) {
+func (s *service) UpdateTeamByID(ctx context.Context, id string, params UpdateTeamServiceParams) (*Team, error) {
 	if params.TeamCode == nil && params.Name == nil && params.CaptainPlayerID == nil && params.VenueID == nil {
 		return nil, newValidationError("supply at least one of team_code, name, captain_player_id or venue_id")
 	}
@@ -164,7 +164,7 @@ func (s *service) UpdateTeam(ctx context.Context, id string, params UpdateTeamSe
 		}
 	}
 
-	team, err := s.repo.UpdateTeam(ctx, id, params)
+	team, err := s.repo.UpdateTeamByID(ctx, id, params)
 	return team, handler.MapFeatureError(err, teamErrorMappings)
 }
 
