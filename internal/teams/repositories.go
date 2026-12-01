@@ -19,7 +19,7 @@ type Repository interface {
 	GetTeamByID(ctx context.Context, id string) (*Team, error)
 	ListTeams(ctx context.Context, params ListTeamsServiceParams) ([]Team, error)
 	CountTeams(ctx context.Context, params ListTeamsServiceParams) (int64, error)
-	UpdateTeam(ctx context.Context, id string, params UpdateTeamServiceParams) (*Team, error)
+	UpdateTeamByID(ctx context.Context, id string, params UpdateTeamServiceParams) (*Team, error)
 	SoftDeleteTeam(ctx context.Context, id string) error
 	PermanentDeleteTeam(ctx context.Context, id string) error
 	BulkSoftDeleteTeams(ctx context.Context, ids []string) (*BulkDeleteTeamsResult, error)
