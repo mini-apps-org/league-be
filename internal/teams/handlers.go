@@ -21,7 +21,7 @@ func NewHandler(cfg *config.Config, service Service) Handler {
 // @Description	Paged: `limit` rows per page (default 10). Pass `metadata.next_cursor` back as `cursor` for the next page, with the same filters and sort; it is null on the last page. `metadata.total` (rows matching the filters) is sent on the first page only.
 // @Tags			teams
 // @Produce		json
-// @Param			division_id	query		string	false	"only teams entered in this division (uuid)"
+// @Param			division_id	query		string	false	"only teams in this division (uuid)"
 // @Param			venue_id	query		string	false	"only teams hosted at this venue (uuid)"
 // @Param			q			query		string	false	"search: name or team_code contains this, case-insensitive"
 // @Param			sort		query		string	false	"sort field, - prefix for descending (default team_code)"	Enums(team_code, -team_code, name, -name, created_at, -created_at)
@@ -70,7 +70,7 @@ func (h *Handler) ListTeams(w http.ResponseWriter, r *http.Request) {
 }
 
 // @Summary		Create a team
-// @Description	`division_id` is required: the team is created in that division and entered into it. `team_code` is the team code XXyyA (region, host location, team sequence), unique within the division; lower case is accepted and stored upper case. It can enter further divisions with POST /teams/{id}/divisions, and the captain is set with PATCH once the player is on the roster.
+// @Description	`division_id` is required: a team belongs to one division for good. `team_code` is XXyyA (region, host location, team sequence), unique within the division, stored upper case. Set the captain with PATCH once the player is on the roster.
 // @Tags			teams
 // @Accept			json
 // @Produce		json
@@ -167,7 +167,7 @@ func (h *Handler) UpdateTeamByID(w http.ResponseWriter, r *http.Request) {
 }
 
 // @Summary		Delete a team
-// @Description	Soft delete: the team is hidden and its active roster entries are closed, freeing its players. Fixtures, division entries, roster history and its team_code are kept until DELETE /teams/{id}/permanent.
+// @Description	Soft delete: the team is hidden and its active roster entries are closed, freeing its players. Fixtures, roster history and its team_code are kept until DELETE /teams/{id}/permanent.
 // @Tags			teams
 // @Produce		json
 // @Param			id	path	string	true	"team id (uuid)"
@@ -245,7 +245,7 @@ func (h *Handler) BulkPermanentDeleteTeams(w http.ResponseWriter, r *http.Reques
 }
 
 // @Summary		Permanently delete a team
-// @Description	Only a team already deleted with DELETE /teams/{id}. Cascades to its division entries and roster history; a team with scheduled or played matches cannot be removed. Cannot be undone.
+// @Description	Only a team already deleted with DELETE /teams/{id}. Removes its rosters and roster history; a team with scheduled or played matches cannot be removed. Cannot be undone.
 // @Tags			teams
 // @Produce		json
 // @Param			id	path	string	true	"team id (uuid)"
@@ -262,73 +262,6 @@ func (h *Handler) PermanentDeleteTeam(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := h.service.PermanentDeleteTeam(r.Context(), id); err != nil {
-		h.ReturnWithError(w, r, err)
-		return
-	}
-
-	h.ReturnWithJSON(w, http.StatusNoContent, nil)
-}
-
-// @Summary		Enter a team into a division
-// @Description	How a permanent team plays a season: one entry per division.
-// @Tags			teams
-// @Accept			json
-// @Produce		json
-// @Param			id		path		string							true	"team id (uuid)"
-// @Param			body	body		teams.AddDivisionTeamRequest	true	"division to enter"
-// @Success		201		{object}	handler.SuccessResponse[teams.DivisionTeamResponse]
-// @Failure		400		{object}	handler.ErrorResponse	"400001 VALIDATION_FAILED"
-// @Failure		404		{object}	handler.ErrorResponse	"404001 NOT_FOUND"
-// @Failure		409		{object}	handler.ErrorResponse	"409001 CONFLICT (already entered)"
-// @Security		CSRFToken
-// @Router			/teams/{id}/divisions [post]
-func (h *Handler) AddDivisionTeam(w http.ResponseWriter, r *http.Request) {
-	teamID, err := handler.ParsePathUUID(r, "id")
-	if err != nil {
-		h.ReturnWithError(w, r, err)
-		return
-	}
-
-	var body AddDivisionTeamRequest
-	if err := h.DecodeJSON(w, r, &body); err != nil {
-		h.ReturnWithError(w, r, handler.InvalidJSONBodyError(err))
-		return
-	}
-
-	entry, err := h.service.AddDivisionTeam(r.Context(), body.DivisionID, teamID)
-	if err != nil {
-		h.ReturnWithError(w, r, err)
-		return
-	}
-
-	h.ReturnWithJSON(w, http.StatusCreated, handler.SuccessResponse[DivisionTeamResponse]{Data: newDivisionTeamResponse(*entry)})
-}
-
-// @Summary		Withdraw a team from a division
-// @Description	Cascades to the team's roster in that division. A team with a fixture in the division cannot be withdrawn.
-// @Tags			teams
-// @Produce		json
-// @Param			id			path	string	true	"team id (uuid)"
-// @Param			division_id	path	string	true	"division id (uuid)"
-// @Success		204			"withdrawn"
-// @Failure		400			{object}	handler.ErrorResponse	"400001 VALIDATION_FAILED"
-// @Failure		404			{object}	handler.ErrorResponse	"404001 NOT_FOUND"
-// @Failure		409			{object}	handler.ErrorResponse	"409001 CONFLICT (team has matches)"
-// @Security		CSRFToken
-// @Router			/teams/{id}/divisions/{division_id} [delete]
-func (h *Handler) RemoveDivisionTeam(w http.ResponseWriter, r *http.Request) {
-	teamID, err := handler.ParsePathUUID(r, "id")
-	if err != nil {
-		h.ReturnWithError(w, r, err)
-		return
-	}
-	divisionID, err := handler.ParsePathUUID(r, "division_id")
-	if err != nil {
-		h.ReturnWithError(w, r, err)
-		return
-	}
-
-	if err := h.service.RemoveDivisionTeam(r.Context(), divisionID, teamID); err != nil {
 		h.ReturnWithError(w, r, err)
 		return
 	}

@@ -10,9 +10,7 @@ import (
 )
 
 // TODO vincent: Need write as the array format and using String.joins to easier remove or add the new field as needed
-const teamColumns = `id, team_code, name, captain_player_id, venue_id, created_at, updated_at`
-
-const divisionTeamColumns = `division_id, team_id, created_at`
+const teamColumns = `id, division_id, team_code, name, captain_player_id, venue_id, created_at, updated_at`
 
 type Repository interface {
 	CreateTeam(ctx context.Context, params CreateTeamServiceParams) (*Team, error)
@@ -25,9 +23,7 @@ type Repository interface {
 	BulkSoftDeleteTeams(ctx context.Context, ids []string) (*BulkDeleteTeamsResult, error)
 	BulkPermanentDeleteTeams(ctx context.Context, ids []string) (*BulkDeleteTeamsResult, error)
 
-	AddDivisionTeam(ctx context.Context, divisionID, teamID string) (*DivisionTeam, error)
-	GetDivisionTeam(ctx context.Context, divisionID, teamID string) (*DivisionTeam, error)
-	RemoveDivisionTeam(ctx context.Context, divisionID, teamID string) error
+	GetTeamInDivision(ctx context.Context, divisionID, teamID string) (*Team, error)
 
 	IsActiveTeamPlayer(ctx context.Context, teamID, playerID string) (bool, error)
 }

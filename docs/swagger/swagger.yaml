@@ -238,15 +238,6 @@ definitions:
         - $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.Metadata'
         description: lists only; nil for a single item
     type: object
-  github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-teams_DivisionTeamResponse:
-    properties:
-      data:
-        $ref: '#/definitions/teams.DivisionTeamResponse'
-      metadata:
-        allOf:
-        - $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.Metadata'
-        description: lists only; nil for a single item
-    type: object
   github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-teams_TeamResponse:
     properties:
       data:
@@ -597,12 +588,6 @@ definitions:
         example: IN_PROGRESS
         type: string
     type: object
-  teams.AddDivisionTeamRequest:
-    properties:
-      division_id:
-        example: 7b1f0a52-2c6e-4d0a-9a3e-1f0c2b9d4e11
-        type: string
-    type: object
   teams.BulkDeleteTeamFailureResponse:
     properties:
       code:
@@ -649,20 +634,13 @@ definitions:
       venue_id:
         type: string
     type: object
-  teams.DivisionTeamResponse:
-    properties:
-      created_at:
-        type: string
-      division_id:
-        type: string
-      team_id:
-        type: string
-    type: object
   teams.TeamResponse:
     properties:
       captain_player_id:
         type: string
       created_at:
+        type: string
+      division_id:
         type: string
       id:
         type: string
@@ -1329,11 +1307,6 @@ paths:
             PERMISSION_DENIED
           schema:
             $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
-        "409":
-          description: 409001 CONFLICT (a team entered another session while the batch
-            ran; retry)
-          schema:
-            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
       security:
       - CSRFToken: []
       summary: Permanently delete several league sessions
@@ -1383,7 +1356,7 @@ paths:
         null on the last page. `metadata.total` (rows matching the filters) is sent
         on the first page only.'
       parameters:
-      - description: only teams entered in this division (uuid)
+      - description: only teams in this division (uuid)
         in: query
         name: division_id
         type: string
@@ -1439,11 +1412,10 @@ paths:
     post:
       consumes:
       - application/json
-      description: '`division_id` is required: the team is created in that division
-        and entered into it. `team_code` is the team code XXyyA (region, host location,
-        team sequence), unique within the division; lower case is accepted and stored
-        upper case. It can enter further divisions with POST /teams/{id}/divisions,
-        and the captain is set with PATCH once the player is on the roster.'
+      description: '`division_id` is required: a team belongs to one division for
+        good. `team_code` is XXyyA (region, host location, team sequence), unique
+        within the division, stored upper case. Set the captain with PATCH once the
+        player is on the roster.'
       parameters:
       - description: team to create
         in: body
@@ -1535,7 +1507,7 @@ paths:
           schema:
             $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
         "404":
-          description: 404001 NOT_FOUND (team has not entered the division)
+          description: 404001 NOT_FOUND (team is not in the division)
           schema:
             $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
       summary: List a team's roster in a division
@@ -1544,8 +1516,8 @@ paths:
     post:
       consumes:
       - application/json
-      description: A player can be on only one active roster per division, and the
-        team must have entered the division.
+      description: One active roster per player per division; the team must be in
+        the division.
       parameters:
       - description: team id (uuid)
         in: path
@@ -1580,7 +1552,7 @@ paths:
           schema:
             $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
         "404":
-          description: 404001 NOT_FOUND (player, or team has not entered the division)
+          description: 404001 NOT_FOUND (player, or team is not in the division)
           schema:
             $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
         "409":
@@ -1684,8 +1656,8 @@ paths:
           schema:
             $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
         "404":
-          description: 404001 NOT_FOUND (team, roster entry, or target team has not
-            entered the division)
+          description: 404001 NOT_FOUND (team, roster entry, or target team is not
+            in the division)
           schema:
             $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
         "409":
@@ -1725,7 +1697,7 @@ paths:
           schema:
             $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
         "404":
-          description: 404001 NOT_FOUND (team has not entered the division)
+          description: 404001 NOT_FOUND (team is not in the division)
           schema:
             $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
       summary: Get whether a team's roster in a division is confirmed
@@ -1762,7 +1734,7 @@ paths:
           schema:
             $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
         "404":
-          description: 404001 NOT_FOUND (team has not entered the division)
+          description: 404001 NOT_FOUND (team is not in the division)
           schema:
             $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
         "409":
@@ -1810,7 +1782,7 @@ paths:
           schema:
             $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
         "404":
-          description: 404001 NOT_FOUND (team has not entered the division)
+          description: 404001 NOT_FOUND (team is not in the division)
           schema:
             $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
       summary: List the change history of a team's roster in a division
@@ -1819,8 +1791,8 @@ paths:
   /teams/{id}:
     delete:
       description: 'Soft delete: the team is hidden and its active roster entries
-        are closed, freeing its players. Fixtures, division entries, roster history
-        and its team_code are kept until DELETE /teams/{id}/permanent.'
+        are closed, freeing its players. Fixtures, roster history and its team_code
+        are kept until DELETE /teams/{id}/permanent.'
       parameters:
       - description: team id (uuid)
         in: path
@@ -1907,89 +1879,11 @@ paths:
       summary: Update a team
       tags:
       - teams
-  /teams/{id}/divisions:
-    post:
-      consumes:
-      - application/json
-      description: 'How a permanent team plays a season: one entry per division.'
-      parameters:
-      - description: team id (uuid)
-        in: path
-        name: id
-        required: true
-        type: string
-      - description: division to enter
-        in: body
-        name: body
-        required: true
-        schema:
-          $ref: '#/definitions/teams.AddDivisionTeamRequest'
-      produces:
-      - application/json
-      responses:
-        "201":
-          description: Created
-          schema:
-            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-teams_DivisionTeamResponse'
-        "400":
-          description: 400001 VALIDATION_FAILED
-          schema:
-            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
-        "404":
-          description: 404001 NOT_FOUND
-          schema:
-            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
-        "409":
-          description: 409001 CONFLICT (already entered)
-          schema:
-            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
-      security:
-      - CSRFToken: []
-      summary: Enter a team into a division
-      tags:
-      - teams
-  /teams/{id}/divisions/{division_id}:
-    delete:
-      description: Cascades to the team's roster in that division. A team with a fixture
-        in the division cannot be withdrawn.
-      parameters:
-      - description: team id (uuid)
-        in: path
-        name: id
-        required: true
-        type: string
-      - description: division id (uuid)
-        in: path
-        name: division_id
-        required: true
-        type: string
-      produces:
-      - application/json
-      responses:
-        "204":
-          description: withdrawn
-        "400":
-          description: 400001 VALIDATION_FAILED
-          schema:
-            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
-        "404":
-          description: 404001 NOT_FOUND
-          schema:
-            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
-        "409":
-          description: 409001 CONFLICT (team has matches)
-          schema:
-            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
-      security:
-      - CSRFToken: []
-      summary: Withdraw a team from a division
-      tags:
-      - teams
   /teams/{id}/permanent:
     delete:
-      description: Only a team already deleted with DELETE /teams/{id}. Cascades to
-        its division entries and roster history; a team with scheduled or played matches
-        cannot be removed. Cannot be undone.
+      description: Only a team already deleted with DELETE /teams/{id}. Removes its
+        rosters and roster history; a team with scheduled or played matches cannot
+        be removed. Cannot be undone.
       parameters:
       - description: team id (uuid)
         in: path

@@ -23,5 +23,5 @@ var rosterErrorMappings = []handler.ErrorMapping{
 
 	// Teams sentinels from TeamReader and writes on a missing team, served as teams does.
 	{Sentinel: teams.ErrTeamNotFound, Code: handler.CodeNotFound, Message: "team not found"},
-	{Sentinel: teams.ErrTeamNotInDivision, Code: handler.CodeNotFound, Message: "the team has not entered this division"},
+	{Sentinel: teams.ErrTeamNotInDivision, Code: handler.CodeNotFound, Message: "the team is not in this division"},
 }

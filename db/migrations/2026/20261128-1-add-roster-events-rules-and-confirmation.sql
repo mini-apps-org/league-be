@@ -13,10 +13,9 @@ ALTER TABLE divisions ADD COLUMN IF NOT EXISTS roster_max_players     SMALLINT C
 -- An earlier copy of this file added a roster skill-level cap, not used yet.
 ALTER TABLE divisions DROP COLUMN IF EXISTS roster_skill_level_cap;
 
--- A database that ran an earlier copy of this file stamped confirmations on division_teams;
--- the change log records them now.
-ALTER TABLE division_teams DROP COLUMN IF EXISTS roster_confirmed_at;
-ALTER TABLE division_teams DROP COLUMN IF EXISTS roster_confirmed_by;
+-- An earlier copy of this file stamped confirmations on division_teams; the log has them now.
+ALTER TABLE IF EXISTS division_teams DROP COLUMN IF EXISTS roster_confirmed_at;
+ALTER TABLE IF EXISTS division_teams DROP COLUMN IF EXISTS roster_confirmed_by;
 
 CREATE TABLE IF NOT EXISTS team_roster_events (
 	id               UUID        PRIMARY KEY DEFAULT uuid_generate_v4(),

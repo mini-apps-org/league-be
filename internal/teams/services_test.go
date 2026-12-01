@@ -181,7 +181,6 @@ func TestMapFeatureErrorUnwrapsSentinels(t *testing.T) {
 		{ErrDivisionNotFound, handler.CodeValidationFailed},
 		{ErrVenueNotFound, handler.CodeValidationFailed},
 		{ErrDuplicateTeamCode, handler.CodeConflict},
-		{ErrTeamAlreadyInDivision, handler.CodeConflict},
 		{ErrTeamHasMatches, handler.CodeConflict},
 		{ErrTeamNotSoftDeleted, handler.CodeConflict},
 	}

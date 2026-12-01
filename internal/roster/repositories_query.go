@@ -247,20 +247,19 @@ WHERE tr.division_id = $1
 func (r *repository) GetRosterConfirmationByTeamID(ctx context.Context, divisionID, teamID string) (*RosterConfirmation, error) {
 	const query = `
 SELECT
-    dt.division_id,
-    dt.team_id,
+    t.division_id,
+    t.id AS team_id,
     latest.created_at AS roster_confirmed_at,
     latest.changed_by AS roster_confirmed_by
-FROM division_teams dt
-JOIN teams t ON t.id = dt.team_id AND NOT t.is_deleted
+FROM teams t
 LEFT JOIN LATERAL (
     SELECT e.event_type, e.created_at, e.changed_by
     FROM team_roster_events e
-    WHERE e.division_id = dt.division_id AND e.team_id = dt.team_id
+    WHERE e.division_id = t.division_id AND e.team_id = t.id
     ORDER BY e.created_at DESC, e.id DESC
     LIMIT 1
 ) latest ON latest.event_type = $3
-WHERE dt.division_id = $1 AND dt.team_id = $2`
+WHERE t.division_id = $1 AND t.id = $2 AND NOT t.is_deleted`
 	args := []any{
 		divisionID,           // $1 division_id
 		teamID,               // $2 team_id

@@ -32,9 +32,6 @@ type Service interface {
 	PermanentDeleteTeam(ctx context.Context, id string) error
 	BulkSoftDeleteTeams(ctx context.Context, ids []string) (*BulkDeleteTeamsResult, error)
 	BulkPermanentDeleteTeams(ctx context.Context, ids []string) (*BulkDeleteTeamsResult, error)
-
-	AddDivisionTeam(ctx context.Context, divisionID, teamID string) (*DivisionTeam, error)
-	RemoveDivisionTeam(ctx context.Context, divisionID, teamID string) error
 }
 
 type service struct {
@@ -221,19 +218,6 @@ func normaliseBulkTeamIDs(ids []string) ([]string, error) {
 		return nil, handler.ErrorWithMessage(handler.CodeValidationFailed, fmt.Sprintf("ids must hold at most %d teams", maxBulkTeamIDs), nil)
 	}
 	return unique, nil
-}
-
-func (s *service) AddDivisionTeam(ctx context.Context, divisionID, teamID string) (*DivisionTeam, error) {
-	if err := validateUUIDByFieldAndValue("division_id", divisionID); err != nil {
-		return nil, err
-	}
-
-	entry, err := s.repo.AddDivisionTeam(ctx, divisionID, teamID)
-	return entry, handler.MapFeatureError(err, teamErrorMappings)
-}
-
-func (s *service) RemoveDivisionTeam(ctx context.Context, divisionID, teamID string) error {
-	return handler.MapFeatureError(s.repo.RemoveDivisionTeam(ctx, divisionID, teamID), teamErrorMappings)
 }
 
 // normalisePage bounds the page and decodes its cursor, then checks the cursor's values

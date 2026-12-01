@@ -277,7 +277,6 @@ func TestSessionErrorMapping(t *testing.T) {
 		{ErrDuplicateSessionName, handler.CodeConflict, 409},
 		{ErrInvalidSession, handler.CodeValidationFailed, 400},
 		{ErrSessionActiveConflict, handler.CodeConflict, 409},
-		{ErrSessionHasSharedTeams, handler.CodeConflict, 409},
 		{ErrNoDefaultLeague, handler.CodeInternal, 500},
 	}
 
@@ -324,7 +323,6 @@ func TestConstraintErrorMapsByName(t *testing.T) {
 		{"second active session", &pgconn.PgError{Code: "23505", ConstraintName: "league_sessions_one_active_per_league"}, ErrSessionActiveConflict},
 		{"date order check", &pgconn.PgError{Code: "23514", ConstraintName: "league_sessions_check"}, ErrInvalidSession},
 		{"wrapped", fmt.Errorf("tx: %w", &pgconn.PgError{Code: "23514", ConstraintName: "league_sessions_status_check"}), ErrInvalidSession},
-		{"fixture still references a cascaded team", &pgconn.PgError{Code: "23503", ConstraintName: "team_matches_home_division_team_fkey"}, ErrSessionHasSharedTeams},
 		{"unmapped constraint", &pgconn.PgError{Code: "23505", ConstraintName: "something_else_key"}, nil},
 		{"not a postgres error", errors.New("connection reset"), nil},
 	}
@@ -516,16 +514,14 @@ func TestBulkDeleteSessionsIsBestEffort(t *testing.T) {
 	const (
 		missingID = "55555555-5555-4555-8555-555555555555"
 		liveID    = "66666666-6666-4666-8666-666666666666"
-		sharedID  = "77777777-7777-4777-8777-777777777777"
 	)
 
 	repo := &fakeRepository{bulkFailures: map[string]error{
 		missingID: ErrSessionNotFound,
 		liveID:    ErrSessionNotSoftDeleted,
-		sharedID:  ErrSessionHasSharedTeams,
 	}}
 	result, err := NewService(repo, testLogger).
-		BulkPermanentDeleteSessions(context.Background(), []string{missingID, testSessionID, liveID, sharedID})
+		BulkPermanentDeleteSessions(context.Background(), []string{missingID, testSessionID, liveID})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -536,7 +532,6 @@ func TestBulkDeleteSessionsIsBestEffort(t *testing.T) {
 	wantCodes := map[string]handler.ErrorCode{
 		missingID: handler.CodeNotFound,
 		liveID:    handler.CodeConflict,
-		sharedID:  handler.CodeConflict,
 	}
 	response := newBulkDeleteSessionsResponse(*result)
 	if len(response.Failed) != len(wantCodes) {
@@ -571,8 +566,7 @@ func TestNewBulkDeleteSessionsResult(t *testing.T) {
 	}
 }
 
-// Each reason a permanent delete leaves a session in place must reach the client as its own
-// error: a live session served as "has shared teams" sends the operator after the wrong fix.
+// Each reason a session stays must reach the client as its own error.
 func TestSessionDeleteStateFailure(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -581,8 +575,6 @@ func TestSessionDeleteStateFailure(t *testing.T) {
 	}{
 		{"missing", sessionDeleteState{}, ErrSessionNotFound},
 		{"live", sessionDeleteState{SessionExists: true}, ErrSessionNotSoftDeleted},
-		{"live with shared teams", sessionDeleteState{SessionExists: true, HasSharedTeams: true}, ErrSessionNotSoftDeleted},
-		{"deleted with shared teams", sessionDeleteState{SessionExists: true, IsDeleted: true, HasSharedTeams: true}, ErrSessionHasSharedTeams},
 		{"deletable", sessionDeleteState{SessionExists: true, IsDeleted: true}, nil},
 	}
 

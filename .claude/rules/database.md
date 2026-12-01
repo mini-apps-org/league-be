@@ -387,8 +387,8 @@ const query = `
 WITH rosters AS (
     DELETE FROM team_rosters
     WHERE team_id IN (SELECT id FROM teams WHERE id = $1 AND is_deleted)
-), entries AS (
-    DELETE FROM division_teams
+), events AS (
+    DELETE FROM team_roster_events
     WHERE team_id IN (SELECT id FROM teams WHERE id = $1 AND is_deleted)
 )
 DELETE FROM teams WHERE id = $1 AND is_deleted`

@@ -30,7 +30,7 @@ func NewHandler(cfg *config.Config, service Service) Handler {
 // @Param			cursor		query		string	false	"metadata.next_cursor of the previous page"
 // @Success		200			{object}	handler.SuccessResponse[[]roster.RosterPlayerResponse]
 // @Failure		400			{object}	handler.ErrorResponse	"400001 VALIDATION_FAILED"
-// @Failure		404			{object}	handler.ErrorResponse	"404001 NOT_FOUND (team has not entered the division)"
+// @Failure		404			{object}	handler.ErrorResponse	"404001 NOT_FOUND (team is not in the division)"
 // @Router			/teams-roster/{id} [get]
 func (h *Handler) ListRosterPlayersByTeamID(w http.ResponseWriter, r *http.Request) {
 	teamID, err := handler.ParsePathUUID(r, "id")
@@ -76,7 +76,7 @@ func (h *Handler) ListRosterPlayersByTeamID(w http.ResponseWriter, r *http.Reque
 }
 
 // @Summary		Add a player to a team's roster in a division
-// @Description	A player can be on only one active roster per division, and the team must have entered the division.
+// @Description	One active roster per player per division; the team must be in the division.
 // @Tags			rosters
 // @Accept			json
 // @Produce		json
@@ -85,7 +85,7 @@ func (h *Handler) ListRosterPlayersByTeamID(w http.ResponseWriter, r *http.Reque
 // @Param			body		body		roster.AddRosterPlayerRequest	true	"player to add"
 // @Success		201			{object}	handler.SuccessResponse[roster.RosterPlayerResponse]
 // @Failure		400			{object}	handler.ErrorResponse	"400001 VALIDATION_FAILED"
-// @Failure		404			{object}	handler.ErrorResponse	"404001 NOT_FOUND (player, or team has not entered the division)"
+// @Failure		404			{object}	handler.ErrorResponse	"404001 NOT_FOUND (player, or team is not in the division)"
 // @Failure		409			{object}	handler.ErrorResponse	"409001 CONFLICT (already on a roster in the division, over a roster rule, or the session has ended)"
 // @Security		CSRFToken
 // @Failure		403	{object}	handler.ErrorResponse	"403005 PERMISSION_DENIED (not the team captain, or an unpaid member)"
@@ -133,7 +133,7 @@ func (h *Handler) AddRosterPlayer(w http.ResponseWriter, r *http.Request) {
 // @Param			body		body		roster.TransferRosterPlayerRequest	true	"target team and division"
 // @Success		200			{object}	handler.SuccessResponse[roster.RosterPlayerResponse]
 // @Failure		400			{object}	handler.ErrorResponse	"400001 VALIDATION_FAILED"
-// @Failure		404			{object}	handler.ErrorResponse	"404001 NOT_FOUND (team, roster entry, or target team has not entered the division)"
+// @Failure		404			{object}	handler.ErrorResponse	"404001 NOT_FOUND (team, roster entry, or target team is not in the division)"
 // @Failure		409			{object}	handler.ErrorResponse	"409001 CONFLICT (captain, already on a roster in the target division, over a roster rule there, or a session has ended)"
 // @Security		CSRFToken
 // @Failure		403	{object}	handler.ErrorResponse	"403005 PERMISSION_DENIED (not the team captain, or an unpaid member)"
@@ -234,7 +234,7 @@ func (h *Handler) RemoveRosterPlayer(w http.ResponseWriter, r *http.Request) {
 // @Param			cursor		query		string	false	"metadata.next_cursor of the previous page"
 // @Success		200			{object}	handler.SuccessResponse[[]roster.RosterEventResponse]
 // @Failure		400			{object}	handler.ErrorResponse	"400001 VALIDATION_FAILED"
-// @Failure		404			{object}	handler.ErrorResponse	"404001 NOT_FOUND (team has not entered the division)"
+// @Failure		404			{object}	handler.ErrorResponse	"404001 NOT_FOUND (team is not in the division)"
 // @Router			/teams-roster/{id}/history [get]
 func (h *Handler) ListRosterEventsByTeamID(w http.ResponseWriter, r *http.Request) {
 	teamID, err := handler.ParsePathUUID(r, "id")
@@ -279,7 +279,7 @@ func (h *Handler) ListRosterEventsByTeamID(w http.ResponseWriter, r *http.Reques
 // @Param			division_id	query		string	true	"division id (uuid)"
 // @Success		200			{object}	handler.SuccessResponse[roster.RosterConfirmationResponse]
 // @Failure		400			{object}	handler.ErrorResponse	"400001 VALIDATION_FAILED"
-// @Failure		404			{object}	handler.ErrorResponse	"404001 NOT_FOUND (team has not entered the division)"
+// @Failure		404			{object}	handler.ErrorResponse	"404001 NOT_FOUND (team is not in the division)"
 // @Router			/teams-roster/{id}/confirm [get]
 func (h *Handler) GetRosterConfirmationByTeamID(w http.ResponseWriter, r *http.Request) {
 	teamID, err := handler.ParsePathUUID(r, "id")
@@ -306,7 +306,7 @@ func (h *Handler) GetRosterConfirmationByTeamID(w http.ResponseWriter, r *http.R
 // @Success		200			{object}	handler.SuccessResponse[roster.RosterConfirmationResponse]
 // @Failure		400			{object}	handler.ErrorResponse	"400001 VALIDATION_FAILED (lists every broken rule)"
 // @Failure		403			{object}	handler.ErrorResponse	"403005 PERMISSION_DENIED (not the team captain)"
-// @Failure		404			{object}	handler.ErrorResponse	"404001 NOT_FOUND (team has not entered the division)"
+// @Failure		404			{object}	handler.ErrorResponse	"404001 NOT_FOUND (team is not in the division)"
 // @Failure		409			{object}	handler.ErrorResponse	"409001 CONFLICT (the session has ended)"
 // @Security		CSRFToken
 // @Router			/teams-roster/{id}/confirm [patch]

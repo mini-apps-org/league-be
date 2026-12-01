@@ -29,11 +29,10 @@ type PermissionReader interface {
 	GetPermissionCodesByUserID(ctx context.Context, userID string) ([]string, error)
 }
 
-// TeamReader is the slice of teams.Repository the roster rules need: a team's captain,
-// and whether it has entered a division.
+// TeamReader is the slice of teams.Repository the roster rules need.
 type TeamReader interface {
 	GetTeamByID(ctx context.Context, id string) (*teams.Team, error)
-	GetDivisionTeam(ctx context.Context, divisionID, teamID string) (*teams.DivisionTeam, error)
+	GetTeamInDivision(ctx context.Context, divisionID, teamID string) (*teams.Team, error)
 }
 
 type Service interface {
@@ -78,7 +77,7 @@ func (s *service) ListRosterPlayersByTeamID(ctx context.Context, params ListRost
 		return nil, err
 	}
 
-	if _, err := s.teamReader.GetDivisionTeam(ctx, params.DivisionID, params.TeamID); err != nil {
+	if _, err := s.teamReader.GetTeamInDivision(ctx, params.DivisionID, params.TeamID); err != nil {
 		return nil, handler.MapFeatureError(err, rosterErrorMappings)
 	}
 
@@ -337,7 +336,7 @@ func (s *service) ListRosterEventsByTeamID(ctx context.Context, params ListRoste
 		return nil, err
 	}
 
-	if _, err := s.teamReader.GetDivisionTeam(ctx, params.DivisionID, params.TeamID); err != nil {
+	if _, err := s.teamReader.GetTeamInDivision(ctx, params.DivisionID, params.TeamID); err != nil {
 		return nil, handler.MapFeatureError(err, rosterErrorMappings)
 	}
 

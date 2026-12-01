@@ -150,21 +150,11 @@ CREATE TABLE IF NOT EXISTS teams (
 
 	-- Named so a database created here and one migrated by 20261122-4 agree; the code maps
 	-- this name to a 409.
-	CONSTRAINT teams_division_id_team_code_key UNIQUE (division_id, team_code)
+	CONSTRAINT teams_division_id_team_code_key UNIQUE (division_id, team_code),
+	-- A team belongs to one division; rosters, their log and fixtures reference
+	-- (id, division_id).
+	CONSTRAINT teams_id_division_id_key UNIQUE (id, division_id)
 );
-
--- One row per season a team plays. Rosters and fixtures reference this, not teams, so a
--- team has neither in a division it never entered.
-CREATE TABLE IF NOT EXISTS division_teams (
-	division_id  UUID        NOT NULL REFERENCES divisions (id),
-	team_id      UUID        NOT NULL REFERENCES teams (id),
-	created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
-
-	PRIMARY KEY (division_id, team_id)
-);
-
--- Supports a team's season history.
-CREATE INDEX IF NOT EXISTS division_teams_team_id_idx ON division_teams (team_id);
 
 -- Historical roster membership of a team within a division. Transfers close the old row
 -- and create a new one, preserving match history.
@@ -179,7 +169,7 @@ CREATE TABLE IF NOT EXISTS team_rosters (
 	updated_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
 
 	CONSTRAINT team_rosters_division_team_fkey
-		FOREIGN KEY (division_id, team_id) REFERENCES division_teams (division_id, team_id),
+		FOREIGN KEY (team_id, division_id) REFERENCES teams (id, division_id),
 	UNIQUE (team_id, player_id, joined_at),
 	CHECK (left_at IS NULL OR left_at > joined_at)
 );
@@ -207,7 +197,7 @@ CREATE TABLE IF NOT EXISTS team_roster_events (
 	created_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
 
 	CONSTRAINT team_roster_events_division_team_fkey
-		FOREIGN KEY (division_id, team_id) REFERENCES division_teams (division_id, team_id),
+		FOREIGN KEY (team_id, division_id) REFERENCES teams (id, division_id),
 	CONSTRAINT team_roster_events_player_id_fkey
 		FOREIGN KEY (player_id) REFERENCES players (id),
 	CONSTRAINT team_roster_events_changed_by_fkey
@@ -276,12 +266,11 @@ CREATE TABLE IF NOT EXISTS team_matches (
 	created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
 	updated_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
 
-	-- Both teams must have entered the division. No ON DELETE: a team with a fixture can
-	-- be neither withdrawn from the division nor permanently deleted.
+	-- Both teams must be in the match's division. No ON DELETE: a team with a fixture stays.
 	CONSTRAINT team_matches_home_division_team_fkey
-		FOREIGN KEY (division_id, home_team_id) REFERENCES division_teams (division_id, team_id),
+		FOREIGN KEY (home_team_id, division_id) REFERENCES teams (id, division_id),
 	CONSTRAINT team_matches_away_division_team_fkey
-		FOREIGN KEY (division_id, away_team_id) REFERENCES division_teams (division_id, team_id),
+		FOREIGN KEY (away_team_id, division_id) REFERENCES teams (id, division_id),
 	CHECK (home_team_id <> away_team_id)
 );
 

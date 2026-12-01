@@ -754,12 +754,6 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
                         }
-                    },
-                    "409": {
-                        "description": "409001 CONFLICT (a team entered another session while the batch ran; retry)",
-                        "schema": {
-                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
-                        }
                     }
                 }
             }
@@ -956,7 +950,7 @@ const docTemplate = `{
                 "parameters": [
                     {
                         "type": "string",
-                        "description": "only teams entered in this division (uuid)",
+                        "description": "only teams in this division (uuid)",
                         "name": "division_id",
                         "in": "query"
                     },
@@ -1032,7 +1026,7 @@ const docTemplate = `{
                         "CSRFToken": []
                     }
                 ],
-                "description": "` + "`" + `division_id` + "`" + ` is required: the team is created in that division and entered into it. ` + "`" + `team_code` + "`" + ` is the team code XXyyA (region, host location, team sequence), unique within the division; lower case is accepted and stored upper case. It can enter further divisions with POST /teams/{id}/divisions, and the captain is set with PATCH once the player is on the roster.",
+                "description": "` + "`" + `division_id` + "`" + ` is required: a team belongs to one division for good. ` + "`" + `team_code` + "`" + ` is XXyyA (region, host location, team sequence), unique within the division, stored upper case. Set the captain with PATCH once the player is on the roster.",
                 "consumes": [
                     "application/json"
                 ],
@@ -1211,7 +1205,7 @@ const docTemplate = `{
                         }
                     },
                     "404": {
-                        "description": "404001 NOT_FOUND (team has not entered the division)",
+                        "description": "404001 NOT_FOUND (team is not in the division)",
                         "schema": {
                             "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
                         }
@@ -1224,7 +1218,7 @@ const docTemplate = `{
                         "CSRFToken": []
                     }
                 ],
-                "description": "A player can be on only one active roster per division, and the team must have entered the division.",
+                "description": "One active roster per player per division; the team must be in the division.",
                 "consumes": [
                     "application/json"
                 ],
@@ -1280,7 +1274,7 @@ const docTemplate = `{
                         }
                     },
                     "404": {
-                        "description": "404001 NOT_FOUND (player, or team has not entered the division)",
+                        "description": "404001 NOT_FOUND (player, or team is not in the division)",
                         "schema": {
                             "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
                         }
@@ -1334,7 +1328,7 @@ const docTemplate = `{
                         }
                     },
                     "404": {
-                        "description": "404001 NOT_FOUND (team has not entered the division)",
+                        "description": "404001 NOT_FOUND (team is not in the division)",
                         "schema": {
                             "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
                         }
@@ -1391,7 +1385,7 @@ const docTemplate = `{
                         }
                     },
                     "404": {
-                        "description": "404001 NOT_FOUND (team has not entered the division)",
+                        "description": "404001 NOT_FOUND (team is not in the division)",
                         "schema": {
                             "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
                         }
@@ -1457,7 +1451,7 @@ const docTemplate = `{
                         }
                     },
                     "404": {
-                        "description": "404001 NOT_FOUND (team has not entered the division)",
+                        "description": "404001 NOT_FOUND (team is not in the division)",
                         "schema": {
                             "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
                         }
@@ -1602,7 +1596,7 @@ const docTemplate = `{
                         }
                     },
                     "404": {
-                        "description": "404001 NOT_FOUND (team, roster entry, or target team has not entered the division)",
+                        "description": "404001 NOT_FOUND (team, roster entry, or target team is not in the division)",
                         "schema": {
                             "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
                         }
@@ -1712,7 +1706,7 @@ const docTemplate = `{
                         "CSRFToken": []
                     }
                 ],
-                "description": "Soft delete: the team is hidden and its active roster entries are closed, freeing its players. Fixtures, division entries, roster history and its team_code are kept until DELETE /teams/{id}/permanent.",
+                "description": "Soft delete: the team is hidden and its active roster entries are closed, freeing its players. Fixtures, roster history and its team_code are kept until DELETE /teams/{id}/permanent.",
                 "produces": [
                     "application/json"
                 ],
@@ -1804,126 +1798,6 @@ const docTemplate = `{
                 }
             }
         },
-        "/teams/{id}/divisions": {
-            "post": {
-                "security": [
-                    {
-                        "CSRFToken": []
-                    }
-                ],
-                "description": "How a permanent team plays a season: one entry per division.",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "teams"
-                ],
-                "summary": "Enter a team into a division",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "team id (uuid)",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "description": "division to enter",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/teams.AddDivisionTeamRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "201": {
-                        "description": "Created",
-                        "schema": {
-                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-teams_DivisionTeamResponse"
-                        }
-                    },
-                    "400": {
-                        "description": "400001 VALIDATION_FAILED",
-                        "schema": {
-                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
-                        }
-                    },
-                    "404": {
-                        "description": "404001 NOT_FOUND",
-                        "schema": {
-                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
-                        }
-                    },
-                    "409": {
-                        "description": "409001 CONFLICT (already entered)",
-                        "schema": {
-                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
-                        }
-                    }
-                }
-            }
-        },
-        "/teams/{id}/divisions/{division_id}": {
-            "delete": {
-                "security": [
-                    {
-                        "CSRFToken": []
-                    }
-                ],
-                "description": "Cascades to the team's roster in that division. A team with a fixture in the division cannot be withdrawn.",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "teams"
-                ],
-                "summary": "Withdraw a team from a division",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "team id (uuid)",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "type": "string",
-                        "description": "division id (uuid)",
-                        "name": "division_id",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "204": {
-                        "description": "withdrawn"
-                    },
-                    "400": {
-                        "description": "400001 VALIDATION_FAILED",
-                        "schema": {
-                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
-                        }
-                    },
-                    "404": {
-                        "description": "404001 NOT_FOUND",
-                        "schema": {
-                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
-                        }
-                    },
-                    "409": {
-                        "description": "409001 CONFLICT (team has matches)",
-                        "schema": {
-                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
-                        }
-                    }
-                }
-            }
-        },
         "/teams/{id}/permanent": {
             "delete": {
                 "security": [
@@ -1931,7 +1805,7 @@ const docTemplate = `{
                         "CSRFToken": []
                     }
                 ],
-                "description": "Only a team already deleted with DELETE /teams/{id}. Cascades to its division entries and roster history; a team with scheduled or played matches cannot be removed. Cannot be undone.",
+                "description": "Only a team already deleted with DELETE /teams/{id}. Removes its rosters and roster history; a team with scheduled or played matches cannot be removed. Cannot be undone.",
                 "produces": [
                     "application/json"
                 ],
@@ -2337,22 +2211,6 @@ const docTemplate = `{
             "properties": {
                 "data": {
                     "$ref": "#/definitions/teams.BulkDeleteTeamsResponse"
-                },
-                "metadata": {
-                    "description": "lists only; nil for a single item",
-                    "allOf": [
-                        {
-                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.Metadata"
-                        }
-                    ]
-                }
-            }
-        },
-        "github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-teams_DivisionTeamResponse": {
-            "type": "object",
-            "properties": {
-                "data": {
-                    "$ref": "#/definitions/teams.DivisionTeamResponse"
                 },
                 "metadata": {
                     "description": "lists only; nil for a single item",
@@ -2862,15 +2720,6 @@ const docTemplate = `{
                 }
             }
         },
-        "teams.AddDivisionTeamRequest": {
-            "type": "object",
-            "properties": {
-                "division_id": {
-                    "type": "string",
-                    "example": "7b1f0a52-2c6e-4d0a-9a3e-1f0c2b9d4e11"
-                }
-            }
-        },
         "teams.BulkDeleteTeamFailureResponse": {
             "type": "object",
             "properties": {
@@ -2942,20 +2791,6 @@ const docTemplate = `{
                 }
             }
         },
-        "teams.DivisionTeamResponse": {
-            "type": "object",
-            "properties": {
-                "created_at": {
-                    "type": "string"
-                },
-                "division_id": {
-                    "type": "string"
-                },
-                "team_id": {
-                    "type": "string"
-                }
-            }
-        },
         "teams.TeamResponse": {
             "type": "object",
             "properties": {
@@ -2963,6 +2798,9 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "created_at": {
+                    "type": "string"
+                },
+                "division_id": {
                     "type": "string"
                 },
                 "id": {

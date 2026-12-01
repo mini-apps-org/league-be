@@ -42,8 +42,8 @@ func (fakePermissions) GetPermissionCodesByUserID(_ context.Context, userID stri
 	return []string{"roster.create", "roster.update", "roster.delete"}, nil
 }
 
-// fakeTeamReader holds testTeamID captained by testCaptainID and testOtherTeam captained
-// by testOtherCapID; every team has entered every division.
+// fakeTeamReader: testCaptainID captains testTeamID, testOtherCapID testOtherTeam; every team
+// is in every division.
 type fakeTeamReader struct{}
 
 func (fakeTeamReader) GetTeamByID(_ context.Context, id string) (*teams.Team, error) {
@@ -57,8 +57,8 @@ func (fakeTeamReader) GetTeamByID(_ context.Context, id string) (*teams.Team, er
 	return &teams.Team{ID: id, CaptainPlayerID: &captainID}, nil
 }
 
-func (fakeTeamReader) GetDivisionTeam(_ context.Context, divisionID, teamID string) (*teams.DivisionTeam, error) {
-	return &teams.DivisionTeam{DivisionID: divisionID, TeamID: teamID}, nil
+func (fakeTeamReader) GetTeamInDivision(_ context.Context, divisionID, teamID string) (*teams.Team, error) {
+	return &teams.Team{ID: teamID, DivisionID: divisionID}, nil
 }
 
 // fakeTransactor runs fn directly and records a rollback.

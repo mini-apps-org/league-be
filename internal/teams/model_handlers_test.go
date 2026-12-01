@@ -19,11 +19,6 @@ func TestResponsesCopyEveryField(t *testing.T) {
 			fillEveryField(t, &team)
 			return newTeamResponse(team)
 		}},
-		{"DivisionTeamResponse", func() any {
-			var entry DivisionTeam
-			fillEveryField(t, &entry)
-			return newDivisionTeamResponse(entry)
-		}},
 	}
 
 	for _, tt := range tests {

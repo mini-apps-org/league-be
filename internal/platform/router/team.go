@@ -27,6 +27,4 @@ func (r *Router) registerTeamRoute(api *mux.Router, mw middleware.Middleware) {
 	api.Handle("/teams/{id}", guard(config.PermissionFeatureTeams, teamHandler.UpdateTeamByID)).Methods(http.MethodPatch)
 	api.Handle("/teams/{id}", guard(config.PermissionFeatureTeams, teamHandler.DeleteTeamByID)).Methods(http.MethodDelete)
 	api.Handle("/teams/{id}/permanent", guard(config.PermissionFeatureTeams, teamHandler.PermanentDeleteTeam)).Methods(http.MethodDelete)
-	api.Handle("/teams/{id}/divisions", guard(config.PermissionFeatureTeams, teamHandler.AddDivisionTeam)).Methods(http.MethodPost)
-	api.Handle("/teams/{id}/divisions/{division_id}", guard(config.PermissionFeatureTeams, teamHandler.RemoveDivisionTeam)).Methods(http.MethodDelete)
 }

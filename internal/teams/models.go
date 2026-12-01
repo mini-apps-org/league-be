@@ -1,5 +1,4 @@
-// Package teams owns team CRUD and a team's entries into divisions. Who is on a team's
-// roster is the roster package's.
+// Package teams owns team CRUD. Who is on a team's roster is the roster package's.
 package teams
 
 import (
@@ -17,22 +16,16 @@ const (
 
 var teamSortFields = []string{TeamSortByTeamCode, TeamSortByName, TeamSortByCreatedAt}
 
-// Team is permanent: one row and one team_code for life. It plays a season by entering
-// a division (DivisionTeam).
+// Team belongs to one division for good; next season is a new team, which may reuse team_code.
 type Team struct {
 	ID              string    `db:"id"`
+	DivisionID      string    `db:"division_id"`
 	TeamCode        string    `db:"team_code"`
 	Name            string    `db:"name"`
 	CaptainPlayerID *string   `db:"captain_player_id"`
 	VenueID         *string   `db:"venue_id"`
 	CreatedAt       time.Time `db:"created_at"`
 	UpdatedAt       time.Time `db:"updated_at"`
-}
-
-type DivisionTeam struct {
-	DivisionID string    `db:"division_id"`
-	TeamID     string    `db:"team_id"`
-	CreatedAt  time.Time `db:"created_at"`
 }
 
 // ListTeamsServiceParams filters are ANDed; an empty one is not applied.
@@ -44,8 +37,7 @@ type ListTeamsServiceParams struct {
 	Page       model.CursorParams
 }
 
-// CreateTeamServiceParams creates a team in its home division: teams.division_id is NOT
-// NULL, and the team is entered into that division in the same transaction.
+// CreateTeamServiceParams creates a team in the one division it belongs to.
 type CreateTeamServiceParams struct {
 	DivisionID string
 	TeamCode   string

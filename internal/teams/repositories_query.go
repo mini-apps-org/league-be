@@ -83,7 +83,7 @@ func teamListFilters(params ListTeamsServiceParams) (filters []string, args []an
 	}
 
 	if params.DivisionID != "" {
-		add("id IN (SELECT team_id FROM division_teams WHERE division_id = $%d)", params.DivisionID)
+		add("division_id = $%d", params.DivisionID)
 	}
 	if params.VenueID != "" {
 		add("venue_id = $%d", params.VenueID)
@@ -94,25 +94,22 @@ func teamListFilters(params ListTeamsServiceParams) (filters []string, args []an
 	return filters, args
 }
 
-func (r *repository) GetDivisionTeam(ctx context.Context, divisionID, teamID string) (*DivisionTeam, error) {
-	const query = `
-SELECT dt.division_id, dt.team_id, dt.created_at
-FROM division_teams dt
-JOIN teams t ON t.id = dt.team_id AND NOT t.is_deleted
-WHERE dt.division_id = $1 AND dt.team_id = $2`
+// GetTeamInDivision is the live team, only when it belongs to that division.
+func (r *repository) GetTeamInDivision(ctx context.Context, divisionID, teamID string) (*Team, error) {
+	const query = `SELECT ` + teamColumns + ` FROM teams WHERE division_id = $1 AND id = $2 AND NOT is_deleted`
 	args := []any{
 		divisionID, // $1 division_id
-		teamID,     // $2 team_id
+		teamID,     // $2 id
 	}
 
-	entry, err := repo.QueryOne[DivisionTeam](ctx, r.conn(ctx), query, args...)
+	team, err := repo.QueryOne[Team](ctx, r.conn(ctx), query, args...)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrTeamNotInDivision
 	}
 	if err != nil {
 		return nil, fmt.Errorf("teams: get team %s in division %s: %w", teamID, divisionID, err)
 	}
-	return entry, nil
+	return team, nil
 }
 
 // IsActiveTeamPlayer reports whether the player is on the team's active roster in any

@@ -58,24 +58,21 @@ func (r *repository) TransferRosterPlayer(ctx context.Context, params TransferRo
 	return nil
 }
 
-// LockRosterRules locks the team's entry in the division until the transaction ends and
-// returns the division's rules. Every roster write takes it first, so two writes to one
-// roster run one after the other and a rule check sees the other's rows. The session is
-// share-locked, so it cannot close while a write is in flight; a closed one is
-// ErrRosterSessionClosed. A soft-deleted team has no entry to lock. Call it inside a transaction: on its own the locks end with the
-// statement.
+// LockRosterRules locks the team's roster until the transaction ends and returns its rules,
+// so writes to one roster run in turn and each rule check sees the others' rows. The session
+// is share-locked so it can't close mid-write (ErrRosterSessionClosed). A soft-deleted team,
+// or one in another division, is ErrTeamNotInDivision. Call it inside a transaction.
 func (r *repository) LockRosterRules(ctx context.Context, divisionID, teamID string) (*RosterRules, error) {
 	const query = `
 SELECT
     d.roster_min_players,
     d.roster_max_players,
     s.status IN ('COMPLETE', 'CANCELLED')
-FROM division_teams dt
-JOIN teams t           ON t.id = dt.team_id AND NOT t.is_deleted
-JOIN divisions d       ON d.id = dt.division_id
+FROM teams t
+JOIN divisions d       ON d.id = t.division_id
 JOIN league_sessions s ON s.id = d.season_id
-WHERE dt.division_id = $1 AND dt.team_id = $2
-FOR UPDATE OF dt
+WHERE t.division_id = $1 AND t.id = $2 AND NOT t.is_deleted
+FOR UPDATE OF t
 FOR SHARE OF s`
 	args := []any{
 		divisionID, // $1 division_id

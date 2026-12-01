@@ -217,13 +217,9 @@ Ids are uuids; read them from the previous response or from the database
 # Teams, optionally in one division
 curl -s "${AUTH[@]}" "$BASE/teams?division_id=$DIVISION_ID"
 
-# Create a team (team_code is XXyyA: region, host location, team sequence)
+# Create a team in its one division (team_code is XXyyA: region, host location, team sequence)
 curl -s "${WRITE[@]}" -X POST "$BASE/teams" \
-  -d '{"team_code": "41503", "name": "Cue Masters"}'
-
-# Enter it into a division — a team plays a season through a division entry
-curl -s "${WRITE[@]}" -X POST "$BASE/teams/$TEAM_ID/divisions" \
-  -d "{\"division_id\": \"$DIVISION_ID\"}"
+  -d "{\"division_id\": \"$DIVISION_ID\", \"team_code\": \"41503\", \"name\": \"Cue Masters\"}"
 
 # Roster in that division; add a player
 curl -s "${AUTH[@]}" "$BASE/teams-roster/$TEAM_ID?division_id=$DIVISION_ID"

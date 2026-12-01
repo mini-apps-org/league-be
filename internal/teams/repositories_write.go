@@ -1,7 +1,6 @@
 package teams
 
-// Writes: create, update, soft and permanent delete, and division entries.
-// A constraint a write trips is mapped to its sentinel by handler.ConstraintError.
+// Writes. A tripped constraint maps to its sentinel via handler.ConstraintError.
 
 import (
 	"context"
@@ -23,54 +22,32 @@ var constraintErrors = map[string]error{
 	"teams_division_id_fkey":               ErrDivisionNotFound,
 	"teams_venue_id_fkey":                  ErrVenueNotFound,
 	"teams_captain_player_id_fkey":         ErrPlayerNotFound,
-	"division_teams_pkey":                  ErrTeamAlreadyInDivision,
-	"division_teams_division_id_fkey":      ErrDivisionNotFound,
-	"division_teams_team_id_fkey":          ErrTeamNotFound,
 	"team_matches_home_team_id_fkey":       ErrTeamHasMatches,
 	"team_matches_away_team_id_fkey":       ErrTeamHasMatches,
 	"team_matches_home_division_team_fkey": ErrTeamHasMatches,
 	"team_matches_away_division_team_fkey": ErrTeamHasMatches,
 }
 
-// CreateTeam inserts the team and its entry into its home division in one transaction, so
-// a team never exists without the division_teams row its roster and fixtures hang off.
 func (r *repository) CreateTeam(ctx context.Context, params CreateTeamServiceParams) (*Team, error) {
-	const createTeamQuery = `
+	const query = `
 INSERT INTO teams (division_id, team_code, name, venue_id)
 VALUES ($1, $2, $3, $4)
 RETURNING ` + teamColumns
-	const enterDivisionQuery = `INSERT INTO division_teams (division_id, team_id) VALUES ($1, $2)`
+	args := []any{
+		params.DivisionID, // $1 division_id
+		params.TeamCode,   // $2 team_code
+		params.Name,       // $3 name
+		params.VenueID,    // $4 venue_id
+	}
 
-	var team Team
-	err := pgx.BeginFunc(ctx, r.conn(ctx), func(tx pgx.Tx) error {
-		createTeamArgs := []any{
-			params.DivisionID, // $1 division_id
-			params.TeamCode,   // $2 team_code
-			params.Name,       // $3 name
-			params.VenueID,    // $4 venue_id
-		}
-		rows, err := tx.Query(ctx, createTeamQuery, createTeamArgs...)
-		if err != nil {
-			return err
-		}
-		if team, err = pgx.CollectOneRow(rows, pgx.RowToStructByName[Team]); err != nil {
-			return err
-		}
-
-		enterDivisionArgs := []any{
-			params.DivisionID, // $1 division_id
-			team.ID,           // $2 team_id
-		}
-		_, err = tx.Exec(ctx, enterDivisionQuery, enterDivisionArgs...)
-		return err
-	})
+	team, err := repo.QueryOne[Team](ctx, r.conn(ctx), query, args...)
 	if sentinel := handler.ConstraintError(err, constraintErrors); sentinel != nil {
 		return nil, sentinel
 	}
 	if err != nil {
 		return nil, fmt.Errorf("teams: create team: %w", err)
 	}
-	return &team, nil
+	return team, nil
 }
 
 // UpdateTeamByID is one statement: COALESCE leaves a column alone when its argument is
@@ -141,9 +118,8 @@ WHERE team_id = $1 AND left_at IS NULL`
 	return nil
 }
 
-// PermanentDeleteTeam removes a soft-deleted team with its division entries, rosters and
-// roster change log, in one statement. A team with a fixture is protected by the
-// team_matches foreign keys: the whole statement fails and nothing is removed.
+// PermanentDeleteTeam removes a soft-deleted team with its rosters and their log in one
+// statement; a fixture's foreign keys fail it and nothing is removed.
 func (r *repository) PermanentDeleteTeam(ctx context.Context, id string) error {
 	const query = `
 WITH events AS (
@@ -151,9 +127,6 @@ WITH events AS (
     WHERE team_id IN (SELECT id FROM teams WHERE id = $1 AND is_deleted)
 ), rosters AS (
     DELETE FROM team_rosters
-    WHERE team_id IN (SELECT id FROM teams WHERE id = $1 AND is_deleted)
-), entries AS (
-    DELETE FROM division_teams
     WHERE team_id IN (SELECT id FROM teams WHERE id = $1 AND is_deleted)
 )
 DELETE FROM teams WHERE id = $1 AND is_deleted`
@@ -239,9 +212,8 @@ type teamDeleteState struct {
 // (ErrTeamNotSoftDeleted) or with a fixture (ErrTeamHasMatches) — what PermanentDeleteTeam
 // reports. Two statements in one transaction. ids must be canonical uuids.
 func (r *repository) BulkPermanentDeleteTeams(ctx context.Context, ids []string) (*BulkDeleteTeamsResult, error) {
-	// A team with a fixture is skipped here rather than left to the team_matches foreign
-	// keys: a violation aborts the whole statement, and with it every other team. The change
-	// log of exactly the teams deleteQuery removes goes first: it has no ON DELETE.
+	// Skip teams with fixtures, so one foreign-key violation can't abort every team's delete.
+	// Their log goes first: it has no ON DELETE.
 	const eventsQuery = `
 DELETE FROM team_roster_events e
 USING teams t
@@ -263,8 +235,6 @@ WITH doomed AS (
       )
 ), rosters AS (
     DELETE FROM team_rosters WHERE team_id IN (SELECT id FROM doomed)
-), entries AS (
-    DELETE FROM division_teams WHERE team_id IN (SELECT id FROM doomed)
 )
 DELETE FROM teams t
 WHERE t.id IN (SELECT id FROM doomed)
@@ -348,57 +318,4 @@ func newBulkDeleteTeamsResult(requestedIDs, deletedIDs []string, failureOf func(
 		result.Failures = append(result.Failures, BulkDeleteTeamFailure{TeamID: id, Err: failureOf(id)})
 	}
 	return result
-}
-
-func (r *repository) AddDivisionTeam(ctx context.Context, divisionID, teamID string) (*DivisionTeam, error) {
-	// No row back means the team is missing or soft-deleted.
-	const query = `
-INSERT INTO division_teams (division_id, team_id)
-SELECT $1::uuid, id FROM teams WHERE id = $2 AND NOT is_deleted
-RETURNING ` + divisionTeamColumns
-	args := []any{
-		divisionID, // $1 division_id
-		teamID,     // $2 team_id
-	}
-
-	entry, err := repo.QueryOne[DivisionTeam](ctx, r.conn(ctx), query, args...)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, ErrTeamNotFound
-	}
-	if sentinel := handler.ConstraintError(err, constraintErrors); sentinel != nil {
-		return nil, sentinel
-	}
-	if err != nil {
-		return nil, fmt.Errorf("teams: add team %s to division %s: %w", teamID, divisionID, err)
-	}
-	return entry, nil
-}
-
-// RemoveDivisionTeam removes the team's roster in that division and its change log with
-// the entry, in one statement. A team with a fixture in the division is protected by the
-// team_matches foreign keys: the whole statement fails and the roster stays.
-func (r *repository) RemoveDivisionTeam(ctx context.Context, divisionID, teamID string) error {
-	const query = `
-WITH events AS (
-    DELETE FROM team_roster_events WHERE division_id = $1 AND team_id = $2
-), rosters AS (
-    DELETE FROM team_rosters WHERE division_id = $1 AND team_id = $2
-)
-DELETE FROM division_teams WHERE division_id = $1 AND team_id = $2`
-	args := []any{
-		divisionID, // $1 division_id
-		teamID,     // $2 team_id
-	}
-
-	tag, err := r.conn(ctx).Exec(ctx, query, args...)
-	if sentinel := handler.ConstraintError(err, constraintErrors); sentinel != nil {
-		return sentinel
-	}
-	if err != nil {
-		return fmt.Errorf("teams: remove team %s from division %s: %w", teamID, divisionID, err)
-	}
-	if tag.RowsAffected() == 0 {
-		return ErrTeamNotInDivision
-	}
-	return nil
 }
