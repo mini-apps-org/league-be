@@ -14,6 +14,7 @@ const (
 	PermissionFeatureTeams       PermissionFeature = "TEAM"
 	PermissionFeatureTeamRosters PermissionFeature = "ROSTER"
 	PermissionFeatureSessions    PermissionFeature = "SESSION"
+	PermissionFeatureDivisions   PermissionFeature = "DIVISION"
 )
 
 type PermissionAction string
