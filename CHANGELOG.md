@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.11.0](https://github.com/mini-apps-org/league-be/releases/tag/0.11.0) - 2026-12-02
+
+- [#PR14](https://github.com/mini-apps-org/league-be/pull/14)
+  - fix(roster): import `internal/team-rosters`, rename router files, regenerate `swagger`
+  - chore(team-roster): rename folder `roster` into `team-rosters`
+  - docs(roster): add file doc `README.md`
+  - refactor(team-roster): drop redundant `EscapeLike`, `constraintError` functions
+  - feat(team-roster): update logic transfer roster player into another team
+  - feat(claude): add rule `migration` process
+  - fix(team): `team` belongs to one `division` (drop `division_teams`)
+  - feat(team-roster): add `roster` package with history, rules and confirmation
+  - feat(claude-code): ad more rules naming, no-cascade and <verb>_by
+
 ## [0.10.5](https://github.com/mini-apps-org/league-be/releases/tag/0.10.5) - 2026-12-02
 
 - [#PR14](https://github.com/mini-apps-org/league-be/pull/14)
