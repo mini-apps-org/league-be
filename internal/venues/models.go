@@ -3,6 +3,7 @@ package venues
 import (
 	"time"
 
+	"github.com/nguyentanvinh/league-be/internal/common"
 	"github.com/nguyentanvinh/league-be/internal/platform/model"
 )
 
@@ -32,12 +33,5 @@ type VenueResponse struct {
 }
 
 func newVenueResponse(venue Venue) VenueResponse {
-	return VenueResponse{
-		ID:        venue.ID,
-		LeagueID:  venue.LeagueID,
-		Name:      venue.Name,
-		Address:   venue.Address,
-		CreatedAt: venue.CreatedAt,
-		UpdatedAt: venue.UpdatedAt,
-	}
+	return common.CopyFieldsByName[VenueResponse](&venue)
 }
