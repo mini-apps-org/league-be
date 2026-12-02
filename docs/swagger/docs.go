@@ -99,6 +99,58 @@ const docTemplate = `{
                 }
             }
         },
+        "/divisions": {
+            "get": {
+                "description": "Paged by name: ` + "`" + `limit` + "`" + ` rows per page (default 10). Pass ` + "`" + `metadata.next_cursor` + "`" + ` back as ` + "`" + `cursor` + "`" + ` for the next page; it is null on the last page.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "divisions"
+                ],
+                "summary": "List divisions",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "rows per page, 1-200 (default 10)",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "metadata.next_cursor of the previous page",
+                        "name": "cursor",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-array_divisions_DivisionResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "400001 VALIDATION_FAILED",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "401001 SESSION_COOKIE_ABSENT | 401002 SESSION_INVALID",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "403005 PERMISSION_DENIED",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/health": {
             "get": {
                 "produces": [
@@ -754,12 +806,6 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
                         }
-                    },
-                    "409": {
-                        "description": "409001 CONFLICT (a team entered another session while the batch ran; retry)",
-                        "schema": {
-                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
-                        }
                     }
                 }
             }
@@ -956,7 +1002,7 @@ const docTemplate = `{
                 "parameters": [
                     {
                         "type": "string",
-                        "description": "only teams entered in this division (uuid)",
+                        "description": "only teams in this division (uuid)",
                         "name": "division_id",
                         "in": "query"
                     },
@@ -1032,7 +1078,7 @@ const docTemplate = `{
                         "CSRFToken": []
                     }
                 ],
-                "description": "` + "`" + `division_id` + "`" + ` is required: the team is created in that division and entered into it. ` + "`" + `team_code` + "`" + ` is the team code XXyyA (region, host location, team sequence), unique within the division; lower case is accepted and stored upper case. It can enter further divisions with POST /teams/{id}/divisions, and the captain is set with PATCH once the player is on the roster.",
+                "description": "` + "`" + `division_id` + "`" + ` is required: a team belongs to one division for good. ` + "`" + `team_code` + "`" + ` is XXyyA (region, host location, team sequence), unique within the division, stored upper case. Set the captain with PATCH once the player is on the roster.",
                 "consumes": [
                     "application/json"
                 ],
@@ -1133,7 +1179,7 @@ const docTemplate = `{
         },
         "/teams-roster/{id}": {
             "get": {
-                "description": "Active players only, with their stats in the division (zero before the first match). Paged: ` + "`" + `limit` + "`" + ` rows per page (default 10); pass ` + "`" + `metadata.next_cursor` + "`" + ` back as ` + "`" + `cursor` + "`" + `, with the same search and sort; it is null on the last page. ` + "`" + `metadata.total` + "`" + ` (rows matching the filters) is sent on the first page only.",
+                "description": "Active players with their division stats (0 before the first match). Paged: pass ` + "`" + `metadata.next_cursor` + "`" + ` back as ` + "`" + `cursor` + "`" + ` with the same search and sort; ` + "`" + `metadata.total` + "`" + ` comes on the first page only.",
                 "produces": [
                     "application/json"
                 ],
@@ -1201,7 +1247,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-array_teams_RosterPlayerResponse"
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-array_team-rosters_RosterPlayerResponse"
                         }
                     },
                     "400": {
@@ -1211,7 +1257,7 @@ const docTemplate = `{
                         }
                     },
                     "404": {
-                        "description": "404001 NOT_FOUND (team has not entered the division)",
+                        "description": "404001 NOT_FOUND (team is not in the division)",
                         "schema": {
                             "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
                         }
@@ -1224,7 +1270,7 @@ const docTemplate = `{
                         "CSRFToken": []
                     }
                 ],
-                "description": "A player can be on only one active roster per division, and the team must have entered the division.",
+                "description": "One active roster per player per division; the team must be in the division.",
                 "consumes": [
                     "application/json"
                 ],
@@ -1256,7 +1302,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/teams.AddRosterPlayerRequest"
+                            "$ref": "#/definitions/team-rosters.AddRosterPlayerRequest"
                         }
                     }
                 ],
@@ -1264,7 +1310,7 @@ const docTemplate = `{
                     "201": {
                         "description": "Created",
                         "schema": {
-                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-teams_RosterPlayerResponse"
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-team-rosters_RosterPlayerResponse"
                         }
                     },
                     "400": {
@@ -1280,13 +1326,184 @@ const docTemplate = `{
                         }
                     },
                     "404": {
-                        "description": "404001 NOT_FOUND (player, or team has not entered the division)",
+                        "description": "404001 NOT_FOUND (player, or team is not in the division)",
                         "schema": {
                             "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
                         }
                     },
                     "409": {
-                        "description": "409001 CONFLICT (already on a roster in the division)",
+                        "description": "409001 CONFLICT (already on a roster in the division, over a roster rule, or the session has ended)",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/teams-roster/{id}/confirm": {
+            "get": {
+                "description": "` + "`" + `roster_confirmed_at` + "`" + ` and ` + "`" + `roster_confirmed_by` + "`" + ` are null until a confirm and after any roster change.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "rosters"
+                ],
+                "summary": "Get whether a team's roster in a division is confirmed",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "team id (uuid)",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "division id (uuid)",
+                        "name": "division_id",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-team-rosters_RosterConfirmationResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "400001 VALIDATION_FAILED",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "404001 NOT_FOUND (team is not in the division)",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    }
+                }
+            },
+            "patch": {
+                "security": [
+                    {
+                        "CSRFToken": []
+                    }
+                ],
+                "description": "Checks the division's rules (player range, every player paid) and records who confirmed and when; a failure lists every broken rule. Any later roster change clears it.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "rosters"
+                ],
+                "summary": "Confirm a team's roster in a division",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "team id (uuid)",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "division id (uuid)",
+                        "name": "division_id",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-team-rosters_RosterConfirmationResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "400001 VALIDATION_FAILED (lists every broken rule)",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "403005 PERMISSION_DENIED (not the team captain)",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "404001 NOT_FOUND (team is not in the division)",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "409001 CONFLICT (the session has ended)",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/teams-roster/{id}/history": {
+            "get": {
+                "description": "Every add, removal, transfer and confirm, newest first, with who made it; readable after the session ends. Paged: pass ` + "`" + `metadata.next_cursor` + "`" + ` back as ` + "`" + `cursor` + "`" + `.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "rosters"
+                ],
+                "summary": "List the change history of a team's roster in a division",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "team id (uuid)",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "division id (uuid)",
+                        "name": "division_id",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "rows per page, 1-200 (default 10)",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "metadata.next_cursor of the previous page",
+                        "name": "cursor",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-array_team-rosters_RosterEventResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "400001 VALIDATION_FAILED",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "404001 NOT_FOUND (team is not in the division)",
                         "schema": {
                             "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
                         }
@@ -1355,7 +1572,7 @@ const docTemplate = `{
                         }
                     },
                     "409": {
-                        "description": "409001 CONFLICT (captain)",
+                        "description": "409001 CONFLICT (captain, or the session has ended)",
                         "schema": {
                             "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
                         }
@@ -1368,7 +1585,7 @@ const docTemplate = `{
                         "CSRFToken": []
                     }
                 ],
-                "description": "Closes the player's roster entry and opens one on ` + "`" + `team_id` + "`" + `, in ` + "`" + `division_id` + "`" + ` or the current division when absent, in one transaction. The team captain cannot be transferred.",
+                "description": "Closes the player's entry and opens one on ` + "`" + `team_id` + "`" + `, in that team's division, in one transaction. The captain cannot be transferred.",
                 "consumes": [
                     "application/json"
                 ],
@@ -1407,7 +1624,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/teams.TransferRosterPlayerRequest"
+                            "$ref": "#/definitions/team-rosters.TransferRosterPlayerRequest"
                         }
                     }
                 ],
@@ -1415,7 +1632,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-teams_RosterPlayerResponse"
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-team-rosters_RosterPlayerResponse"
                         }
                     },
                     "400": {
@@ -1431,13 +1648,13 @@ const docTemplate = `{
                         }
                     },
                     "404": {
-                        "description": "404001 NOT_FOUND (team, roster entry, or target team has not entered the division)",
+                        "description": "404001 NOT_FOUND (team, roster entry, or target team is not in the division)",
                         "schema": {
                             "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
                         }
                     },
                     "409": {
-                        "description": "409001 CONFLICT (captain, or already on a roster in the target division)",
+                        "description": "409001 CONFLICT (captain, already on a roster in the target division, over a roster rule there, or a session has ended)",
                         "schema": {
                             "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
                         }
@@ -1541,7 +1758,7 @@ const docTemplate = `{
                         "CSRFToken": []
                     }
                 ],
-                "description": "Soft delete: the team is hidden and its active roster entries are closed, freeing its players. Fixtures, division entries, roster history and its team_code are kept until DELETE /teams/{id}/permanent.",
+                "description": "Soft delete: the team is hidden and its active roster entries are closed, freeing its players. Fixtures, roster history and its team_code are kept until DELETE /teams/{id}/permanent.",
                 "produces": [
                     "application/json"
                 ],
@@ -1633,126 +1850,6 @@ const docTemplate = `{
                 }
             }
         },
-        "/teams/{id}/divisions": {
-            "post": {
-                "security": [
-                    {
-                        "CSRFToken": []
-                    }
-                ],
-                "description": "How a permanent team plays a season: one entry per division.",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "teams"
-                ],
-                "summary": "Enter a team into a division",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "team id (uuid)",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "description": "division to enter",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/teams.AddDivisionTeamRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "201": {
-                        "description": "Created",
-                        "schema": {
-                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-teams_DivisionTeamResponse"
-                        }
-                    },
-                    "400": {
-                        "description": "400001 VALIDATION_FAILED",
-                        "schema": {
-                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
-                        }
-                    },
-                    "404": {
-                        "description": "404001 NOT_FOUND",
-                        "schema": {
-                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
-                        }
-                    },
-                    "409": {
-                        "description": "409001 CONFLICT (already entered)",
-                        "schema": {
-                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
-                        }
-                    }
-                }
-            }
-        },
-        "/teams/{id}/divisions/{division_id}": {
-            "delete": {
-                "security": [
-                    {
-                        "CSRFToken": []
-                    }
-                ],
-                "description": "Cascades to the team's roster in that division. A team with a fixture in the division cannot be withdrawn.",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "teams"
-                ],
-                "summary": "Withdraw a team from a division",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "team id (uuid)",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "type": "string",
-                        "description": "division id (uuid)",
-                        "name": "division_id",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "204": {
-                        "description": "withdrawn"
-                    },
-                    "400": {
-                        "description": "400001 VALIDATION_FAILED",
-                        "schema": {
-                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
-                        }
-                    },
-                    "404": {
-                        "description": "404001 NOT_FOUND",
-                        "schema": {
-                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
-                        }
-                    },
-                    "409": {
-                        "description": "409001 CONFLICT (team has matches)",
-                        "schema": {
-                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
-                        }
-                    }
-                }
-            }
-        },
         "/teams/{id}/permanent": {
             "delete": {
                 "security": [
@@ -1760,7 +1857,7 @@ const docTemplate = `{
                         "CSRFToken": []
                     }
                 ],
-                "description": "Only a team already deleted with DELETE /teams/{id}. Cascades to its division entries and roster history; a team with scheduled or played matches cannot be removed. Cannot be undone.",
+                "description": "Only a team already deleted with DELETE /teams/{id}. Removes its rosters and roster history; a team with scheduled or played matches cannot be removed. Cannot be undone.",
                 "produces": [
                     "application/json"
                 ],
@@ -1789,6 +1886,58 @@ const docTemplate = `{
                     },
                     "409": {
                         "description": "409001 CONFLICT (not deleted yet, or team has matches)",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/venues": {
+            "get": {
+                "description": "Paged by name: ` + "`" + `limit` + "`" + ` rows per page (default 10). Pass ` + "`" + `metadata.next_cursor` + "`" + ` back as ` + "`" + `cursor` + "`" + ` for the next page; it is null on the last page.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "venues"
+                ],
+                "summary": "List venues",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "rows per page, 1-200 (default 10)",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "metadata.next_cursor of the previous page",
+                        "name": "cursor",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-array_venues_VenueResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "400001 VALIDATION_FAILED",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "401001 SESSION_COOKIE_ABSENT | 401002 SESSION_INVALID",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "403005 PERMISSION_DENIED",
                         "schema": {
                             "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
                         }
@@ -1838,6 +1987,37 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "name": {
+                    "type": "string"
+                }
+            }
+        },
+        "divisions.DivisionResponse": {
+            "type": "object",
+            "properties": {
+                "created_at": {
+                    "type": "string"
+                },
+                "format": {
+                    "type": "string",
+                    "example": "8-ball"
+                },
+                "id": {
+                    "type": "string",
+                    "format": "uuid"
+                },
+                "name": {
+                    "type": "string",
+                    "example": "8-Ball Open"
+                },
+                "session_id": {
+                    "type": "string",
+                    "format": "uuid"
+                },
+                "skill_level_cap": {
+                    "type": "integer",
+                    "example": 23
+                },
+                "updated_at": {
                     "type": "string"
                 }
             }
@@ -1913,6 +2093,25 @@ const docTemplate = `{
                 "total": {
                     "description": "Rows matching the filters, across all pages. Sent on the first page only (no cursor):\none COUNT per list view rather than one per page.",
                     "type": "integer"
+                }
+            }
+        },
+        "github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-array_divisions_DivisionResponse": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/divisions.DivisionResponse"
+                    }
+                },
+                "metadata": {
+                    "description": "lists only; nil for a single item",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.Metadata"
+                        }
+                    ]
                 }
             }
         },
@@ -1992,13 +2191,32 @@ const docTemplate = `{
                 }
             }
         },
-        "github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-array_teams_RosterPlayerResponse": {
+        "github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-array_team-rosters_RosterEventResponse": {
             "type": "object",
             "properties": {
                 "data": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/teams.RosterPlayerResponse"
+                        "$ref": "#/definitions/team-rosters.RosterEventResponse"
+                    }
+                },
+                "metadata": {
+                    "description": "lists only; nil for a single item",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.Metadata"
+                        }
+                    ]
+                }
+            }
+        },
+        "github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-array_team-rosters_RosterPlayerResponse": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/team-rosters.RosterPlayerResponse"
                     }
                 },
                 "metadata": {
@@ -2018,6 +2236,25 @@ const docTemplate = `{
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/teams.TeamResponse"
+                    }
+                },
+                "metadata": {
+                    "description": "lists only; nil for a single item",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.Metadata"
+                        }
+                    ]
+                }
+            }
+        },
+        "github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-array_venues_VenueResponse": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/venues.VenueResponse"
                     }
                 },
                 "metadata": {
@@ -2110,43 +2347,43 @@ const docTemplate = `{
                 }
             }
         },
+        "github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-team-rosters_RosterConfirmationResponse": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "$ref": "#/definitions/team-rosters.RosterConfirmationResponse"
+                },
+                "metadata": {
+                    "description": "lists only; nil for a single item",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.Metadata"
+                        }
+                    ]
+                }
+            }
+        },
+        "github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-team-rosters_RosterPlayerResponse": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "$ref": "#/definitions/team-rosters.RosterPlayerResponse"
+                },
+                "metadata": {
+                    "description": "lists only; nil for a single item",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.Metadata"
+                        }
+                    ]
+                }
+            }
+        },
         "github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-teams_BulkDeleteTeamsResponse": {
             "type": "object",
             "properties": {
                 "data": {
                     "$ref": "#/definitions/teams.BulkDeleteTeamsResponse"
-                },
-                "metadata": {
-                    "description": "lists only; nil for a single item",
-                    "allOf": [
-                        {
-                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.Metadata"
-                        }
-                    ]
-                }
-            }
-        },
-        "github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-teams_DivisionTeamResponse": {
-            "type": "object",
-            "properties": {
-                "data": {
-                    "$ref": "#/definitions/teams.DivisionTeamResponse"
-                },
-                "metadata": {
-                    "description": "lists only; nil for a single item",
-                    "allOf": [
-                        {
-                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.Metadata"
-                        }
-                    ]
-                }
-            }
-        },
-        "github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-teams_RosterPlayerResponse": {
-            "type": "object",
-            "properties": {
-                "data": {
-                    "$ref": "#/definitions/teams.RosterPlayerResponse"
                 },
                 "metadata": {
                     "description": "lists only; nil for a single item",
@@ -2532,21 +2769,124 @@ const docTemplate = `{
                 }
             }
         },
-        "teams.AddDivisionTeamRequest": {
-            "type": "object",
-            "properties": {
-                "division_id": {
-                    "type": "string",
-                    "example": "7b1f0a52-2c6e-4d0a-9a3e-1f0c2b9d4e11"
-                }
-            }
-        },
-        "teams.AddRosterPlayerRequest": {
+        "team-rosters.AddRosterPlayerRequest": {
             "type": "object",
             "properties": {
                 "player_id": {
                     "type": "string",
                     "example": "2d9c4b1e-8f3a-4c57-b6d2-0e7a1f5c9b30"
+                }
+            }
+        },
+        "team-rosters.RosterConfirmationResponse": {
+            "type": "object",
+            "properties": {
+                "division_id": {
+                    "type": "string"
+                },
+                "roster_confirmed_at": {
+                    "type": "string"
+                },
+                "roster_confirmed_by": {
+                    "type": "string"
+                },
+                "team_id": {
+                    "type": "string"
+                }
+            }
+        },
+        "team-rosters.RosterEventResponse": {
+            "type": "object",
+            "properties": {
+                "changed_by": {
+                    "type": "string"
+                },
+                "changed_by_name": {
+                    "type": "string"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "division_id": {
+                    "type": "string"
+                },
+                "event_type": {
+                    "type": "string",
+                    "enum": [
+                        "ADDED",
+                        "REMOVED",
+                        "TRANSFERRED_IN",
+                        "TRANSFERRED_OUT",
+                        "CONFIRMED"
+                    ]
+                },
+                "id": {
+                    "type": "string"
+                },
+                "player_id": {
+                    "type": "string"
+                },
+                "player_name": {
+                    "type": "string"
+                },
+                "related_team_id": {
+                    "type": "string"
+                },
+                "team_id": {
+                    "type": "string"
+                }
+            }
+        },
+        "team-rosters.RosterPlayerResponse": {
+            "type": "object",
+            "properties": {
+                "division_id": {
+                    "type": "string"
+                },
+                "full_name": {
+                    "type": "string"
+                },
+                "is_captain": {
+                    "type": "boolean"
+                },
+                "is_paid": {
+                    "type": "boolean"
+                },
+                "joined_at": {
+                    "type": "string"
+                },
+                "matches_played": {
+                    "type": "integer"
+                },
+                "matches_won": {
+                    "type": "integer"
+                },
+                "member_id": {
+                    "type": "string"
+                },
+                "player_id": {
+                    "type": "string"
+                },
+                "roster_id": {
+                    "type": "string"
+                },
+                "skill_level": {
+                    "type": "integer"
+                },
+                "team_id": {
+                    "type": "string"
+                },
+                "total_points": {
+                    "type": "integer"
+                }
+            }
+        },
+        "team-rosters.TransferRosterPlayerRequest": {
+            "type": "object",
+            "properties": {
+                "team_id": {
+                    "type": "string",
+                    "example": "5e8a2c1d-3b7f-4a90-8c6e-2d1f0b9a7e44"
                 }
             }
         },
@@ -2621,64 +2961,6 @@ const docTemplate = `{
                 }
             }
         },
-        "teams.DivisionTeamResponse": {
-            "type": "object",
-            "properties": {
-                "created_at": {
-                    "type": "string"
-                },
-                "division_id": {
-                    "type": "string"
-                },
-                "team_id": {
-                    "type": "string"
-                }
-            }
-        },
-        "teams.RosterPlayerResponse": {
-            "type": "object",
-            "properties": {
-                "division_id": {
-                    "type": "string"
-                },
-                "full_name": {
-                    "type": "string"
-                },
-                "is_captain": {
-                    "type": "boolean"
-                },
-                "is_paid": {
-                    "type": "boolean"
-                },
-                "joined_at": {
-                    "type": "string"
-                },
-                "matches_played": {
-                    "type": "integer"
-                },
-                "matches_won": {
-                    "type": "integer"
-                },
-                "member_id": {
-                    "type": "string"
-                },
-                "player_id": {
-                    "type": "string"
-                },
-                "roster_id": {
-                    "type": "string"
-                },
-                "skill_level": {
-                    "type": "integer"
-                },
-                "team_id": {
-                    "type": "string"
-                },
-                "total_points": {
-                    "type": "integer"
-                }
-            }
-        },
         "teams.TeamResponse": {
             "type": "object",
             "properties": {
@@ -2686,6 +2968,9 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "created_at": {
+                    "type": "string"
+                },
+                "division_id": {
                     "type": "string"
                 },
                 "id": {
@@ -2705,18 +2990,6 @@ const docTemplate = `{
                 }
             }
         },
-        "teams.TransferRosterPlayerRequest": {
-            "type": "object",
-            "properties": {
-                "division_id": {
-                    "type": "string"
-                },
-                "team_id": {
-                    "type": "string",
-                    "example": "5e8a2c1d-3b7f-4a90-8c6e-2d1f0b9a7e44"
-                }
-            }
-        },
         "teams.UpdateTeamRequest": {
             "type": "object",
             "properties": {
@@ -2732,6 +3005,33 @@ const docTemplate = `{
                     "example": "41503"
                 },
                 "venue_id": {
+                    "type": "string"
+                }
+            }
+        },
+        "venues.VenueResponse": {
+            "type": "object",
+            "properties": {
+                "address": {
+                    "type": "string",
+                    "example": "12 Main St"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string",
+                    "format": "uuid"
+                },
+                "league_id": {
+                    "type": "string",
+                    "format": "uuid"
+                },
+                "name": {
+                    "type": "string",
+                    "example": "Corner Pocket"
+                },
+                "updated_at": {
                     "type": "string"
                 }
             }

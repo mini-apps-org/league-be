@@ -171,8 +171,8 @@ func (s *service) BulkSoftDeleteSessions(ctx context.Context, ids []string) (*Bu
 	return withSessionAPIErrors(result), nil
 }
 
-// BulkPermanentDeleteSessions permanently deletes the soft-deleted sessions that home no
-// shared team, best effort, each failure being reported with its error.
+// BulkPermanentDeleteSessions permanently deletes soft-deleted sessions, best effort,
+// reporting each failure.
 func (s *service) BulkPermanentDeleteSessions(ctx context.Context, ids []string) (*BulkDeleteSessionsResult, error) {
 	ids, err := normaliseBulkSessionIDs(ids)
 	if err != nil {

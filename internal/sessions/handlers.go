@@ -253,7 +253,6 @@ func (h *Handler) BulkSoftDeleteSessions(w http.ResponseWriter, r *http.Request)
 // @Failure		400		{object}	handler.ErrorResponse	"400001 VALIDATION_FAILED (no ids, more than 100, or one is not a uuid)"
 // @Failure		401		{object}	handler.ErrorResponse	"401001 SESSION_COOKIE_ABSENT | 401002 SESSION_INVALID"
 // @Failure		403		{object}	handler.ErrorResponse	"403001 CSRF_COOKIE_ABSENT | 403002 CSRF_TOKEN_MISMATCH | 403005 PERMISSION_DENIED"
-// @Failure		409		{object}	handler.ErrorResponse	"409001 CONFLICT (a team entered another session while the batch ran; retry)"
 // @Security		CSRFToken
 // @Router			/sessions/permanent [delete]
 func (h *Handler) BulkPermanentDeleteSessions(w http.ResponseWriter, r *http.Request) {

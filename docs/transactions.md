@@ -12,8 +12,8 @@ Most writes do not. Reach for the narrowest tool that keeps the write atomic:
 
 | Situation | Use | Example |
 |---|---|---|
-| One statement | a plain repository method | `teams.UpdateTeam` (one `UPDATE … COALESCE`) |
-| Several statements, no business rule between them | one repository method with `pgx.BeginFunc` | `teams.CreateTeam`, `teams.TransferRosterPlayer` |
+| One statement | a plain repository method | `teams.UpdateTeamByID` (one `UPDATE … COALESCE`) |
+| Several statements, no business rule between them | one repository method with `pgx.BeginFunc` | `teams.CreateTeam`, `teams.PermanentDeleteTeam` |
 | A service decision **between** writes, or writes across repositories | `db.Transactor.RunInTransaction` | §3 below |
 
 `RunInTransaction` is the edge case, not the default: it puts the transaction boundary in
@@ -91,7 +91,7 @@ func (s *service) TransferRosterPlayer(ctx context.Context, actorUserID string, 
 		return nil // commit
 	})
 	if err != nil {
-		return nil, handler.MapFeatureError(err, teamErrorMappings)
+		return nil, handler.MapFeatureError(err, rosterErrorMappings)
 	}
 
 	player, err := s.repo.GetRosterPlayer(ctx, RosterEntryServiceParams{
@@ -99,20 +99,21 @@ func (s *service) TransferRosterPlayer(ctx context.Context, actorUserID string, 
 		TeamID:     params.ToTeamID,
 		PlayerID:   params.From.PlayerID,
 	})
-	return player, handler.MapFeatureError(err, teamErrorMappings)
+	return player, handler.MapFeatureError(err, rosterErrorMappings)
 }
 ```
 
-Wire it at the composition root (`internal/platform/router/router.go`):
+Wire it where the roster routes are built (`internal/platform/router/roster.go`):
 
 ```go
 transactor := db.NewTransactor(r.Pool)
-teamService := teams.NewService(teams.NewRepo(r.Pool, r.Logger), permissionService, transactor, r.Logger)
+rosterService := roster.NewService(roster.NewRepo(r.Pool, r.Logger), teams.NewRepo(r.Pool, r.Logger), permissionReader, transactor, r.Logger)
 ```
 
-> In the real code the paid check runs **before** the write, so no transaction is needed.
-> Prefer that order whenever the rule can be checked first; use this pattern only when it
-> cannot.
+> In the real code the paid check runs **before** the write; the transaction is there for
+> the roster lock, the roster rules (checked after the insert, so they see the new row) and
+> the change-log events. Prefer checking first whenever a rule allows it; use this pattern
+> only when it cannot.
 
 ---
 

@@ -84,6 +84,11 @@ Test both paths on a throwaway database before committing: init alone, and the p
   see `database.md` §11.
 - An index or constraint the code relies on (`users_sessions_user_id_key`, used by
   `ON CONFLICT (user_id)`) belongs in init, not only in a dated file.
+- A new foreign key never declares `ON DELETE CASCADE`; the repository's hard delete
+  removes the child rows itself — see `.claude/rules/database.md` §11.
+- A column recording which account did something is `<verb>_by` referencing `users (id)`
+  (`granted_by`, `changed_by`); any other reference is `<entity>_id` — see
+  `.claude/rules/naming.md` §6.
 
 ---
 
@@ -117,3 +122,34 @@ deploy.
   `roles_permissions`, `race_chart`), **nor `users`** — that would delete real accounts,
   their sessions and any role granted to them. It removes only its own dev accounts, by
   `google_sub`.
+
+---
+
+## 7. A dated migration is never edited
+
+Once written, a dated file is history: databases have run it as it was. Any later schema
+change, including fixing drift or undoing an earlier step, is a **new** file dated the day
+it is written, plus the matching edit to `000001-init.sql`. That is enough.
+
+### Avoid
+```sql
+-- db/migrations/2026/20261128-1-add-roster-events.sql, edited a week later
+ALTER TABLE divisions ADD COLUMN IF NOT EXISTS roster_max_players SMALLINT NOT NULL DEFAULT 8;
+```
+
+### Prefer
+```sql
+-- 000001-init.sql
+	roster_max_players  SMALLINT NOT NULL DEFAULT 8 CHECK (roster_max_players > 0),
+
+-- db/migrations/2026/20261201-2-default-roster-player-limits.sql
+BEGIN;
+ALTER TABLE divisions ALTER COLUMN roster_max_players SET DEFAULT 8;
+…
+COMMIT;
+```
+
+- Do not merge, reorder, rename or add guards to an older file; a new file can always
+  bring every database to the current schema (§3).
+- The only exception is a file that no database can have applied because it fails to
+  run (a syntax error stops `make migrate` before any later file, §5): fix just that error.

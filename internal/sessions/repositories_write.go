@@ -21,11 +21,6 @@ var constraintErrors = map[string]error{
 	"league_sessions_check":                 ErrInvalidSession, // ends_on >= starts_on
 	"league_sessions_session_type_check":    ErrInvalidSession,
 	"league_sessions_status_check":          ErrInvalidSession,
-	// A delete that races a team entering another session's division: the delete removes
-	// the team but not that division's entry, roster or fixtures, which still reference it.
-	"team_matches_home_division_team_fkey": ErrSessionHasSharedTeams,
-	"team_matches_away_division_team_fkey": ErrSessionHasSharedTeams,
-	"division_teams_team_id_fkey":          ErrSessionHasSharedTeams,
 }
 
 // CreateSession deactivates the league's other sessions first when the new one is
@@ -151,26 +146,12 @@ WHERE league_id = $1 AND is_active AND id IS DISTINCT FROM $2`
 	return nil
 }
 
-// sessionHomesSharedTeams is true for the session ls when it homes a team
-// (teams.division_id) that has also entered a division of another session. A permanent
-// delete refuses such a session: it deletes the teams the session homes, which would take
-// that team out of the other session too, roster included.
-const sessionHomesSharedTeams = `EXISTS (
-    SELECT 1
-    FROM teams t
-    JOIN divisions home    ON home.id = t.division_id
-    JOIN division_teams dt ON dt.team_id = t.id
-    JOIN divisions other   ON other.id = dt.division_id
-    WHERE home.season_id = ls.id AND other.season_id <> ls.id
-)`
-
 // sessionDeleteState is what a bulk permanent delete reads to explain why a session
 // stayed.
 type sessionDeleteState struct {
-	ID             string `db:"id"`
-	SessionExists  bool   `db:"session_exists"`
-	IsDeleted      bool   `db:"is_deleted"`
-	HasSharedTeams bool   `db:"has_shared_teams"`
+	ID            string `db:"id"`
+	SessionExists bool   `db:"session_exists"`
+	IsDeleted     bool   `db:"is_deleted"`
 }
 
 // deleteFailure is the sentinel for a session in this state, or nil when it may be
@@ -181,8 +162,6 @@ func (state sessionDeleteState) deleteFailure() error {
 		return ErrSessionNotFound
 	case !state.IsDeleted:
 		return ErrSessionNotSoftDeleted
-	case state.HasSharedTeams:
-		return ErrSessionHasSharedTeams
 	default:
 		return nil
 	}
@@ -216,22 +195,17 @@ RETURNING id`
 	return newBulkDeleteSessionsResult(ids, deletedIDs, func(string) error { return ErrSessionNotFound }), nil
 }
 
-// BulkPermanentDeleteSessions removes every soft-deleted session of the league in ids that
-// homes no shared team (see sessionHomesSharedTeams), then reads why each other one
-// stayed. Two statements in one transaction. ids must be canonical uuids.
+// BulkPermanentDeleteSessions removes the league's soft-deleted sessions in ids, then reads why
+// each other one stayed. ids must be canonical uuids.
 func (r *repository) BulkPermanentDeleteSessions(ctx context.Context, leagueID string, ids []string) (*BulkDeleteSessionsResult, error) {
-	// A session with shared teams is skipped here rather than left to the team_matches
-	// foreign keys: a violation aborts the whole statement, and with it every other session.
-	// No foreign key cascades, so every row under a deleted session goes in this same
-	// statement: its divisions, and in them the fixtures with their matches, player stats,
-	// rosters, division entries and the teams homed there.
+	// Nothing cascades, so this statement deletes everything under the sessions: divisions,
+	// fixtures and matches, stats, rosters and their log, and teams (each in one division).
 	const deleteQuery = `
 WITH doomed_sessions AS (
     SELECT ls.id FROM league_sessions ls
     WHERE ls.league_id = $1
       AND ls.id = ANY($2::uuid[])
       AND ls.is_deleted
-      AND NOT ` + sessionHomesSharedTeams + `
 ), doomed_divisions AS (
     SELECT id FROM divisions WHERE season_id IN (SELECT id FROM doomed_sessions)
 ), removed_individual_matches AS (
@@ -243,10 +217,10 @@ WITH doomed_sessions AS (
     DELETE FROM team_matches WHERE division_id IN (SELECT id FROM doomed_divisions)
 ), removed_players_stats AS (
     DELETE FROM players_stats WHERE division_id IN (SELECT id FROM doomed_divisions)
+), removed_team_roster_events AS (
+    DELETE FROM team_roster_events WHERE division_id IN (SELECT id FROM doomed_divisions)
 ), removed_team_rosters AS (
     DELETE FROM team_rosters WHERE division_id IN (SELECT id FROM doomed_divisions)
-), removed_division_teams AS (
-    DELETE FROM division_teams WHERE division_id IN (SELECT id FROM doomed_divisions)
 ), removed_teams AS (
     DELETE FROM teams WHERE division_id IN (SELECT id FROM doomed_divisions)
 ), removed_divisions AS (
@@ -259,8 +233,7 @@ RETURNING ls.id`
 SELECT
     requested.id                             AS id,
     ls.id IS NOT NULL                        AS session_exists,
-    COALESCE(ls.is_deleted, false)           AS is_deleted,
-    ` + sessionHomesSharedTeams + ` AS has_shared_teams
+    COALESCE(ls.is_deleted, false)           AS is_deleted
 FROM unnest($2::uuid[]) AS requested (id)
 LEFT JOIN league_sessions ls ON ls.id = requested.id AND ls.league_id = $1`
 	args := []any{
@@ -294,11 +267,6 @@ LEFT JOIN league_sessions ls ON ls.id = requested.id AND ls.league_id = $1`
 		}
 		return nil
 	})
-	// Only a team entering another session between the NOT EXISTS and the DELETE reaches
-	// the foreign keys: the whole batch then fails as ErrSessionHasSharedTeams.
-	if sentinel := handler.ConstraintError(err, constraintErrors); sentinel != nil {
-		return nil, sentinel
-	}
 	if err != nil {
 		return nil, fmt.Errorf("sessions: bulk permanently delete league sessions: %w", err)
 	}
@@ -307,9 +275,8 @@ LEFT JOIN league_sessions ls ON ls.id = requested.id AND ls.league_id = $1`
 		if failure := states[id].deleteFailure(); failure != nil {
 			return failure
 		}
-		// Deletable now but not when the DELETE ran: a session whose last shared team left
-		// in between. Retrying deletes it.
-		return ErrSessionHasSharedTeams
+		// Soft-deleted after the DELETE ran; a retry deletes it.
+		return ErrSessionNotSoftDeleted
 	}), nil
 }
 

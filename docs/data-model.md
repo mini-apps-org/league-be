@@ -1,7 +1,8 @@
 # Data model: teams, players and members
 
 How a person, their membership and their teams relate. The schema is
-`db/migrations/00001`–`00004`; the code that reads it is `internal/teams`.
+`db/migrations/000001-init.sql`; the code that reads it is `internal/teams` (teams) and
+`internal/team-rosters` (who is on each roster).
 
 ---
 
@@ -11,11 +12,11 @@ How a person, their membership and their teams relate. The schema is
 |---|---|---|---|
 | **Account** | `users` | `id`, Google `google_sub` | Anyone who signs in: operators, captains, some players |
 | **Member** | `players` | `member_id` — `xxYYaabb`, e.g. `26110042` | Everyone registered to play, whether or not they ever sign in |
-| **Team** | `teams` | `team_code` — `XXyyA`, e.g. `41503` | A team, for life |
+| **Team** | `teams` | `team_code` — `XXyyA`, e.g. `41503` | A team, for one season: it belongs to one division |
 
 Every table also has a UUID `id`. That is the key foreign keys and URLs use; the codes
-are what people read on a scoresheet. `member_id` and `team_code` are each unique
-across the whole league.
+are what people read on a scoresheet. `member_id` is unique across the whole league;
+`team_code` is unique within a division, so next season's team can reuse it.
 
 ---
 
@@ -26,10 +27,11 @@ erDiagram
     users |o--o| players : "signs in as"
     players |o--o{ teams : "captains"
     venues |o--o{ teams : "hosts"
-    teams ||--o{ division_teams : "enters"
-    divisions ||--o{ division_teams : "has"
-    division_teams ||--o{ team_rosters : "roster of"
+    divisions ||--o{ teams : "has"
+    teams ||--o{ team_rosters : "roster of"
     players ||--o{ team_rosters : "is listed in"
+    teams ||--o{ team_roster_events : "change log of"
+    users |o--o{ team_roster_events : "changed by"
     players ||--o{ players_stats : "has"
     divisions ||--o{ players_stats : "per"
     member_id_sequences ||..o{ players : "numbers"
@@ -49,15 +51,12 @@ erDiagram
     }
     teams {
         uuid id PK
-        text team_code UK "XXyyA"
+        uuid division_id FK "one division for good"
+        text team_code UK "XXyyA, unique per division"
         text name
         uuid captain_player_id FK
         uuid venue_id FK
         boolean is_deleted "soft delete"
-    }
-    division_teams {
-        uuid division_id PK,FK
-        uuid team_id PK,FK
     }
     team_rosters {
         uuid id PK
@@ -67,11 +66,23 @@ erDiagram
         timestamptz joined_at
         timestamptz left_at "NULL = active"
     }
+    team_roster_events {
+        uuid id PK
+        uuid division_id FK
+        uuid team_id FK
+        uuid player_id FK "NULL for CONFIRMED"
+        text event_type "ADDED … CONFIRMED"
+        text changed_by FK
+        uuid transfer_team_id "other team of a transfer"
+        timestamptz created_at
+    }
     divisions {
         uuid id PK
         uuid season_id FK
         text name
-        smallint skill_level_cap "23-Rule"
+        smallint skill_level_cap "23-Rule, per match"
+        smallint roster_min_players "default 2"
+        smallint roster_max_players "default 8"
     }
     players_stats {
         uuid player_id PK,FK
@@ -92,15 +103,30 @@ erDiagram
 
 Reading it:
 
-- **A team is permanent; a season is an entry.** `teams` holds the team once. Each season
-  it plays, it gets a `division_teams` row — and only then can it have a roster or a fixture
-  there (`team_rosters` and `team_matches` reference `division_teams`, not `teams`).
+- **A team belongs to one division.** `teams.division_id` is set at creation and never
+  changes; a division has many teams. Divisions belong to a season, so next season the same
+  group of players is a **new** team, which may reuse the `team_code`. Rosters, their change
+  log and fixtures reference the team's `(id, division_id)`, so their division is always
+  the team's.
 - **Deleting a team is soft first.** `DELETE /teams/{id}` sets `is_deleted` and closes its
   active roster entries; the row, its code and its history stay, so `41503` is never
   given to another team. `DELETE /teams/{id}/permanent` then removes it — never while it
   has a fixture.
 - **A roster is history.** One `team_rosters` row per stint. Removing a player sets
   `left_at`; a transfer closes one row and opens another in the same transaction.
+- **Every roster change is logged.** Each add, removal, transfer and confirm writes a
+  `team_roster_events` row with `changed_by` (the user) and `created_at`, in the same
+  transaction as the change; a transfer writes `TRANSFERRED_OUT` and `TRANSFERRED_IN`,
+  linked by `transfer_team_id`. `GET /teams-roster/{id}/history` pages through it. The log
+  has no `ON DELETE`: a permanent team delete deletes it first.
+- **A finished session's rosters are read-only.** When the division's session is
+  `COMPLETE` or `CANCELLED`, every roster write and confirm is a 409; the roster and its
+  history stay readable. `status` decides, not `ends_on`.
+- **Rosters follow the division's rules.** Every division has a player range, 2 to 8
+  unless set otherwise. `roster_max_players` is checked when a player joins; a confirm
+  (`PATCH /teams-roster/{id}/confirm`) also checks `roster_min_players` and that every
+  player has paid, and logs `CONFIRMED`. A roster is confirmed while its latest
+  `team_roster_events` row is `CONFIRMED`, so any later roster change unconfirms it.
 - **One active team per player per division**, enforced by the partial unique index
   `team_rosters (player_id, division_id) WHERE left_at IS NULL`. The same player can be on
   a 8-Ball team and a 9-Ball team at once — those are different divisions.
@@ -115,7 +141,7 @@ Reading it:
 ## 3. One member across two seasons
 
 Member `26110042` registers in November 2026, plays Fall 2026 for `41503`, is transferred
-to `41504` mid-season, and plays Spring 2027 for `41504` again.
+to `41504` mid-season, and plays Spring 2027 for that group again — a new `41504`.
 
 ```mermaid
 flowchart LR
@@ -136,9 +162,10 @@ flowchart LR
     r1 -. "transfer: one transaction" .-> r2
 ```
 
-`41504` has two `division_teams` rows (Fall, Spring) but is one `teams` row, so its name,
-code and captain carry across seasons. The member's MW/MP on the roster screen come from
-`players_stats` for that division, so each season starts from zero.
+The two `41504`s are two `teams` rows, one per division: Spring's is created for the new
+season, with its own captain and roster. The member is one `players` row throughout, and
+their MW/MP on the roster screen come from `players_stats` for that division, so each
+season starts from zero.
 
 ---
 

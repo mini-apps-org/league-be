@@ -33,7 +33,7 @@ func (passThroughMiddleware) RequirePermission(_ config.PermissionFeature, next 
 func TestBulkTeamDeleteRoutesReachBulkHandlers(t *testing.T) {
 	router := &Router{Config: &config.Config{}, Logger: slog.New(slog.DiscardHandler)}
 	api := mux.NewRouter().PathPrefix(PrefixAPIV1).Subrouter()
-	router.registerTeamRoute(api, passThroughMiddleware{}, nil)
+	router.registerTeamRoute(api, passThroughMiddleware{})
 
 	for _, path := range []string{"/teams", "/teams/permanent"} {
 		t.Run(path, func(t *testing.T) {

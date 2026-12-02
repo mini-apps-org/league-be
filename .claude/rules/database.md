@@ -387,8 +387,8 @@ const query = `
 WITH rosters AS (
     DELETE FROM team_rosters
     WHERE team_id IN (SELECT id FROM teams WHERE id = $1 AND is_deleted)
-), entries AS (
-    DELETE FROM division_teams
+), events AS (
+    DELETE FROM team_roster_events
     WHERE team_id IN (SELECT id FROM teams WHERE id = $1 AND is_deleted)
 )
 DELETE FROM teams WHERE id = $1 AND is_deleted`
@@ -400,6 +400,9 @@ DELETE FROM teams WHERE id = $1 AND is_deleted`
 - **A row that must not go stays protected.** Children that should block the delete
   (a team's fixtures) are not deleted in the CTEs; their foreign key fails the whole
   statement, and `constraintErrors` maps it to a 409.
+- **A new child table means a new `DELETE`.** When a hard delete gains a child table, the
+  same change adds its CTE; the `23503` the foreign key raises otherwise is what catches a
+  forgotten one in tests.
 - **`ON DELETE SET NULL` is fine** for an optional link (`players.user_id`,
   `teams.venue_id`): it removes no data.
 - **A strong reason** is one where a leftover child row is wrong *and* no code path can

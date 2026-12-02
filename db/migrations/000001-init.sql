@@ -99,10 +99,15 @@ CREATE TABLE IF NOT EXISTS divisions (
 	name             TEXT        NOT NULL,             -- e.g. '8-Ball Open'
 	format           TEXT        NOT NULL DEFAULT '8-ball',
 	skill_level_cap  SMALLINT    NOT NULL DEFAULT 23,  -- 23-Rule
+	-- Roster player range, checked on join (max) and on confirm (min); default 2-8.
+	roster_min_players      SMALLINT NOT NULL DEFAULT 2 CHECK (roster_min_players > 0),
+	roster_max_players      SMALLINT NOT NULL DEFAULT 8 CHECK (roster_max_players > 0),
 	created_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
 	updated_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
 
-	UNIQUE (season_id, name)
+	UNIQUE (season_id, name),
+	CONSTRAINT divisions_roster_min_max_check
+		CHECK (roster_min_players IS NULL OR roster_max_players IS NULL OR roster_min_players <= roster_max_players)
 );
 
 CREATE TABLE IF NOT EXISTS venues (
@@ -145,21 +150,11 @@ CREATE TABLE IF NOT EXISTS teams (
 
 	-- Named so a database created here and one migrated by 20261122-4 agree; the code maps
 	-- this name to a 409.
-	CONSTRAINT teams_division_id_team_code_key UNIQUE (division_id, team_code)
+	CONSTRAINT teams_division_id_team_code_key UNIQUE (division_id, team_code),
+	-- A team belongs to one division; rosters, their log and fixtures reference
+	-- (id, division_id).
+	CONSTRAINT teams_id_division_id_key UNIQUE (id, division_id)
 );
-
--- One row per season a team plays. Rosters and fixtures reference this, not teams, so a
--- team has neither in a division it never entered.
-CREATE TABLE IF NOT EXISTS division_teams (
-	division_id  UUID        NOT NULL REFERENCES divisions (id),
-	team_id      UUID        NOT NULL REFERENCES teams (id),
-	created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
-
-	PRIMARY KEY (division_id, team_id)
-);
-
--- Supports a team's season history.
-CREATE INDEX IF NOT EXISTS division_teams_team_id_idx ON division_teams (team_id);
 
 -- Historical roster membership of a team within a division. Transfers close the old row
 -- and create a new one, preserving match history.
@@ -174,7 +169,7 @@ CREATE TABLE IF NOT EXISTS team_rosters (
 	updated_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
 
 	CONSTRAINT team_rosters_division_team_fkey
-		FOREIGN KEY (division_id, team_id) REFERENCES division_teams (division_id, team_id),
+		FOREIGN KEY (team_id, division_id) REFERENCES teams (id, division_id),
 	UNIQUE (team_id, player_id, joined_at),
 	CHECK (left_at IS NULL OR left_at > joined_at)
 );
@@ -186,6 +181,32 @@ CREATE UNIQUE INDEX IF NOT EXISTS team_rosters_player_id_division_id_active_key
 -- Supports lookups of a team's current players in a division.
 CREATE INDEX IF NOT EXISTS team_rosters_division_id_team_id_active_idx
 	ON team_rosters (division_id, team_id) WHERE left_at IS NULL;
+
+-- Append-only log of who changed a roster and when. No ON DELETE (database.md §11): a hard
+-- delete removes these rows first. transfer_team_id has no foreign key, so deleting that
+-- team keeps this team's history.
+CREATE TABLE IF NOT EXISTS team_roster_events (
+	id               UUID        PRIMARY KEY DEFAULT uuid_generate_v4(),
+	division_id      UUID        NOT NULL,
+	team_id          UUID        NOT NULL,
+	player_id        UUID,  -- NULL for CONFIRMED
+	event_type       TEXT        NOT NULL,  -- ADDED, REMOVED, TRANSFERRED_IN, TRANSFERRED_OUT, CONFIRMED
+	changed_by       TEXT,
+	-- TRANSFERRED_OUT: the team the player went to; TRANSFERRED_IN: the team they came from.
+	transfer_team_id UUID,
+	created_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
+
+	CONSTRAINT team_roster_events_division_team_fkey
+		FOREIGN KEY (team_id, division_id) REFERENCES teams (id, division_id),
+	CONSTRAINT team_roster_events_player_id_fkey
+		FOREIGN KEY (player_id) REFERENCES players (id),
+	CONSTRAINT team_roster_events_changed_by_fkey
+		FOREIGN KEY (changed_by) REFERENCES users (id) ON DELETE SET NULL
+);
+
+-- A team's history, newest first.
+CREATE INDEX IF NOT EXISTS team_roster_events_division_id_team_id_created_at_idx
+	ON team_roster_events (division_id, team_id, created_at DESC, id DESC);
 
 -- Audit trail for skill-level changes.
 CREATE TABLE IF NOT EXISTS skill_level_history (
@@ -245,12 +266,11 @@ CREATE TABLE IF NOT EXISTS team_matches (
 	created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
 	updated_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
 
-	-- Both teams must have entered the division. No ON DELETE: a team with a fixture can
-	-- be neither withdrawn from the division nor permanently deleted.
+	-- Both teams must be in the match's division. No ON DELETE: a team with a fixture stays.
 	CONSTRAINT team_matches_home_division_team_fkey
-		FOREIGN KEY (division_id, home_team_id) REFERENCES division_teams (division_id, team_id),
+		FOREIGN KEY (home_team_id, division_id) REFERENCES teams (id, division_id),
 	CONSTRAINT team_matches_away_division_team_fkey
-		FOREIGN KEY (division_id, away_team_id) REFERENCES division_teams (division_id, team_id),
+		FOREIGN KEY (away_team_id, division_id) REFERENCES teams (id, division_id),
 	CHECK (home_team_id <> away_team_id)
 );
 
