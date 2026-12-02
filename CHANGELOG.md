@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.10.5](https://github.com/mini-apps-org/league-be/releases/tag/0.10.5) - 2026-12-02
+
+- [#TBD](https://github.com/mini-apps-org/league-be/pull/TBD)
+  - feat(venues): add `GET /venues` list endpoint
+  - feat(divisions): add `GET /divisions` list endpoint
+
 ## [0.10.4](https://github.com/mini-apps-org/league-be/releases/tag/0.10.4) - 2026-12-01
 
 - refactor(team): rename `UpdateTeam` -> `UpdateTeamByID` function
