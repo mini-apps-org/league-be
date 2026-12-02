@@ -5,7 +5,7 @@
 > **Stack:** Go, `gorilla/mux`, Postgres (`pgx/v5`).
 >
 > **This file describes the package as it actually is.** It is the context to read before changing
-> anything under `internal/roster/`. The original plan is in
+> anything under `internal/team-rosters/`. The original plan is in
 > `plans/20261127-1457-roster-management-p1/`; where the two disagree, the code wins.
 
 ---
@@ -30,7 +30,7 @@ and every route takes both: the team in the path, the division in `?division_id=
 ### Code layout
 
 ```
-internal/roster/
+internal/team-rosters/
   services.go              Service: list, add, remove, transfer, history, get/confirm; the rules,
                            authorizeRosterWrite, lockOrder, cursor validation
   repositories.go          Repository interface + constructor

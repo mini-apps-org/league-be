@@ -2,7 +2,7 @@
 
 How a person, their membership and their teams relate. The schema is
 `db/migrations/000001-init.sql`; the code that reads it is `internal/teams` (teams) and
-`internal/roster` (who is on each roster).
+`internal/team-rosters` (who is on each roster).
 
 ---
 

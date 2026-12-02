@@ -99,6 +99,58 @@ const docTemplate = `{
                 }
             }
         },
+        "/divisions": {
+            "get": {
+                "description": "Paged by name: ` + "`" + `limit` + "`" + ` rows per page (default 10). Pass ` + "`" + `metadata.next_cursor` + "`" + ` back as ` + "`" + `cursor` + "`" + ` for the next page; it is null on the last page.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "divisions"
+                ],
+                "summary": "List divisions",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "rows per page, 1-200 (default 10)",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "metadata.next_cursor of the previous page",
+                        "name": "cursor",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-array_divisions_DivisionResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "400001 VALIDATION_FAILED",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "401001 SESSION_COOKIE_ABSENT | 401002 SESSION_INVALID",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "403005 PERMISSION_DENIED",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/health": {
             "get": {
                 "produces": [
@@ -1195,7 +1247,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-array_roster_RosterPlayerResponse"
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-array_team-rosters_RosterPlayerResponse"
                         }
                     },
                     "400": {
@@ -1250,7 +1302,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/roster.AddRosterPlayerRequest"
+                            "$ref": "#/definitions/team-rosters.AddRosterPlayerRequest"
                         }
                     }
                 ],
@@ -1258,7 +1310,7 @@ const docTemplate = `{
                     "201": {
                         "description": "Created",
                         "schema": {
-                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-roster_RosterPlayerResponse"
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-team-rosters_RosterPlayerResponse"
                         }
                     },
                     "400": {
@@ -1318,7 +1370,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-roster_RosterConfirmationResponse"
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-team-rosters_RosterConfirmationResponse"
                         }
                     },
                     "400": {
@@ -1369,7 +1421,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-roster_RosterConfirmationResponse"
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-team-rosters_RosterConfirmationResponse"
                         }
                     },
                     "400": {
@@ -1441,7 +1493,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-array_roster_RosterEventResponse"
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-array_team-rosters_RosterEventResponse"
                         }
                     },
                     "400": {
@@ -1572,7 +1624,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/roster.TransferRosterPlayerRequest"
+                            "$ref": "#/definitions/team-rosters.TransferRosterPlayerRequest"
                         }
                     }
                 ],
@@ -1580,7 +1632,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-roster_RosterPlayerResponse"
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-team-rosters_RosterPlayerResponse"
                         }
                     },
                     "400": {
@@ -1840,6 +1892,58 @@ const docTemplate = `{
                     }
                 }
             }
+        },
+        "/venues": {
+            "get": {
+                "description": "Paged by name: ` + "`" + `limit` + "`" + ` rows per page (default 10). Pass ` + "`" + `metadata.next_cursor` + "`" + ` back as ` + "`" + `cursor` + "`" + ` for the next page; it is null on the last page.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "venues"
+                ],
+                "summary": "List venues",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "rows per page, 1-200 (default 10)",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "metadata.next_cursor of the previous page",
+                        "name": "cursor",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-array_venues_VenueResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "400001 VALIDATION_FAILED",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "401001 SESSION_COOKIE_ABSENT | 401002 SESSION_INVALID",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "403005 PERMISSION_DENIED",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    }
+                }
+            }
         }
     },
     "definitions": {
@@ -1883,6 +1987,37 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "name": {
+                    "type": "string"
+                }
+            }
+        },
+        "divisions.DivisionResponse": {
+            "type": "object",
+            "properties": {
+                "created_at": {
+                    "type": "string"
+                },
+                "format": {
+                    "type": "string",
+                    "example": "8-ball"
+                },
+                "id": {
+                    "type": "string",
+                    "format": "uuid"
+                },
+                "name": {
+                    "type": "string",
+                    "example": "8-Ball Open"
+                },
+                "session_id": {
+                    "type": "string",
+                    "format": "uuid"
+                },
+                "skill_level_cap": {
+                    "type": "integer",
+                    "example": 23
+                },
+                "updated_at": {
                     "type": "string"
                 }
             }
@@ -1961,6 +2096,25 @@ const docTemplate = `{
                 }
             }
         },
+        "github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-array_divisions_DivisionResponse": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/divisions.DivisionResponse"
+                    }
+                },
+                "metadata": {
+                    "description": "lists only; nil for a single item",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.Metadata"
+                        }
+                    ]
+                }
+            }
+        },
         "github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-array_permissions_PermissionResponse": {
             "type": "object",
             "properties": {
@@ -1987,44 +2141,6 @@ const docTemplate = `{
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/roles.RoleResponse"
-                    }
-                },
-                "metadata": {
-                    "description": "lists only; nil for a single item",
-                    "allOf": [
-                        {
-                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.Metadata"
-                        }
-                    ]
-                }
-            }
-        },
-        "github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-array_roster_RosterEventResponse": {
-            "type": "object",
-            "properties": {
-                "data": {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/roster.RosterEventResponse"
-                    }
-                },
-                "metadata": {
-                    "description": "lists only; nil for a single item",
-                    "allOf": [
-                        {
-                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.Metadata"
-                        }
-                    ]
-                }
-            }
-        },
-        "github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-array_roster_RosterPlayerResponse": {
-            "type": "object",
-            "properties": {
-                "data": {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/roster.RosterPlayerResponse"
                     }
                 },
                 "metadata": {
@@ -2075,6 +2191,44 @@ const docTemplate = `{
                 }
             }
         },
+        "github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-array_team-rosters_RosterEventResponse": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/team-rosters.RosterEventResponse"
+                    }
+                },
+                "metadata": {
+                    "description": "lists only; nil for a single item",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.Metadata"
+                        }
+                    ]
+                }
+            }
+        },
+        "github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-array_team-rosters_RosterPlayerResponse": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/team-rosters.RosterPlayerResponse"
+                    }
+                },
+                "metadata": {
+                    "description": "lists only; nil for a single item",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.Metadata"
+                        }
+                    ]
+                }
+            }
+        },
         "github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-array_teams_TeamResponse": {
             "type": "object",
             "properties": {
@@ -2082,6 +2236,25 @@ const docTemplate = `{
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/teams.TeamResponse"
+                    }
+                },
+                "metadata": {
+                    "description": "lists only; nil for a single item",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.Metadata"
+                        }
+                    ]
+                }
+            }
+        },
+        "github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-array_venues_VenueResponse": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/venues.VenueResponse"
                     }
                 },
                 "metadata": {
@@ -2142,38 +2315,6 @@ const docTemplate = `{
                 }
             }
         },
-        "github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-roster_RosterConfirmationResponse": {
-            "type": "object",
-            "properties": {
-                "data": {
-                    "$ref": "#/definitions/roster.RosterConfirmationResponse"
-                },
-                "metadata": {
-                    "description": "lists only; nil for a single item",
-                    "allOf": [
-                        {
-                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.Metadata"
-                        }
-                    ]
-                }
-            }
-        },
-        "github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-roster_RosterPlayerResponse": {
-            "type": "object",
-            "properties": {
-                "data": {
-                    "$ref": "#/definitions/roster.RosterPlayerResponse"
-                },
-                "metadata": {
-                    "description": "lists only; nil for a single item",
-                    "allOf": [
-                        {
-                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.Metadata"
-                        }
-                    ]
-                }
-            }
-        },
         "github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-sessions_BulkDeleteSessionsResponse": {
             "type": "object",
             "properties": {
@@ -2195,6 +2336,38 @@ const docTemplate = `{
             "properties": {
                 "data": {
                     "$ref": "#/definitions/sessions.SessionResponse"
+                },
+                "metadata": {
+                    "description": "lists only; nil for a single item",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.Metadata"
+                        }
+                    ]
+                }
+            }
+        },
+        "github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-team-rosters_RosterConfirmationResponse": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "$ref": "#/definitions/team-rosters.RosterConfirmationResponse"
+                },
+                "metadata": {
+                    "description": "lists only; nil for a single item",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.Metadata"
+                        }
+                    ]
+                }
+            }
+        },
+        "github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-team-rosters_RosterPlayerResponse": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "$ref": "#/definitions/team-rosters.RosterPlayerResponse"
                 },
                 "metadata": {
                     "description": "lists only; nil for a single item",
@@ -2343,127 +2516,6 @@ const docTemplate = `{
                 "name": {
                     "type": "string",
                     "example": "Team Captain"
-                }
-            }
-        },
-        "roster.AddRosterPlayerRequest": {
-            "type": "object",
-            "properties": {
-                "player_id": {
-                    "type": "string",
-                    "example": "2d9c4b1e-8f3a-4c57-b6d2-0e7a1f5c9b30"
-                }
-            }
-        },
-        "roster.RosterConfirmationResponse": {
-            "type": "object",
-            "properties": {
-                "division_id": {
-                    "type": "string"
-                },
-                "roster_confirmed_at": {
-                    "type": "string"
-                },
-                "roster_confirmed_by": {
-                    "type": "string"
-                },
-                "team_id": {
-                    "type": "string"
-                }
-            }
-        },
-        "roster.RosterEventResponse": {
-            "type": "object",
-            "properties": {
-                "changed_by": {
-                    "type": "string"
-                },
-                "changed_by_name": {
-                    "type": "string"
-                },
-                "created_at": {
-                    "type": "string"
-                },
-                "division_id": {
-                    "type": "string"
-                },
-                "event_type": {
-                    "type": "string",
-                    "enum": [
-                        "ADDED",
-                        "REMOVED",
-                        "TRANSFERRED_IN",
-                        "TRANSFERRED_OUT",
-                        "CONFIRMED"
-                    ]
-                },
-                "id": {
-                    "type": "string"
-                },
-                "player_id": {
-                    "type": "string"
-                },
-                "player_name": {
-                    "type": "string"
-                },
-                "related_team_id": {
-                    "type": "string"
-                },
-                "team_id": {
-                    "type": "string"
-                }
-            }
-        },
-        "roster.RosterPlayerResponse": {
-            "type": "object",
-            "properties": {
-                "division_id": {
-                    "type": "string"
-                },
-                "full_name": {
-                    "type": "string"
-                },
-                "is_captain": {
-                    "type": "boolean"
-                },
-                "is_paid": {
-                    "type": "boolean"
-                },
-                "joined_at": {
-                    "type": "string"
-                },
-                "matches_played": {
-                    "type": "integer"
-                },
-                "matches_won": {
-                    "type": "integer"
-                },
-                "member_id": {
-                    "type": "string"
-                },
-                "player_id": {
-                    "type": "string"
-                },
-                "roster_id": {
-                    "type": "string"
-                },
-                "skill_level": {
-                    "type": "integer"
-                },
-                "team_id": {
-                    "type": "string"
-                },
-                "total_points": {
-                    "type": "integer"
-                }
-            }
-        },
-        "roster.TransferRosterPlayerRequest": {
-            "type": "object",
-            "properties": {
-                "team_id": {
-                    "type": "string",
-                    "example": "5e8a2c1d-3b7f-4a90-8c6e-2d1f0b9a7e44"
                 }
             }
         },
@@ -2717,6 +2769,127 @@ const docTemplate = `{
                 }
             }
         },
+        "team-rosters.AddRosterPlayerRequest": {
+            "type": "object",
+            "properties": {
+                "player_id": {
+                    "type": "string",
+                    "example": "2d9c4b1e-8f3a-4c57-b6d2-0e7a1f5c9b30"
+                }
+            }
+        },
+        "team-rosters.RosterConfirmationResponse": {
+            "type": "object",
+            "properties": {
+                "division_id": {
+                    "type": "string"
+                },
+                "roster_confirmed_at": {
+                    "type": "string"
+                },
+                "roster_confirmed_by": {
+                    "type": "string"
+                },
+                "team_id": {
+                    "type": "string"
+                }
+            }
+        },
+        "team-rosters.RosterEventResponse": {
+            "type": "object",
+            "properties": {
+                "changed_by": {
+                    "type": "string"
+                },
+                "changed_by_name": {
+                    "type": "string"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "division_id": {
+                    "type": "string"
+                },
+                "event_type": {
+                    "type": "string",
+                    "enum": [
+                        "ADDED",
+                        "REMOVED",
+                        "TRANSFERRED_IN",
+                        "TRANSFERRED_OUT",
+                        "CONFIRMED"
+                    ]
+                },
+                "id": {
+                    "type": "string"
+                },
+                "player_id": {
+                    "type": "string"
+                },
+                "player_name": {
+                    "type": "string"
+                },
+                "related_team_id": {
+                    "type": "string"
+                },
+                "team_id": {
+                    "type": "string"
+                }
+            }
+        },
+        "team-rosters.RosterPlayerResponse": {
+            "type": "object",
+            "properties": {
+                "division_id": {
+                    "type": "string"
+                },
+                "full_name": {
+                    "type": "string"
+                },
+                "is_captain": {
+                    "type": "boolean"
+                },
+                "is_paid": {
+                    "type": "boolean"
+                },
+                "joined_at": {
+                    "type": "string"
+                },
+                "matches_played": {
+                    "type": "integer"
+                },
+                "matches_won": {
+                    "type": "integer"
+                },
+                "member_id": {
+                    "type": "string"
+                },
+                "player_id": {
+                    "type": "string"
+                },
+                "roster_id": {
+                    "type": "string"
+                },
+                "skill_level": {
+                    "type": "integer"
+                },
+                "team_id": {
+                    "type": "string"
+                },
+                "total_points": {
+                    "type": "integer"
+                }
+            }
+        },
+        "team-rosters.TransferRosterPlayerRequest": {
+            "type": "object",
+            "properties": {
+                "team_id": {
+                    "type": "string",
+                    "example": "5e8a2c1d-3b7f-4a90-8c6e-2d1f0b9a7e44"
+                }
+            }
+        },
         "teams.BulkDeleteTeamFailureResponse": {
             "type": "object",
             "properties": {
@@ -2832,6 +3005,33 @@ const docTemplate = `{
                     "example": "41503"
                 },
                 "venue_id": {
+                    "type": "string"
+                }
+            }
+        },
+        "venues.VenueResponse": {
+            "type": "object",
+            "properties": {
+                "address": {
+                    "type": "string",
+                    "example": "12 Main St"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string",
+                    "format": "uuid"
+                },
+                "league_id": {
+                    "type": "string",
+                    "format": "uuid"
+                },
+                "name": {
+                    "type": "string",
+                    "example": "Corner Pocket"
+                },
+                "updated_at": {
                     "type": "string"
                 }
             }

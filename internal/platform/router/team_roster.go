@@ -8,7 +8,7 @@ import (
 	"github.com/nguyentanvinh/league-be/internal/platform/config"
 	"github.com/nguyentanvinh/league-be/internal/platform/db"
 	"github.com/nguyentanvinh/league-be/internal/platform/middleware"
-	"github.com/nguyentanvinh/league-be/internal/roster"
+	roster "github.com/nguyentanvinh/league-be/internal/team-rosters"
 	"github.com/nguyentanvinh/league-be/internal/teams"
 )
 

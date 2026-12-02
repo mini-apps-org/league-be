@@ -29,6 +29,28 @@ definitions:
       name:
         type: string
     type: object
+  divisions.DivisionResponse:
+    properties:
+      created_at:
+        type: string
+      format:
+        example: 8-ball
+        type: string
+      id:
+        format: uuid
+        type: string
+      name:
+        example: 8-Ball Open
+        type: string
+      session_id:
+        format: uuid
+        type: string
+      skill_level_cap:
+        example: 23
+        type: integer
+      updated_at:
+        type: string
+    type: object
   github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorBody:
     properties:
       code:
@@ -89,6 +111,17 @@ definitions:
           one COUNT per list view rather than one per page.
         type: integer
     type: object
+  github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-array_divisions_DivisionResponse:
+    properties:
+      data:
+        items:
+          $ref: '#/definitions/divisions.DivisionResponse'
+        type: array
+      metadata:
+        allOf:
+        - $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.Metadata'
+        description: lists only; nil for a single item
+    type: object
   github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-array_permissions_PermissionResponse:
     properties:
       data:
@@ -105,28 +138,6 @@ definitions:
       data:
         items:
           $ref: '#/definitions/roles.RoleResponse'
-        type: array
-      metadata:
-        allOf:
-        - $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.Metadata'
-        description: lists only; nil for a single item
-    type: object
-  github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-array_roster_RosterEventResponse:
-    properties:
-      data:
-        items:
-          $ref: '#/definitions/roster.RosterEventResponse'
-        type: array
-      metadata:
-        allOf:
-        - $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.Metadata'
-        description: lists only; nil for a single item
-    type: object
-  github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-array_roster_RosterPlayerResponse:
-    properties:
-      data:
-        items:
-          $ref: '#/definitions/roster.RosterPlayerResponse'
         type: array
       metadata:
         allOf:
@@ -155,11 +166,44 @@ definitions:
         - $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.Metadata'
         description: lists only; nil for a single item
     type: object
+  github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-array_team-rosters_RosterEventResponse:
+    properties:
+      data:
+        items:
+          $ref: '#/definitions/team-rosters.RosterEventResponse'
+        type: array
+      metadata:
+        allOf:
+        - $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.Metadata'
+        description: lists only; nil for a single item
+    type: object
+  github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-array_team-rosters_RosterPlayerResponse:
+    properties:
+      data:
+        items:
+          $ref: '#/definitions/team-rosters.RosterPlayerResponse'
+        type: array
+      metadata:
+        allOf:
+        - $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.Metadata'
+        description: lists only; nil for a single item
+    type: object
   github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-array_teams_TeamResponse:
     properties:
       data:
         items:
           $ref: '#/definitions/teams.TeamResponse'
+        type: array
+      metadata:
+        allOf:
+        - $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.Metadata'
+        description: lists only; nil for a single item
+    type: object
+  github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-array_venues_VenueResponse:
+    properties:
+      data:
+        items:
+          $ref: '#/definitions/venues.VenueResponse'
         type: array
       metadata:
         allOf:
@@ -193,24 +237,6 @@ definitions:
         - $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.Metadata'
         description: lists only; nil for a single item
     type: object
-  github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-roster_RosterConfirmationResponse:
-    properties:
-      data:
-        $ref: '#/definitions/roster.RosterConfirmationResponse'
-      metadata:
-        allOf:
-        - $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.Metadata'
-        description: lists only; nil for a single item
-    type: object
-  github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-roster_RosterPlayerResponse:
-    properties:
-      data:
-        $ref: '#/definitions/roster.RosterPlayerResponse'
-      metadata:
-        allOf:
-        - $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.Metadata'
-        description: lists only; nil for a single item
-    type: object
   github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-sessions_BulkDeleteSessionsResponse:
     properties:
       data:
@@ -224,6 +250,24 @@ definitions:
     properties:
       data:
         $ref: '#/definitions/sessions.SessionResponse'
+      metadata:
+        allOf:
+        - $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.Metadata'
+        description: lists only; nil for a single item
+    type: object
+  github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-team-rosters_RosterConfirmationResponse:
+    properties:
+      data:
+        $ref: '#/definitions/team-rosters.RosterConfirmationResponse'
+      metadata:
+        allOf:
+        - $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.Metadata'
+        description: lists only; nil for a single item
+    type: object
+  github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-team-rosters_RosterPlayerResponse:
+    properties:
+      data:
+        $ref: '#/definitions/team-rosters.RosterPlayerResponse'
       metadata:
         allOf:
         - $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.Metadata'
@@ -318,87 +362,6 @@ definitions:
         type: string
       name:
         example: Team Captain
-        type: string
-    type: object
-  roster.AddRosterPlayerRequest:
-    properties:
-      player_id:
-        example: 2d9c4b1e-8f3a-4c57-b6d2-0e7a1f5c9b30
-        type: string
-    type: object
-  roster.RosterConfirmationResponse:
-    properties:
-      division_id:
-        type: string
-      roster_confirmed_at:
-        type: string
-      roster_confirmed_by:
-        type: string
-      team_id:
-        type: string
-    type: object
-  roster.RosterEventResponse:
-    properties:
-      changed_by:
-        type: string
-      changed_by_name:
-        type: string
-      created_at:
-        type: string
-      division_id:
-        type: string
-      event_type:
-        enum:
-        - ADDED
-        - REMOVED
-        - TRANSFERRED_IN
-        - TRANSFERRED_OUT
-        - CONFIRMED
-        type: string
-      id:
-        type: string
-      player_id:
-        type: string
-      player_name:
-        type: string
-      related_team_id:
-        type: string
-      team_id:
-        type: string
-    type: object
-  roster.RosterPlayerResponse:
-    properties:
-      division_id:
-        type: string
-      full_name:
-        type: string
-      is_captain:
-        type: boolean
-      is_paid:
-        type: boolean
-      joined_at:
-        type: string
-      matches_played:
-        type: integer
-      matches_won:
-        type: integer
-      member_id:
-        type: string
-      player_id:
-        type: string
-      roster_id:
-        type: string
-      skill_level:
-        type: integer
-      team_id:
-        type: string
-      total_points:
-        type: integer
-    type: object
-  roster.TransferRosterPlayerRequest:
-    properties:
-      team_id:
-        example: 5e8a2c1d-3b7f-4a90-8c6e-2d1f0b9a7e44
         type: string
     type: object
   sessions.BulkDeleteSessionFailureResponse:
@@ -586,6 +549,87 @@ definitions:
         example: IN_PROGRESS
         type: string
     type: object
+  team-rosters.AddRosterPlayerRequest:
+    properties:
+      player_id:
+        example: 2d9c4b1e-8f3a-4c57-b6d2-0e7a1f5c9b30
+        type: string
+    type: object
+  team-rosters.RosterConfirmationResponse:
+    properties:
+      division_id:
+        type: string
+      roster_confirmed_at:
+        type: string
+      roster_confirmed_by:
+        type: string
+      team_id:
+        type: string
+    type: object
+  team-rosters.RosterEventResponse:
+    properties:
+      changed_by:
+        type: string
+      changed_by_name:
+        type: string
+      created_at:
+        type: string
+      division_id:
+        type: string
+      event_type:
+        enum:
+        - ADDED
+        - REMOVED
+        - TRANSFERRED_IN
+        - TRANSFERRED_OUT
+        - CONFIRMED
+        type: string
+      id:
+        type: string
+      player_id:
+        type: string
+      player_name:
+        type: string
+      related_team_id:
+        type: string
+      team_id:
+        type: string
+    type: object
+  team-rosters.RosterPlayerResponse:
+    properties:
+      division_id:
+        type: string
+      full_name:
+        type: string
+      is_captain:
+        type: boolean
+      is_paid:
+        type: boolean
+      joined_at:
+        type: string
+      matches_played:
+        type: integer
+      matches_won:
+        type: integer
+      member_id:
+        type: string
+      player_id:
+        type: string
+      roster_id:
+        type: string
+      skill_level:
+        type: integer
+      team_id:
+        type: string
+      total_points:
+        type: integer
+    type: object
+  team-rosters.TransferRosterPlayerRequest:
+    properties:
+      team_id:
+        example: 5e8a2c1d-3b7f-4a90-8c6e-2d1f0b9a7e44
+        type: string
+    type: object
   teams.BulkDeleteTeamFailureResponse:
     properties:
       code:
@@ -664,6 +708,25 @@ definitions:
       venue_id:
         type: string
     type: object
+  venues.VenueResponse:
+    properties:
+      address:
+        example: 12 Main St
+        type: string
+      created_at:
+        type: string
+      id:
+        format: uuid
+        type: string
+      league_id:
+        format: uuid
+        type: string
+      name:
+        example: Corner Pocket
+        type: string
+      updated_at:
+        type: string
+    type: object
 info:
   contact: {}
   description: League service with Google sign-in and server-side sessions.
@@ -729,6 +792,41 @@ paths:
       summary: Sign out
       tags:
       - auth
+  /divisions:
+    get:
+      description: 'Paged by name: `limit` rows per page (default 10). Pass `metadata.next_cursor`
+        back as `cursor` for the next page; it is null on the last page.'
+      parameters:
+      - description: rows per page, 1-200 (default 10)
+        in: query
+        name: limit
+        type: integer
+      - description: metadata.next_cursor of the previous page
+        in: query
+        name: cursor
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-array_divisions_DivisionResponse'
+        "400":
+          description: 400001 VALIDATION_FAILED
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "401":
+          description: 401001 SESSION_COOKIE_ABSENT | 401002 SESSION_INVALID
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "403":
+          description: 403005 PERMISSION_DENIED
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+      summary: List divisions
+      tags:
+      - divisions
   /health:
     get:
       produces:
@@ -1499,7 +1597,7 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-array_roster_RosterPlayerResponse'
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-array_team-rosters_RosterPlayerResponse'
         "400":
           description: 400001 VALIDATION_FAILED
           schema:
@@ -1532,14 +1630,14 @@ paths:
         name: body
         required: true
         schema:
-          $ref: '#/definitions/roster.AddRosterPlayerRequest'
+          $ref: '#/definitions/team-rosters.AddRosterPlayerRequest'
       produces:
       - application/json
       responses:
         "201":
           description: Created
           schema:
-            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-roster_RosterPlayerResponse'
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-team-rosters_RosterPlayerResponse'
         "400":
           description: 400001 VALIDATION_FAILED
           schema:
@@ -1636,14 +1734,14 @@ paths:
         name: body
         required: true
         schema:
-          $ref: '#/definitions/roster.TransferRosterPlayerRequest'
+          $ref: '#/definitions/team-rosters.TransferRosterPlayerRequest'
       produces:
       - application/json
       responses:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-roster_RosterPlayerResponse'
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-team-rosters_RosterPlayerResponse'
         "400":
           description: 400001 VALIDATION_FAILED
           schema:
@@ -1689,7 +1787,7 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-roster_RosterConfirmationResponse'
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-team-rosters_RosterConfirmationResponse'
         "400":
           description: 400001 VALIDATION_FAILED
           schema:
@@ -1722,7 +1820,7 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-roster_RosterConfirmationResponse'
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-team-rosters_RosterConfirmationResponse'
         "400":
           description: 400001 VALIDATION_FAILED (lists every broken rule)
           schema:
@@ -1774,7 +1872,7 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-array_roster_RosterEventResponse'
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-array_team-rosters_RosterEventResponse'
         "400":
           description: 400001 VALIDATION_FAILED
           schema:
@@ -1944,6 +2042,41 @@ paths:
       summary: Permanently delete several teams
       tags:
       - teams
+  /venues:
+    get:
+      description: 'Paged by name: `limit` rows per page (default 10). Pass `metadata.next_cursor`
+        back as `cursor` for the next page; it is null on the last page.'
+      parameters:
+      - description: rows per page, 1-200 (default 10)
+        in: query
+        name: limit
+        type: integer
+      - description: metadata.next_cursor of the previous page
+        in: query
+        name: cursor
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-array_venues_VenueResponse'
+        "400":
+          description: 400001 VALIDATION_FAILED
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "401":
+          description: 401001 SESSION_COOKIE_ABSENT | 401002 SESSION_INVALID
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "403":
+          description: 403005 PERMISSION_DENIED
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+      summary: List venues
+      tags:
+      - venues
 securityDefinitions:
   CSRFToken:
     description: Echo the value of the `csrf` cookie. Required on every state-changing
