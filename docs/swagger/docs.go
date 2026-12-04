@@ -1133,7 +1133,7 @@ const docTemplate = `{
                         "CSRFToken": []
                     }
                 ],
-                "description": "Best effort, in one statement: every live team in ` + "`" + `ids` + "`" + ` is soft-deleted and its active roster closed, as DELETE /teams/{id} does. A team that cannot be deleted is listed in ` + "`" + `failed` + "`" + ` with the code and message the single delete returns (404001 missing or already deleted); the others are still deleted. Always 200 once the request itself is valid. 1-100 ids; repeats are ignored.",
+                "description": "Best effort, in one statement: every live team in ` + "`" + `ids` + "`" + ` is soft-deleted and its active roster closed, as DELETE /teams/{id} does. A team that cannot be deleted is listed in ` + "`" + `failed` + "`" + ` with the code and message the single delete returns (404001 missing or already deleted); the others are still deleted. Always 200 once the request itself is valid. 1-100 ids, repeats included; a repeated id is deleted once.",
                 "consumes": [
                     "application/json"
                 ],
@@ -1669,7 +1669,7 @@ const docTemplate = `{
                         "CSRFToken": []
                     }
                 ],
-                "description": "Best effort, in one transaction: every team in ` + "`" + `ids` + "`" + ` that is soft-deleted and has no fixture is removed, as DELETE /teams/{id}/permanent does. A team that cannot be deleted is listed in ` + "`" + `failed` + "`" + ` (404001 missing, 409001 not deleted yet or has fixtures); the others are still deleted. Always 200 once the request itself is valid. 1-100 ids; repeats are ignored.",
+                "description": "Best effort, in one transaction: every team in ` + "`" + `ids` + "`" + ` that is soft-deleted and has no fixture is removed, as DELETE /teams/{id}/permanent does. A team that cannot be deleted is listed in ` + "`" + `failed` + "`" + ` (404001 missing, 409001 not deleted yet or has fixtures); the others are still deleted. Always 200 once the request itself is valid. 1-100 ids, repeats included; a repeated id is deleted once.",
                 "consumes": [
                     "application/json"
                 ],
@@ -2032,6 +2032,12 @@ const docTemplate = `{
                         }
                     ],
                     "example": 404001
+                },
+                "details": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_validation.FieldError"
+                    }
                 },
                 "message": {
                     "type": "string",
@@ -2408,6 +2414,23 @@ const docTemplate = `{
                             "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.Metadata"
                         }
                     ]
+                }
+            }
+        },
+        "github_com_nguyentanvinh_league-be_internal_platform_validation.FieldError": {
+            "type": "object",
+            "properties": {
+                "field": {
+                    "type": "string",
+                    "example": "name"
+                },
+                "message": {
+                    "type": "string",
+                    "example": "name must be at most 100 characters"
+                },
+                "rule": {
+                    "type": "string",
+                    "example": "max"
                 }
             }
         },
@@ -2912,9 +2935,14 @@ const docTemplate = `{
         },
         "teams.BulkDeleteTeamsRequest": {
             "type": "object",
+            "required": [
+                "ids"
+            ],
             "properties": {
                 "ids": {
                     "type": "array",
+                    "maxItems": 100,
+                    "minItems": 1,
                     "items": {
                         "type": "string"
                     },
@@ -2943,13 +2971,20 @@ const docTemplate = `{
         },
         "teams.CreateTeamRequest": {
             "type": "object",
+            "required": [
+                "division_id",
+                "name",
+                "team_code"
+            ],
             "properties": {
                 "division_id": {
                     "type": "string",
+                    "format": "uuid",
                     "example": "7b1f0a52-2c6e-4d0a-9a3e-1f0c2b9d4e11"
                 },
                 "name": {
                     "type": "string",
+                    "maxLength": 100,
                     "example": "Cue Masters"
                 },
                 "team_code": {
@@ -2957,7 +2992,8 @@ const docTemplate = `{
                     "example": "41503"
                 },
                 "venue_id": {
-                    "type": "string"
+                    "type": "string",
+                    "format": "uuid"
                 }
             }
         },
@@ -2994,10 +3030,13 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "captain_player_id": {
-                    "type": "string"
+                    "type": "string",
+                    "format": "uuid"
                 },
                 "name": {
                     "type": "string",
+                    "maxLength": 100,
+                    "minLength": 1,
                     "example": "Cue Masters"
                 },
                 "team_code": {
@@ -3005,7 +3044,8 @@ const docTemplate = `{
                     "example": "41503"
                 },
                 "venue_id": {
-                    "type": "string"
+                    "type": "string",
+                    "format": "uuid"
                 }
             }
         },

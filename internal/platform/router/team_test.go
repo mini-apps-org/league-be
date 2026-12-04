@@ -29,11 +29,15 @@ func (passThroughMiddleware) RequirePermission(_ config.PermissionFeature, next 
 // mux tries routes in registration order. Registered after /teams/{id},
 // DELETE /teams/permanent would reach the single delete with id "permanent" — it compiles,
 // and the bulk endpoint silently answers "id must be a uuid". An empty ids list tells the
-// two apart: only the bulk handler says "ids must hold".
+// two apart: only the bulk handler reports the ids field.
 func TestBulkTeamDeleteRoutesReachBulkHandlers(t *testing.T) {
 	router := &Router{Config: &config.Config{}, Logger: slog.New(slog.DiscardHandler)}
 	api := mux.NewRouter().PathPrefix(PrefixAPIV1).Subrouter()
-	router.registerTeamRoute(api, passThroughMiddleware{})
+	validator, err := newRequestValidator()
+	if err != nil {
+		t.Fatal(err)
+	}
+	router.registerTeamRoute(api, passThroughMiddleware{}, validator)
 
 	for _, path := range []string{"/teams", "/teams/permanent"} {
 		t.Run(path, func(t *testing.T) {
@@ -41,7 +45,7 @@ func TestBulkTeamDeleteRoutesReachBulkHandlers(t *testing.T) {
 			recorder := httptest.NewRecorder()
 			api.ServeHTTP(recorder, request)
 
-			if body := recorder.Body.String(); !strings.Contains(body, "ids must hold at least one team id") {
+			if body := recorder.Body.String(); !strings.Contains(body, `"field":"ids"`) {
 				t.Errorf("DELETE %s reached the wrong handler: %d %s", path, recorder.Code, body)
 			}
 		})

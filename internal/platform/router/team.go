@@ -7,13 +7,14 @@ import (
 
 	"github.com/nguyentanvinh/league-be/internal/platform/config"
 	"github.com/nguyentanvinh/league-be/internal/platform/middleware"
+	"github.com/nguyentanvinh/league-be/internal/platform/validation"
 	"github.com/nguyentanvinh/league-be/internal/teams"
 )
 
-func (r *Router) registerTeamRoute(api *mux.Router, mw middleware.Middleware) {
+func (r *Router) registerTeamRoute(api *mux.Router, mw middleware.Middleware, validator *validation.Validator) {
 	teamRepo := teams.NewRepo(r.Pool, r.Logger)
 	teamService := teams.NewService(teamRepo, r.Logger)
-	teamHandler := teams.NewHandler(r.Config, teamService)
+	teamHandler := teams.NewHandler(r.Config, validator, teamService)
 
 	guard := func(feature config.PermissionFeature, next http.HandlerFunc) http.Handler {
 		return mw.RequireSession(mw.RequirePermission(feature, next))

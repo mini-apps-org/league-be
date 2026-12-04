@@ -14,6 +14,8 @@ import (
 	"github.com/nguyentanvinh/league-be/internal/permissions"
 	"github.com/nguyentanvinh/league-be/internal/platform/config"
 	"github.com/nguyentanvinh/league-be/internal/platform/middleware"
+	"github.com/nguyentanvinh/league-be/internal/platform/validation"
+	"github.com/nguyentanvinh/league-be/internal/teams"
 )
 
 const (
@@ -31,6 +33,11 @@ type Router struct {
 
 func (r *Router) NewRouter(ctx context.Context) (*mux.Router, error) {
 	authHandler, err := r.newAuthHandler(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	validator, err := newRequestValidator()
 	if err != nil {
 		return nil, err
 	}
@@ -58,13 +65,17 @@ func (r *Router) NewRouter(ctx context.Context) (*mux.Router, error) {
 	r.registerHealthRoute(api)
 	registerAuthRoute(api, authHandler, mw)
 	r.registerRoleRoute(api, mw, permissionService)
-	r.registerTeamRoute(api, mw)
+	r.registerTeamRoute(api, mw, validator)
 	r.registerSessionRoute(api, mw)
 	r.registerRosterRoute(api, mw, permissionService)
 	r.registerDivisionRoute(api, mw)
 	r.registerVenueRoute(api, mw)
 
 	return router, nil
+}
+
+func newRequestValidator() (*validation.Validator, error) {
+	return validation.New(teams.ValidationRules()...)
 }
 
 // NewMetricsRouter serves /metrics alone, for a listener separate from the API.
