@@ -1,5 +1,12 @@
 # Changelog
 
+## [TBD](https://github.com/mini-apps-org/league-be/releases/tag/TBD) - 2026-12-XX
+
+- [TBD](https://github.com/mini-apps-org/league-be/pull/TBD)
+  - feat(players): `roster` refuses soft-deleted `players`
+  - feat(players): `players` CRUD API
+  - feat(players): add `player` schema — member id generator, add `is_deleted`, `play_day`, `status` for `divisions`
+
 ## [0.11.0](https://github.com/mini-apps-org/league-be/releases/tag/0.11.0) - 2026-12-02
 
 - [#PR14](https://github.com/mini-apps-org/league-be/pull/14)
