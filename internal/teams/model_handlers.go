@@ -1,6 +1,7 @@
 package teams
 
 import (
+	"strings"
 	"time"
 
 	"github.com/nguyentanvinh/league-be/internal/common"
@@ -8,17 +9,38 @@ import (
 )
 
 type CreateTeamRequest struct {
-	DivisionID string  `json:"division_id" example:"7b1f0a52-2c6e-4d0a-9a3e-1f0c2b9d4e11"`
-	TeamCode   string  `json:"team_code" example:"41503"`
-	Name       string  `json:"name" example:"Cue Masters"`
-	VenueID    *string `json:"venue_id,omitempty"`
+	DivisionID string  `json:"division_id" validate:"required,uuid" format:"uuid" example:"7b1f0a52-2c6e-4d0a-9a3e-1f0c2b9d4e11"`
+	TeamCode   string  `json:"team_code" validate:"required,team_code" example:"41503"`
+	Name       string  `json:"name" validate:"required,max=100" example:"Cue Masters"`
+	VenueID    *string `json:"venue_id,omitempty" validate:"omitnil,uuid" format:"uuid"`
+}
+
+func (req *CreateTeamRequest) Normalise() {
+	req.TeamCode = normaliseTeamCode(req.TeamCode)
+	req.Name = strings.TrimSpace(req.Name)
 }
 
 type UpdateTeamRequest struct {
-	TeamCode        *string `json:"team_code,omitempty" example:"41503"`
-	Name            *string `json:"name,omitempty" example:"Cue Masters"`
-	CaptainPlayerID *string `json:"captain_player_id,omitempty"`
-	VenueID         *string `json:"venue_id,omitempty"`
+	TeamCode        *string `json:"team_code,omitempty" validate:"omitnil,team_code" example:"41503"`
+	Name            *string `json:"name,omitempty" validate:"omitnil,min=1,max=100" example:"Cue Masters"`
+	CaptainPlayerID *string `json:"captain_player_id,omitempty" validate:"omitnil,uuid" format:"uuid"`
+	VenueID         *string `json:"venue_id,omitempty" validate:"omitnil,uuid" format:"uuid"`
+}
+
+func (req *UpdateTeamRequest) Normalise() {
+	if req.TeamCode != nil {
+		teamCode := normaliseTeamCode(*req.TeamCode)
+		req.TeamCode = &teamCode
+	}
+	if req.Name != nil {
+		name := strings.TrimSpace(*req.Name)
+		req.Name = &name
+	}
+}
+
+// normaliseTeamCode accepts a code typed in lower case; the stored form is upper case.
+func normaliseTeamCode(teamCode string) string {
+	return strings.ToUpper(strings.TrimSpace(teamCode))
 }
 
 type TeamResponse struct {
@@ -35,8 +57,19 @@ type TeamResponse struct {
 // The newXResponse mappers copy fields by name; TestResponsesCopyEveryField fails if a
 // rename leaves a response field unfilled.
 
+// BulkDeleteTeamsRequest counts repeated ids against the 100; the service deletes each once.
 type BulkDeleteTeamsRequest struct {
-	IDs []string `json:"ids" example:"5e8a2c1d-3b7f-4a90-8c6e-2d1f0b9a7e44"`
+	IDs []string `json:"ids" validate:"required,min=1,max=100,dive,uuid" example:"5e8a2c1d-3b7f-4a90-8c6e-2d1f0b9a7e44"`
+}
+
+// Normalise writes each id in canonical form, the form the delete statements return, so
+// a repeat in another case is one id. An id that does not parse is left for the uuid tag.
+func (req *BulkDeleteTeamsRequest) Normalise() {
+	for i, id := range req.IDs {
+		if canonical, err := common.NormaliseUUID(id); err == nil {
+			req.IDs[i] = canonical
+		}
+	}
 }
 
 // BulkDeleteTeamsResponse lists every requested team once: deleted, or failed with the

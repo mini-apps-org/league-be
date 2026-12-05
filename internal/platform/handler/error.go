@@ -7,6 +7,8 @@ import (
 	"net/http"
 
 	"github.com/jackc/pgx/v5/pgconn"
+
+	"github.com/nguyentanvinh/league-be/internal/platform/validation"
 )
 
 // ErrorCode is a 6-digit number: the first three digits are the HTTP status the
@@ -102,6 +104,7 @@ func (c ErrorCode) Status() int {
 type APIError struct {
 	Code    ErrorCode
 	Message string
+	Details []validation.FieldError
 	Err     error
 }
 
@@ -121,9 +124,11 @@ type ErrorResponse struct {
 	Error ErrorBody `json:"error"`
 }
 
+// ErrorBody.Details is sent only with 400001, one entry per failing field.
 type ErrorBody struct {
-	Code    ErrorCode `json:"code" example:"404001"`
-	Message string    `json:"message" example:"That item no longer exists."`
+	Code    ErrorCode               `json:"code" example:"404001"`
+	Message string                  `json:"message" example:"That item no longer exists."`
+	Details []validation.FieldError `json:"details,omitempty"`
 }
 
 // Error builds an APIError with the code's default message, keeping cause for
@@ -141,6 +146,21 @@ func ErrorWithMessage(code ErrorCode, message string, cause error) *APIError {
 	return &APIError{Code: code, Message: message, Err: cause}
 }
 
+// ValidationError serves details as 400001; the top-level message is the first detail's,
+// so a client that reads only message still sees a specific reason.
+func ValidationError(details []validation.FieldError, cause error) *APIError {
+	if len(details) == 0 {
+		return Error(CodeValidationFailed, cause)
+	}
+	return &APIError{Code: CodeValidationFailed, Message: details[0].Message, Details: details, Err: cause}
+}
+
+// FieldValidationError is a service rule that belongs to one field, such as ends_on
+// before starts_on. rule is a stable snake_case slug the frontend translates.
+func FieldValidationError(field, rule, message string) *APIError {
+	return ValidationError([]validation.FieldError{{Field: field, Rule: rule, Message: message}}, nil)
+}
+
 // ReturnWithError serves err as the ErrorResponse envelope. Anything that is not
 // an *APIError becomes 500001, so an unclassified failure cannot leak its text.
 func (h *Handler) ReturnWithError(w http.ResponseWriter, r *http.Request, err error) {
@@ -154,18 +174,31 @@ func (h *Handler) ReturnWithError(w http.ResponseWriter, r *http.Request, err er
 		level = slog.LevelWarn
 	}
 
-	slog.LogAttrs(r.Context(), level, "request failed",
+	attrs := []slog.Attr{
 		slog.String("method", r.Method),
 		slog.String("path", r.URL.Path),
 		slog.Int("status", status),
 		slog.Int64("code", int64(apiErr.Code)),
 		slog.String("reason", reasonFor(apiErr.Code)),
 		slog.Any("err", apiErr.Err),
-	)
+	}
+	if len(apiErr.Details) > 0 {
+		attrs = append(attrs, slog.Any("failed_rules", failedRules(apiErr.Details)))
+	}
+	slog.LogAttrs(r.Context(), level, "request failed", attrs...)
 
 	h.ReturnWithJSON(w, status, ErrorResponse{
-		Error: ErrorBody{Code: apiErr.Code, Message: apiErr.Message},
+		Error: ErrorBody{Code: apiErr.Code, Message: apiErr.Message, Details: apiErr.Details},
 	})
+}
+
+// failedRules logs field and rule only: a detail's value is the client's data.
+func failedRules(details []validation.FieldError) []string {
+	rules := make([]string, 0, len(details))
+	for _, detail := range details {
+		rules = append(rules, detail.Field+":"+detail.Rule)
+	}
+	return rules
 }
 
 // AsAPIError resolves any error to the APIError it should be served as.

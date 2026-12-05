@@ -32,6 +32,9 @@ When adding or granting a permission in a migration or seed, follow
 When adding a DELETE endpoint, or any query that reads a table with `is_deleted`, follow
 @.claude/rules/soft-delete.md
 
+When adding or changing a request struct, or any check on request input, follow
+@.claude/rules/validation.md
+
 ## CodeGraph — preferred search tool
 
 **Prefer CodeGraph over `grep`/`find`/`Read` for locating symbols, tracing call flows, and exploring file structure.** CodeGraph is the pre-built AST index — faster, more accurate, and cheaper than file scans.

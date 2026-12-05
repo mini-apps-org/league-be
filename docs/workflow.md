@@ -49,6 +49,11 @@ attributes are one concern and one concern gets one file.
   served as `500001`.
 - The **handler** calls `h.ReturnWithError(w, r, err)` and nothing else. Anything that is
   not an `*APIError` is served as `500001`, so an unclassified failure cannot leak its text.
+- A `400001` that belongs to fields carries `details: [{field, rule, message}]`, one entry
+  per failing field; the top-level `message` is the first one's. Tag failures fill it
+  through `DecodeAndValidateJSON`; a service rule on one field returns
+  `handler.FieldValidationError(field, rule, message)`. The frontend translates by `rule`,
+  so a shipped `rule` is never renamed.
 
 Error codes live in one registry: `internal/platform/handler/error.go`. The code is
 6 digits — HTTP status, then a 3-digit case within that status. To add one:
@@ -70,6 +75,9 @@ Error codes live in one registry: `internal/platform/handler/error.go`. The code
   `{"data": […], "metadata": {"count": 10, "total": 87, "has_more": true, "next_cursor": "…"}}`
   — `total` on the first page only, `next_cursor` only while `has_more`.
 - Request bodies go through `h.DecodeJSON` — it caps the body and rejects unknown fields.
+  A module moved to request validation (today `teams`) calls `h.DecodeAndValidateJSON`
+  instead, which also runs the request's `Normalise()` and checks its `validate` tags; pass
+  its error straight to `h.ReturnWithError` — see `.claude/rules/validation.md`.
 - List endpoints page by keyset. Call `model.CursorParams.Normalise()` in the service
   so an unbounded scan cannot be requested.
 - Wire structs are separate from db structs. `model_handlers.go` holds the response shape

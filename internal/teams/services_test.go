@@ -103,40 +103,6 @@ func errorCode(err error) handler.ErrorCode {
 	return 0
 }
 
-// The team code is typed by an operator and printed on scoresheets. A code outside
-// XXyyA would otherwise surface as a CHECK violation, served as a 500.
-func TestCreateTeamValidatesTeamCode(t *testing.T) {
-	tests := []struct {
-		teamCode   string
-		wantStored string
-		wantCode   handler.ErrorCode
-	}{
-		{"41503", "41503", 0},
-		{" 41a0b ", "41A0B", 0},
-		{"4150", "", handler.CodeValidationFailed},
-		{"415034", "", handler.CodeValidationFailed},
-		{"41-50", "", handler.CodeValidationFailed},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.teamCode, func(t *testing.T) {
-			repo := newFakeRepository()
-			_, err := NewService(repo, testLogger).CreateTeam(context.Background(), CreateTeamServiceParams{
-				DivisionID: testDivisionID,
-				TeamCode:   tt.teamCode,
-				Name:       "Cue Masters",
-			})
-
-			if got := errorCode(err); got != tt.wantCode {
-				t.Fatalf("error code = %d, want %d (err: %v)", got, tt.wantCode, err)
-			}
-			if tt.wantCode == 0 && repo.created.TeamCode != tt.wantStored {
-				t.Errorf("stored team_code = %q, want %q", repo.created.TeamCode, tt.wantStored)
-			}
-		})
-	}
-}
-
 // A captain off the roster could not be put up in a match; the service is the only
 // place this is checked, since the schema's FK accepts any player.
 func TestUpdateTeamCaptainMustBeOnRoster(t *testing.T) {
@@ -148,7 +114,6 @@ func TestUpdateTeamCaptainMustBeOnRoster(t *testing.T) {
 	}{
 		{"on roster", testPlayerID, 0, true},
 		{"not on roster", "55555555-5555-4555-8555-555555555555", handler.CodeValidationFailed, false},
-		{"not a uuid", "abc", handler.CodeValidationFailed, false},
 	}
 
 	for _, tt := range tests {
@@ -160,6 +125,10 @@ func TestUpdateTeamCaptainMustBeOnRoster(t *testing.T) {
 
 			if got := errorCode(err); got != tt.wantCode {
 				t.Fatalf("error code = %d, want %d (err: %v)", got, tt.wantCode, err)
+			}
+			if details := handler.AsAPIError(err).Details; err != nil &&
+				(len(details) != 1 || details[0].Field != "captain_player_id" || details[0].Rule != ruleActiveRosterPlayer) {
+				t.Errorf("details = %+v, want one captain_player_id/%s", details, ruleActiveRosterPlayer)
 			}
 			if repo.updated != tt.wantSave {
 				t.Errorf("updated = %v, want %v", repo.updated, tt.wantSave)
@@ -336,7 +305,7 @@ func TestListTotalOnFirstPageOnly(t *testing.T) {
 		wantTotal  *int64
 		wantCounts int
 	}{
-		{"first page", "", ptrInt64(42), 1},
+		{"first page", "", ptr(int64(42)), 1},
 		{"later page", laterPage, nil, 0},
 	}
 
@@ -360,95 +329,17 @@ func TestListTotalOnFirstPageOnly(t *testing.T) {
 	}
 }
 
-func ptrInt64(value int64) *int64 { return &value }
-
-// teams.division_id is NOT NULL. A missing or malformed division_id must stop at a 400 in
-// the service, not reach Postgres as a NOT NULL or uuid-cast error served as a 500.
-func TestCreateTeamRequiresDivision(t *testing.T) {
-	tests := []struct {
-		name       string
-		divisionID string
-		wantCode   handler.ErrorCode
-	}{
-		{"valid", testDivisionID, 0},
-		{"missing", "", handler.CodeValidationFailed},
-		{"not a uuid", "abc", handler.CodeValidationFailed},
+// Each id reaches the repository once, keeping its first position. Writing ids in
+// canonical form is BulkDeleteTeamsRequest.Normalise's job.
+func TestBulkDeleteTeamsSendsEachIDOnce(t *testing.T) {
+	repo := newFakeRepository()
+	ids := []string{testTeamID, testOtherTeam, testTeamID}
+	if _, err := NewService(repo, testLogger).BulkSoftDeleteTeams(context.Background(), ids); err != nil {
+		t.Fatal(err)
 	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			repo := newFakeRepository()
-			_, err := NewService(repo, testLogger).CreateTeam(context.Background(), CreateTeamServiceParams{
-				DivisionID: tt.divisionID,
-				TeamCode:   "41503",
-				Name:       "Cue Masters",
-			})
-
-			if got := errorCode(err); got != tt.wantCode {
-				t.Fatalf("error code = %d, want %d (err: %v)", got, tt.wantCode, err)
-			}
-			if (repo.created != nil) != (tt.wantCode == 0) {
-				t.Errorf("reached repository = %v, want %v", repo.created != nil, tt.wantCode == 0)
-			}
-			if repo.created != nil && repo.created.DivisionID != tt.divisionID {
-				t.Errorf("division_id passed on = %q, want %q", repo.created.DivisionID, tt.divisionID)
-			}
-		})
+	if got, want := strings.Join(repo.softDeletes.called, ","), testTeamID+","+testOtherTeam; got != want {
+		t.Errorf("ids passed = %s, want %s", got, want)
 	}
-}
-
-// A malformed bulk request is the client's bug, not one team's outcome: it is rejected as a
-// whole before any team is touched. Repeats count once against the limit, and ids reach the
-// repository canonical: the delete statements return canonical ids, so an upper-case id
-// would otherwise be deleted and still reported as not found.
-func TestBulkDeleteTeamsRequestIsValidated(t *testing.T) {
-	uniqueIDs := func(n int) []string {
-		ids := make([]string, n)
-		for i := range ids {
-			ids[i] = fmt.Sprintf("00000000-0000-4000-8000-%012d", i)
-		}
-		return ids
-	}
-
-	tests := []struct {
-		name        string
-		ids         []string
-		wantCode    handler.ErrorCode
-		wantReached int
-	}{
-		{"no ids", nil, handler.CodeValidationFailed, 0},
-		{"one not a uuid", []string{testTeamID, "abc"}, handler.CodeValidationFailed, 0},
-		{"over the limit", uniqueIDs(maxBulkTeamIDs + 1), handler.CodeValidationFailed, 0},
-		{"at the limit", uniqueIDs(maxBulkTeamIDs), 0, maxBulkTeamIDs},
-		{"repeats count once", append(uniqueIDs(maxBulkTeamIDs), uniqueIDs(maxBulkTeamIDs)...), 0, maxBulkTeamIDs},
-		{"a repeat in upper case counts once", []string{testTeamID, strings.ToUpper(testTeamID)}, 0, 1},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			repo := newFakeRepository()
-			_, err := NewService(repo, testLogger).BulkSoftDeleteTeams(context.Background(), tt.ids)
-
-			if got := errorCode(err); got != tt.wantCode {
-				t.Fatalf("error code = %d, want %d (err: %v)", got, tt.wantCode, err)
-			}
-			if len(repo.softDeletes.called) != tt.wantReached {
-				t.Errorf("teams reaching the repository = %d, want %d", len(repo.softDeletes.called), tt.wantReached)
-			}
-		})
-	}
-
-	t.Run("ids reach the repository canonical", func(t *testing.T) {
-		repo := newFakeRepository()
-		_, err := NewService(repo, testLogger).
-			BulkSoftDeleteTeams(context.Background(), []string{strings.ToUpper(testTeamID), "{" + testOtherTeam + "}"})
-		if err != nil {
-			t.Fatal(err)
-		}
-		if got, want := strings.Join(repo.softDeletes.called, ","), testTeamID+","+testOtherTeam; got != want {
-			t.Errorf("ids passed = %s, want %s", got, want)
-		}
-	})
 }
 
 // Best effort: a team that cannot be deleted is reported with the code the single delete

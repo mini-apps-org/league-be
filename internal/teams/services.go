@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
-	"regexp"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -14,14 +13,7 @@ import (
 	"github.com/nguyentanvinh/league-be/internal/platform/model"
 )
 
-const (
-	maxTeamNameLength    = 100
-	maxSearchQueryLength = 100
-	maxBulkTeamIDs       = 100
-)
-
-// teamCodePattern is XXyyA (region, host location, team sequence); the schema doesn't check it.
-var teamCodePattern = regexp.MustCompile(`^[0-9A-Z]{5}$`)
+const maxSearchQueryLength = 100
 
 type Service interface {
 	CreateTeam(ctx context.Context, params CreateTeamServiceParams) (*Team, error)
@@ -46,20 +38,8 @@ func NewService(repo Repository, logger *slog.Logger) Service {
 	}
 }
 
+// CreateTeam expects params already normalised and validated by CreateTeamRequest.
 func (s *service) CreateTeam(ctx context.Context, params CreateTeamServiceParams) (*Team, error) {
-	params.TeamCode = normaliseTeamCode(params.TeamCode)
-	params.Name = strings.TrimSpace(params.Name)
-
-	if err := validateUUIDByFieldAndValue("division_id", params.DivisionID); err != nil {
-		return nil, err
-	}
-	if err := validateTeamFields(&params.TeamCode, &params.Name); err != nil {
-		return nil, err
-	}
-	if err := validateOptionalUUIDByFieldAndValue("venue_id", params.VenueID); err != nil {
-		return nil, err
-	}
-
 	team, err := s.repo.CreateTeam(ctx, params)
 	return team, handler.MapFeatureError(err, teamErrorMappings)
 }
@@ -105,27 +85,11 @@ func (s *service) ListTeams(ctx context.Context, params ListTeamsServiceParams) 
 	return page, nil
 }
 
+// UpdateTeamByID expects params already normalised and validated by UpdateTeamRequest; it
+// checks only the rules a tag cannot: at least one field, and a captain on the roster.
 func (s *service) UpdateTeamByID(ctx context.Context, id string, params UpdateTeamServiceParams) (*Team, error) {
 	if params.TeamCode == nil && params.Name == nil && params.CaptainPlayerID == nil && params.VenueID == nil {
-		return nil, handler.ErrorWithMessage(handler.CodeValidationFailed, "supply at least one of team_code, name, captain_player_id or venue_id", nil)
-	}
-	if params.TeamCode != nil {
-		normalised := normaliseTeamCode(*params.TeamCode)
-		params.TeamCode = &normalised
-	}
-	if params.Name != nil {
-		trimmed := strings.TrimSpace(*params.Name)
-		params.Name = &trimmed
-	}
-
-	if err := validateTeamFields(params.TeamCode, params.Name); err != nil {
-		return nil, err
-	}
-	if err := validateOptionalUUIDByFieldAndValue("venue_id", params.VenueID); err != nil {
-		return nil, err
-	}
-	if err := validateOptionalUUIDByFieldAndValue("captain_player_id", params.CaptainPlayerID); err != nil {
-		return nil, err
+		return nil, handler.ErrorWithMessage(handler.CodeValidationFailed, noTeamFieldMessage, nil)
 	}
 
 	if params.CaptainPlayerID != nil {
@@ -134,7 +98,7 @@ func (s *service) UpdateTeamByID(ctx context.Context, id string, params UpdateTe
 			return nil, err
 		}
 		if !isActive {
-			return nil, handler.ErrorWithMessage(handler.CodeValidationFailed, "captain_player_id must be a player on the team's active roster", nil)
+			return nil, handler.FieldValidationError("captain_player_id", ruleActiveRosterPlayer, captainNotOnRosterMessage)
 		}
 	}
 
@@ -154,12 +118,7 @@ func (s *service) PermanentDeleteTeam(ctx context.Context, id string) error {
 // cannot be deleted is reported with the error DeleteTeamByID would return, and the rest
 // still are.
 func (s *service) BulkSoftDeleteTeams(ctx context.Context, ids []string) (*BulkDeleteTeamsResult, error) {
-	ids, err := normaliseBulkTeamIDs(ids)
-	if err != nil {
-		return nil, err
-	}
-
-	result, err := s.repo.BulkSoftDeleteTeams(ctx, ids)
+	result, err := s.repo.BulkSoftDeleteTeams(ctx, uniqueTeamIDs(ids))
 	if err != nil {
 		return nil, handler.MapFeatureError(err, teamErrorMappings)
 	}
@@ -169,12 +128,7 @@ func (s *service) BulkSoftDeleteTeams(ctx context.Context, ids []string) (*BulkD
 // BulkPermanentDeleteTeams permanently deletes the soft-deleted teams without fixtures,
 // best effort, each failure being the error PermanentDeleteTeam would return.
 func (s *service) BulkPermanentDeleteTeams(ctx context.Context, ids []string) (*BulkDeleteTeamsResult, error) {
-	ids, err := normaliseBulkTeamIDs(ids)
-	if err != nil {
-		return nil, err
-	}
-
-	result, err := s.repo.BulkPermanentDeleteTeams(ctx, ids)
+	result, err := s.repo.BulkPermanentDeleteTeams(ctx, uniqueTeamIDs(ids))
 	if err != nil {
 		return nil, handler.MapFeatureError(err, teamErrorMappings)
 	}
@@ -191,33 +145,18 @@ func withAPIErrors(result *BulkDeleteTeamsResult) *BulkDeleteTeamsResult {
 }
 
 // TODO vincent: Will move into the reuse function later
-// normaliseBulkTeamIDs rejects a malformed request as a whole — that is a client bug, not
-// one team's outcome — puts each id in canonical form, and drops repeated ids, keeping
-// their first position.
-func normaliseBulkTeamIDs(ids []string) ([]string, error) {
-	if len(ids) == 0 {
-		return nil, handler.ErrorWithMessage(handler.CodeValidationFailed, "ids must hold at least one team id", nil)
-	}
-
+// uniqueTeamIDs drops repeated ids, keeping their first position. BulkDeleteTeamsRequest
+// has already checked each id and written it in canonical form.
+func uniqueTeamIDs(ids []string) []string {
 	unique := make([]string, 0, len(ids))
 	seen := make(map[string]bool, len(ids))
-	for i, raw := range ids {
-		// Canonical, so a repeat in another case is dropped and each id matches the form the
-		// delete statements return.
-		id, err := common.NormaliseUUID(raw)
-		if err != nil {
-			return nil, handler.ErrorWithMessage(handler.CodeValidationFailed, fmt.Sprintf("ids[%d] must be a uuid", i), nil)
-		}
+	for _, id := range ids {
 		if !seen[id] {
 			seen[id] = true
 			unique = append(unique, id)
 		}
 	}
-
-	if len(unique) > maxBulkTeamIDs {
-		return nil, handler.ErrorWithMessage(handler.CodeValidationFailed, fmt.Sprintf("ids must hold at most %d teams", maxBulkTeamIDs), nil)
-	}
-	return unique, nil
+	return unique
 }
 
 // normalisePage bounds the page and decodes its cursor, then checks the cursor's values
@@ -259,41 +198,12 @@ func teamSortValue(team Team, field string) string {
 	}
 }
 
-// normaliseTeamCode accepts a code typed in lower case; the stored form is upper case.
-func normaliseTeamCode(teamCode string) string {
-	return strings.ToUpper(strings.TrimSpace(teamCode))
-}
-
-// validateTeamFields checks the supplied (non-nil) fields. Lengths count runes, not
-// bytes, so Vietnamese names are not cut short.
-func validateTeamFields(teamCode, name *string) error {
-	if teamCode != nil && !teamCodePattern.MatchString(*teamCode) {
-		return handler.ErrorWithMessage(handler.CodeValidationFailed, "team_code must be 5 characters of 0-9 and A-Z: region, host location, team sequence", nil)
-	}
-	if name != nil {
-		if *name == "" {
-			return handler.ErrorWithMessage(handler.CodeValidationFailed, "name is required", nil)
-		}
-		if utf8.RuneCountInString(*name) > maxTeamNameLength {
-			return handler.ErrorWithMessage(handler.CodeValidationFailed, fmt.Sprintf("name must be at most %d characters", maxTeamNameLength), nil)
-		}
-	}
-	return nil
-}
-
 // validateUUIDByFieldAndValue stops a malformed id before Postgres rejects the cast with a 500.
 func validateUUIDByFieldAndValue(field, value string) error {
 	if err := common.ValidateUUID(value); err != nil {
 		return handler.ErrorWithMessage(handler.CodeValidationFailed, field+" must be a uuid", err)
 	}
 	return nil
-}
-
-func validateOptionalUUIDByFieldAndValue(field string, value *string) error {
-	if value == nil {
-		return nil
-	}
-	return validateUUIDByFieldAndValue(field, *value)
 }
 
 // normaliseSearchQuery trims ?q; blank means no search.

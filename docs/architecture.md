@@ -36,8 +36,8 @@ through an interface.** The handler holds a `Service`, the service holds a
 
 | Layer | Owns | Must never |
 |---|---|---|
-| **Handler** | `*http.Request`/`ResponseWriter`, cookies, status codes, redirects, swagger annotations | Contain a business rule, build SQL, touch the pool |
-| **Service** | Business rules, orchestration, time/TTL arithmetic, crypto, external providers | Take `*http.Request`, build SQL, choose a status code |
+| **Handler** | `*http.Request`/`ResponseWriter`, cookies, status codes, redirects, swagger annotations, request shape (`validate` tags, checked by `DecodeAndValidateJSON`) | Contain a business rule, build SQL, touch the pool |
+| **Service** | Business rules (including checks across fields or against the database), orchestration, time/TTL arithmetic, crypto, external providers | Take `*http.Request`, build SQL, choose a status code |
 | **Repository** | Queries, placeholder args, row→struct, package sentinel errors | Decide HTTP status, apply a business rule, return a driver error upward |
 | **Database** | Schema, constraints, indexes | — |
 
@@ -134,7 +134,7 @@ Build inward-out — each layer compiles and is testable before the one above ex
 3  internal/players/repositories.go        Repository, NewRepo, the SQL
 4  internal/players/model_services.go      service boundary types
 5  internal/players/services.go            Service, NewService, the rules
-6  internal/players/model_handlers.go      PlayerResponse, newPlayerResponse
+6  internal/players/model_handlers.go      XRequest with validate tags, PlayerResponse, newPlayerResponse
 7  internal/players/handlers.go            NewHandler, handlers + swagger annotations
 8  internal/platform/router/players.go     registerPlayersRoute(ctx, api)
 9  one call added to router.NewRouter
@@ -158,3 +158,4 @@ repository selects `limit + 1`, and `model.NewCursorResponse(...)` builds the pa
 | `platform` imports a feature | Inject the value (see `middleware.New`) |
 | Values formatted into SQL | Placeholders + `args` — `database.md` §4 |
 | Unbounded `SELECT` | `Normalise()` + keyset — `database.md` §9 |
+| Service checks a length, uuid, enum or format on input | `validate` tag on the request struct — `validation.md` |

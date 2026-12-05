@@ -6,6 +6,7 @@ import (
 	"github.com/nguyentanvinh/league-be/internal/platform/config"
 	"github.com/nguyentanvinh/league-be/internal/platform/handler"
 	"github.com/nguyentanvinh/league-be/internal/platform/model"
+	"github.com/nguyentanvinh/league-be/internal/platform/validation"
 )
 
 type Handler struct {
@@ -13,8 +14,8 @@ type Handler struct {
 	service Service
 }
 
-func NewHandler(cfg *config.Config, service Service) Handler {
-	return Handler{Handler: handler.Handler{Config: cfg}, service: service}
+func NewHandler(cfg *config.Config, validator *validation.Validator, service Service) Handler {
+	return Handler{Handler: handler.Handler{Config: cfg, Validator: validator}, service: service}
 }
 
 // @Summary		List teams
@@ -83,8 +84,8 @@ func (h *Handler) ListTeams(w http.ResponseWriter, r *http.Request) {
 // @Router			/teams [post]
 func (h *Handler) CreateTeam(w http.ResponseWriter, r *http.Request) {
 	var body CreateTeamRequest
-	if err := h.DecodeJSON(w, r, &body); err != nil {
-		h.ReturnWithError(w, r, handler.InvalidJSONBodyError(err))
+	if err := h.DecodeAndValidateJSON(w, r, &body); err != nil {
+		h.ReturnWithError(w, r, err)
 		return
 	}
 
@@ -147,8 +148,8 @@ func (h *Handler) UpdateTeamByID(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var body UpdateTeamRequest
-	if err := h.DecodeJSON(w, r, &body); err != nil {
-		h.ReturnWithError(w, r, handler.InvalidJSONBodyError(err))
+	if err := h.DecodeAndValidateJSON(w, r, &body); err != nil {
+		h.ReturnWithError(w, r, err)
 		return
 	}
 
@@ -191,7 +192,7 @@ func (h *Handler) DeleteTeamByID(w http.ResponseWriter, r *http.Request) {
 }
 
 // @Summary		Soft-delete several teams
-// @Description	Best effort, in one statement: every live team in `ids` is soft-deleted and its active roster closed, as DELETE /teams/{id} does. A team that cannot be deleted is listed in `failed` with the code and message the single delete returns (404001 missing or already deleted); the others are still deleted. Always 200 once the request itself is valid. 1-100 ids; repeats are ignored.
+// @Description	Best effort, in one statement: every live team in `ids` is soft-deleted and its active roster closed, as DELETE /teams/{id} does. A team that cannot be deleted is listed in `failed` with the code and message the single delete returns (404001 missing or already deleted); the others are still deleted. Always 200 once the request itself is valid. 1-100 ids, repeats included; a repeated id is deleted once.
 // @Tags			teams
 // @Accept			json
 // @Produce		json
@@ -203,8 +204,8 @@ func (h *Handler) DeleteTeamByID(w http.ResponseWriter, r *http.Request) {
 // @Router			/teams [delete]
 func (h *Handler) BulkSoftDeleteTeams(w http.ResponseWriter, r *http.Request) {
 	var body BulkDeleteTeamsRequest
-	if err := h.DecodeJSON(w, r, &body); err != nil {
-		h.ReturnWithError(w, r, handler.InvalidJSONBodyError(err))
+	if err := h.DecodeAndValidateJSON(w, r, &body); err != nil {
+		h.ReturnWithError(w, r, err)
 		return
 	}
 
@@ -218,7 +219,7 @@ func (h *Handler) BulkSoftDeleteTeams(w http.ResponseWriter, r *http.Request) {
 }
 
 // @Summary		Permanently delete several teams
-// @Description	Best effort, in one transaction: every team in `ids` that is soft-deleted and has no fixture is removed, as DELETE /teams/{id}/permanent does. A team that cannot be deleted is listed in `failed` (404001 missing, 409001 not deleted yet or has fixtures); the others are still deleted. Always 200 once the request itself is valid. 1-100 ids; repeats are ignored.
+// @Description	Best effort, in one transaction: every team in `ids` that is soft-deleted and has no fixture is removed, as DELETE /teams/{id}/permanent does. A team that cannot be deleted is listed in `failed` (404001 missing, 409001 not deleted yet or has fixtures); the others are still deleted. Always 200 once the request itself is valid. 1-100 ids, repeats included; a repeated id is deleted once.
 // @Tags			teams
 // @Accept			json
 // @Produce		json
@@ -230,8 +231,8 @@ func (h *Handler) BulkSoftDeleteTeams(w http.ResponseWriter, r *http.Request) {
 // @Router			/teams/permanent [delete]
 func (h *Handler) BulkPermanentDeleteTeams(w http.ResponseWriter, r *http.Request) {
 	var body BulkDeleteTeamsRequest
-	if err := h.DecodeJSON(w, r, &body); err != nil {
-		h.ReturnWithError(w, r, handler.InvalidJSONBodyError(err))
+	if err := h.DecodeAndValidateJSON(w, r, &body); err != nil {
+		h.ReturnWithError(w, r, err)
 		return
 	}
 
