@@ -133,6 +133,28 @@ definitions:
         - $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.Metadata'
         description: lists only; nil for a single item
     type: object
+  github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-array_players_PlayerPastTeamResponse:
+    properties:
+      data:
+        items:
+          $ref: '#/definitions/players.PlayerPastTeamResponse'
+        type: array
+      metadata:
+        allOf:
+        - $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.Metadata'
+        description: lists only; nil for a single item
+    type: object
+  github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-array_players_PlayerResponse:
+    properties:
+      data:
+        items:
+          $ref: '#/definitions/players.PlayerResponse'
+        type: array
+      metadata:
+        allOf:
+        - $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.Metadata'
+        description: lists only; nil for a single item
+    type: object
   github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-array_roles_RoleResponse:
     properties:
       data:
@@ -228,6 +250,33 @@ definitions:
         - $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.Metadata'
         description: lists only; nil for a single item
     type: object
+  github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-players_PlayerProfileResponse:
+    properties:
+      data:
+        $ref: '#/definitions/players.PlayerProfileResponse'
+      metadata:
+        allOf:
+        - $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.Metadata'
+        description: lists only; nil for a single item
+    type: object
+  github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-players_PlayerResponse:
+    properties:
+      data:
+        $ref: '#/definitions/players.PlayerResponse'
+      metadata:
+        allOf:
+        - $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.Metadata'
+        description: lists only; nil for a single item
+    type: object
+  github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-players_PlayersSummaryResponse:
+    properties:
+      data:
+        $ref: '#/definitions/players.PlayersSummaryResponse'
+      metadata:
+        allOf:
+        - $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.Metadata'
+        description: lists only; nil for a single item
+    type: object
   github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-roles_RoleResponse:
     properties:
       data:
@@ -314,6 +363,181 @@ definitions:
         type: string
       ok:
         type: boolean
+    type: object
+  players.CreatePlayerRequest:
+    properties:
+      full_name:
+        example: Khoa Nguyen
+        type: string
+      is_paid:
+        example: true
+        type: boolean
+      skill_level:
+        example: 5
+        type: integer
+      status:
+        enum:
+        - ACTIVE
+        - INACTIVE
+        example: ACTIVE
+        type: string
+    type: object
+  players.PlayerPastTeamResponse:
+    properties:
+      division_id:
+        type: string
+      division_name:
+        type: string
+      id:
+        type: string
+      joined_at:
+        type: string
+      left_at:
+        type: string
+      session_name:
+        example: Fall 2026
+        type: string
+      team_code:
+        type: string
+      team_id:
+        type: string
+      team_name:
+        type: string
+    type: object
+  players.PlayerProfileResponse:
+    properties:
+      created_at:
+        type: string
+      full_name:
+        example: Khoa Nguyen
+        type: string
+      has_account:
+        type: boolean
+      id:
+        type: string
+      is_paid:
+        type: boolean
+      member_id:
+        example: "26120004"
+        type: string
+      skill_level:
+        example: 5
+        type: integer
+      stats:
+        $ref: '#/definitions/players.PlayerSeasonStatsResponse'
+      status:
+        example: ACTIVE
+        type: string
+      teams:
+        items:
+          $ref: '#/definitions/players.PlayerTeamResponse'
+        type: array
+      updated_at:
+        type: string
+    type: object
+  players.PlayerResponse:
+    properties:
+      created_at:
+        type: string
+      full_name:
+        example: Khoa Nguyen
+        type: string
+      has_account:
+        type: boolean
+      id:
+        type: string
+      is_paid:
+        type: boolean
+      member_id:
+        example: "26120004"
+        type: string
+      skill_level:
+        example: 5
+        type: integer
+      status:
+        example: ACTIVE
+        type: string
+      teams:
+        items:
+          $ref: '#/definitions/players.PlayerTeamResponse'
+        type: array
+      updated_at:
+        type: string
+    type: object
+  players.PlayerSeasonStatsResponse:
+    properties:
+      matches_played:
+        type: integer
+      matches_won:
+        type: integer
+      total_points:
+        type: integer
+      win_rate:
+        description: null before the first match
+        example: 0.62
+        type: number
+    type: object
+  players.PlayerTeamResponse:
+    properties:
+      division_id:
+        type: string
+      division_name:
+        example: 8-Ball Open
+        type: string
+      is_captain:
+        type: boolean
+      joined_at:
+        type: string
+      matches_played:
+        type: integer
+      matches_won:
+        type: integer
+      play_day:
+        description: ISO weekday; null until the division has one
+        example: 2
+        type: integer
+      team_code:
+        example: "41501"
+        type: string
+      team_id:
+        type: string
+      team_name:
+        example: Corner Pocket Crew
+        type: string
+      total_points:
+        type: integer
+    type: object
+  players.PlayersSummaryResponse:
+    properties:
+      free_agents:
+        type: integer
+      multi_team:
+        type: integer
+      total:
+        type: integer
+      unpaid:
+        type: integer
+    type: object
+  players.UpdatePlayerRequest:
+    properties:
+      full_name:
+        example: Khoa Nguyen
+        type: string
+      is_paid:
+        example: true
+        type: boolean
+      skill_level:
+        example: 6
+        type: integer
+      skill_level_reason:
+        example: Won the division playoffs
+        type: string
+      status:
+        enum:
+        - ACTIVE
+        - INACTIVE
+        example: INACTIVE
+        type: string
     type: object
   roles.CreateRoleRequest:
     properties:
@@ -905,6 +1129,299 @@ paths:
       summary: Get a permission
       tags:
       - permissions
+  /players:
+    get:
+      description: 'Live players with their active teams this season. Paged: `limit`
+        rows per page (default 10). Pass `metadata.next_cursor` back as `cursor` for
+        the next page, with the same filters and sort; it is null on the last page.
+        `metadata.total` is sent on the first page only.'
+      parameters:
+      - description: 'search: full_name contains this, or member_id starts with it'
+        in: query
+        name: q
+        type: string
+      - description: only this skill level, 2-7
+        in: query
+        name: skill_level
+        type: integer
+      - description: only paid (true) or unpaid (false) players
+        in: query
+        name: is_paid
+        type: boolean
+      - description: only this status
+        enum:
+        - ACTIVE
+        - INACTIVE
+        in: query
+        name: status
+        type: string
+      - description: only players on this team's active roster (uuid)
+        in: query
+        name: team_id
+        type: string
+      - description: 'true: only players on no active team this season'
+        in: query
+        name: free_agent
+        type: boolean
+      - description: only players with no active team this season playing on this
+          ISO weekday, 1 (Monday) to 7 (Sunday)
+        in: query
+        name: free_on
+        type: integer
+      - description: sort field, - prefix for descending (default full_name)
+        enum:
+        - full_name
+        - -full_name
+        - skill_level
+        - -skill_level
+        - member_id
+        - -member_id
+        - created_at
+        - -created_at
+        in: query
+        name: sort
+        type: string
+      - description: rows per page, 1-200 (default 10)
+        in: query
+        name: limit
+        type: integer
+      - description: metadata.next_cursor of the previous page
+        in: query
+        name: cursor
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-array_players_PlayerResponse'
+        "400":
+          description: 400001 VALIDATION_FAILED
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "401":
+          description: 401001 SESSION_COOKIE_ABSENT | 401002 SESSION_INVALID
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "403":
+          description: 403005 PERMISSION_DENIED
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+      summary: List players
+      tags:
+      - players
+    post:
+      consumes:
+      - application/json
+      description: '`member_id` is generated on save: YYMM then the 4-digit order
+        of sign-up that month. `status` defaults to ACTIVE.'
+      parameters:
+      - description: player to create
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/players.CreatePlayerRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-players_PlayerResponse'
+        "400":
+          description: 400001 VALIDATION_FAILED
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "403":
+          description: 403001 CSRF_COOKIE_ABSENT | 403002 CSRF_TOKEN_MISMATCH | 403005
+            PERMISSION_DENIED
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "409":
+          description: 409001 CONFLICT (no member ids left this month)
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+      security:
+      - CSRFToken: []
+      summary: Create a player
+      tags:
+      - players
+  /players/{id}:
+    delete:
+      description: 'Soft delete: the player is hidden and taken off every team. Their
+        active roster entries close, each logged as REMOVED (which unconfirms a confirmed
+        roster), and a team they captain loses its captain. Their member_id stays
+        taken.'
+      parameters:
+      - description: player id (uuid)
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: deleted
+        "404":
+          description: 404001 NOT_FOUND
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+      security:
+      - CSRFToken: []
+      summary: Delete a player
+      tags:
+      - players
+    get:
+      description: The player with their active teams and stats this season.
+      parameters:
+      - description: player id (uuid)
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-players_PlayerProfileResponse'
+        "400":
+          description: 400001 VALIDATION_FAILED
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "404":
+          description: 404001 NOT_FOUND
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+      summary: Get a player
+      tags:
+      - players
+    patch:
+      consumes:
+      - application/json
+      description: 'Partial update: an absent field is left unchanged. A new `skill_level`
+        writes a skill_level_history row with the optional `skill_level_reason`; `skill_level_reason`
+        without `skill_level` is a 400. `member_id` cannot be changed.'
+      parameters:
+      - description: player id (uuid)
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: fields to change
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/players.UpdatePlayerRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-players_PlayerResponse'
+        "400":
+          description: 400001 VALIDATION_FAILED
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "404":
+          description: 404001 NOT_FOUND
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+      security:
+      - CSRFToken: []
+      summary: Update a player
+      tags:
+      - players
+  /players/{id}/history:
+    get:
+      description: Closed roster entries (left, removed or transferred), newest first.
+        Paged like the players list.
+      parameters:
+      - description: player id (uuid)
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: rows per page, 1-200 (default 10)
+        in: query
+        name: limit
+        type: integer
+      - description: metadata.next_cursor of the previous page
+        in: query
+        name: cursor
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-array_players_PlayerPastTeamResponse'
+        "400":
+          description: 400001 VALIDATION_FAILED
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "404":
+          description: 404001 NOT_FOUND
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+      summary: List a player's past teams
+      tags:
+      - players
+  /players/{id}/permanent:
+    delete:
+      description: 'Only a player already deleted with DELETE /players/{id} who left
+        no history: any roster entry, roster event, skill level change, match or stats
+        row keeps them (409). Their member_id is never reused. Cannot be undone.'
+      parameters:
+      - description: player id (uuid)
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: permanently deleted
+        "404":
+          description: 404001 NOT_FOUND
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "409":
+          description: 409001 CONFLICT (not deleted yet, or has history)
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+      security:
+      - CSRFToken: []
+      summary: Permanently delete a player
+      tags:
+      - players
+  /players/summary:
+    get:
+      description: 'The counts above the players list, over every live player regardless
+        of filters: total, unpaid, free agents (no active team this season) and players
+        on two or more active teams this season.'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-players_PlayersSummaryResponse'
+        "403":
+          description: 403005 PERMISSION_DENIED
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+      summary: Players summary
+      tags:
+      - players
   /roles:
     get:
       produces:
