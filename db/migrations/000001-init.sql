@@ -95,7 +95,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS league_sessions_one_active_per_league
 
 CREATE TABLE IF NOT EXISTS divisions (
 	id               UUID        PRIMARY KEY DEFAULT uuid_generate_v4(),
-	season_id        UUID        NOT NULL REFERENCES league_sessions (id),
+	session_id       UUID        NOT NULL REFERENCES league_sessions (id),
 	name             TEXT        NOT NULL,             -- e.g. '8-Ball Open'
 	format           TEXT        NOT NULL DEFAULT '8-ball',
 	skill_level_cap  SMALLINT    NOT NULL DEFAULT 23,  -- 23-Rule
@@ -112,7 +112,7 @@ CREATE TABLE IF NOT EXISTS divisions (
 	created_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
 	updated_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
 
-	UNIQUE (season_id, name),
+	UNIQUE (session_id, name),
 	CONSTRAINT divisions_roster_min_max_check
 		CHECK (roster_min_players IS NULL OR roster_max_players IS NULL OR roster_min_players <= roster_max_players)
 );

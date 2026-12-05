@@ -156,7 +156,7 @@ SELECT
     min(tm.scheduled_at)                          AS first_scheduled_at
 FROM team_matches tm
 JOIN divisions d ON d.id = tm.division_id
-WHERE d.season_id = $1
+WHERE d.session_id = $1
 GROUP BY tm.week_no
 ORDER BY tm.week_no`
 	weeksArgs := []any{

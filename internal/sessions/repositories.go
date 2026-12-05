@@ -17,10 +17,10 @@ const sessionColumns = `
     ls.status, ls.is_active,
     (SELECT count(DISTINCT tm.week_no)
        FROM team_matches tm JOIN divisions d ON d.id = tm.division_id
-      WHERE d.season_id = ls.id) AS week_count,
+      WHERE d.session_id = ls.id) AS week_count,
     EXISTS (SELECT 1
               FROM team_matches tm JOIN divisions d ON d.id = tm.division_id
-             WHERE d.season_id = ls.id AND tm.status = 'submitted') AS has_submitted_results,
+             WHERE d.session_id = ls.id AND tm.status = 'submitted') AS has_submitted_results,
     ls.created_at, ls.updated_at`
 
 type Repository interface {

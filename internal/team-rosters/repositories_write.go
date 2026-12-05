@@ -70,7 +70,7 @@ SELECT
     s.status IN ('COMPLETE', 'CANCELLED')
 FROM teams t
 JOIN divisions d       ON d.id = t.division_id
-JOIN league_sessions s ON s.id = d.season_id
+JOIN league_sessions s ON s.id = d.session_id
 WHERE t.division_id = $1 AND t.id = $2 AND NOT t.is_deleted
 FOR UPDATE OF t
 FOR SHARE OF s`

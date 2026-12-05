@@ -17,7 +17,7 @@ const playerColumns = `id, user_id, member_id, full_name, skill_level, is_paid, 
 // season" means for teams, free agents, nights and stats.
 const activeSeasonDivisionIDs = `
 SELECT d.id FROM divisions d
-JOIN league_sessions s ON s.id = d.season_id
+JOIN league_sessions s ON s.id = d.session_id
 WHERE s.is_active AND NOT s.is_deleted`
 
 type Repository interface {

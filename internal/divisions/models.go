@@ -11,7 +11,7 @@ var divisionSort = model.SortParams{Field: "name"}
 
 type Division struct {
 	ID            string    `db:"id"`
-	SeasonID      string    `db:"season_id"`
+	SessionID     string    `db:"session_id"`
 	Name          string    `db:"name"`
 	Format        string    `db:"format"`
 	SkillLevelCap int16     `db:"skill_level_cap"`
@@ -36,7 +36,7 @@ type DivisionResponse struct {
 func newDivisionResponse(division Division) DivisionResponse {
 	return DivisionResponse{
 		ID:            division.ID,
-		SessionID:     division.SeasonID,
+		SessionID:     division.SessionID,
 		Name:          division.Name,
 		Format:        division.Format,
 		SkillLevelCap: int(division.SkillLevelCap),

@@ -81,7 +81,7 @@ erDiagram
     }
     divisions {
         uuid id PK
-        uuid season_id FK
+        uuid session_id FK
         text name
         smallint skill_level_cap "23-Rule, per match"
         smallint roster_min_players "default 2"

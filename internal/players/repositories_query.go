@@ -239,7 +239,7 @@ SELECT
 FROM team_rosters r
 JOIN teams t ON t.id = r.team_id
 JOIN divisions d ON d.id = r.division_id
-JOIN league_sessions s ON s.id = d.season_id
+JOIN league_sessions s ON s.id = d.session_id
 WHERE %s
 ORDER BY r.left_at DESC, r.id DESC
 LIMIT $%d`, strings.Join(filters, " AND "), len(args))
