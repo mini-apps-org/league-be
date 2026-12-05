@@ -207,7 +207,7 @@ WITH doomed_sessions AS (
       AND ls.id = ANY($2::uuid[])
       AND ls.is_deleted
 ), doomed_divisions AS (
-    SELECT id FROM divisions WHERE season_id IN (SELECT id FROM doomed_sessions)
+    SELECT id FROM divisions WHERE session_id IN (SELECT id FROM doomed_sessions)
 ), removed_individual_matches AS (
     DELETE FROM individual_matches
     WHERE team_match_id IN (

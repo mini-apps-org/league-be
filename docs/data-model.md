@@ -48,6 +48,8 @@ erDiagram
         text full_name
         smallint skill_level "2-7"
         boolean is_paid
+        text status "ACTIVE or INACTIVE, validated by the API"
+        boolean is_deleted "soft delete"
     }
     teams {
         uuid id PK
@@ -56,6 +58,7 @@ erDiagram
         text name
         uuid captain_player_id FK
         uuid venue_id FK
+        text status "ACTIVE or INACTIVE, validated by the API"
         boolean is_deleted "soft delete"
     }
     team_rosters {
@@ -78,11 +81,13 @@ erDiagram
     }
     divisions {
         uuid id PK
-        uuid season_id FK
+        uuid session_id FK
         text name
         smallint skill_level_cap "23-Rule, per match"
         smallint roster_min_players "default 2"
         smallint roster_max_players "default 8"
+        smallint play_day "ISO weekday 1-7, NULL until set"
+        text status "ACTIVE or INACTIVE, validated by the API"
     }
     players_stats {
         uuid player_id PK,FK
@@ -108,6 +113,11 @@ Reading it:
   group of players is a **new** team, which may reuse the `team_code`. Rosters, their change
   log and fixtures reference the team's `(id, division_id)`, so their division is always
   the team's.
+- **A night is the division's `play_day`.** A player's league nights are the play days of
+  the divisions of their active teams. A division without one blocks no night.
+- **A member id is generated on insert.** `next_member_id()` returns the month as `YYMM`
+  and that month's sign-up order, from `member_id_sequences`: `26120004`. Players created
+  before the generator may still have `''`.
 - **Deleting a team is soft first.** `DELETE /teams/{id}` sets `is_deleted` and closes its
   active roster entries; the row, its code and its history stay, so `41503` is never
   given to another team. `DELETE /teams/{id}/permanent` then removes it — never while it

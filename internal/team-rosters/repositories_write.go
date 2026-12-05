@@ -70,7 +70,7 @@ SELECT
     s.status IN ('COMPLETE', 'CANCELLED')
 FROM teams t
 JOIN divisions d       ON d.id = t.division_id
-JOIN league_sessions s ON s.id = d.season_id
+JOIN league_sessions s ON s.id = d.session_id
 WHERE t.division_id = $1 AND t.id = $2 AND NOT t.is_deleted
 FOR UPDATE OF t
 FOR SHARE OF s`
@@ -126,27 +126,41 @@ VALUES ($1, $2, NULLIF($3, '')::uuid, $4, $5, NULLIF($6, '')::uuid, clock_timest
 	return nil
 }
 
-func insertRosterRow(ctx context.Context, conn db.Execer, params RosterEntryServiceParams) error {
-	// Inserts nothing when the team is soft-deleted.
+func insertRosterRow(ctx context.Context, conn db.Querier, params RosterEntryServiceParams) error {
+	// Inserts nothing when the team or the player is soft-deleted, and says which, in the
+	// same statement, so neither can be deleted between the check and the insert.
 	const query = `
-INSERT INTO team_rosters (division_id, team_id, player_id)
-SELECT $1::uuid, $2::uuid, $3::uuid
-WHERE EXISTS (SELECT 1 FROM teams WHERE id = $2 AND NOT is_deleted)`
+WITH live AS (
+    SELECT
+        EXISTS (SELECT 1 FROM teams WHERE id = $2 AND NOT is_deleted)   AS team_is_live,
+        EXISTS (SELECT 1 FROM players WHERE id = $3 AND NOT is_deleted) AS player_is_live
+), inserted AS (
+    INSERT INTO team_rosters (division_id, team_id, player_id)
+    SELECT $1::uuid, $2::uuid, $3::uuid
+    FROM live
+    WHERE live.team_is_live AND live.player_is_live
+    RETURNING 1
+)
+SELECT team_is_live, player_is_live FROM live`
 	args := []any{
 		params.DivisionID, // $1 division_id
 		params.TeamID,     // $2 team_id
 		params.PlayerID,   // $3 player_id
 	}
 
-	tag, err := conn.Exec(ctx, query, args...)
+	var teamIsLive, playerIsLive bool
+	err := conn.QueryRow(ctx, query, args...).Scan(&teamIsLive, &playerIsLive)
 	if sentinel := handler.ConstraintError(err, constraintErrors); sentinel != nil {
 		return sentinel
 	}
 	if err != nil {
 		return fmt.Errorf("insert roster row: %w", err)
 	}
-	if tag.RowsAffected() == 0 {
+	if !teamIsLive {
 		return teams.ErrTeamNotFound
+	}
+	if !playerIsLive {
+		return ErrPlayerNotFound
 	}
 	return nil
 }

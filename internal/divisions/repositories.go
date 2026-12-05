@@ -9,7 +9,7 @@ import (
 	"github.com/nguyentanvinh/league-be/internal/platform/db"
 )
 
-const divisionColumns = "id, season_id, name, format, skill_level_cap, created_at, updated_at"
+const divisionColumns = "id, session_id, name, format, skill_level_cap, created_at, updated_at"
 
 type Repository interface {
 	ListDivisions(ctx context.Context, params ListDivisionsServiceParams) ([]Division, error)

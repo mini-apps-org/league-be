@@ -1,8 +1,7 @@
 -- Development seed, not part of the schema. Apply with psql after the schema is in place.
 --
--- This is the latest seed: the one to apply on a new checkout, after 000001-init.sql and
--- the migrations under db/migrations/<year>/. Older seeds match older schemas and are kept
--- for history only.
+-- Superseded by 20261205-seed.sql: this seed inserts divisions.season_id, renamed to
+-- session_id, and is kept for history only.
 --
 -- Re-runnable: it first empties the league data it owns, so applying it again resets the
 -- development data rather than failing on duplicates. It never touches roles, permissions,

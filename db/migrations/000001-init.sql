@@ -95,17 +95,24 @@ CREATE UNIQUE INDEX IF NOT EXISTS league_sessions_one_active_per_league
 
 CREATE TABLE IF NOT EXISTS divisions (
 	id               UUID        PRIMARY KEY DEFAULT uuid_generate_v4(),
-	season_id        UUID        NOT NULL REFERENCES league_sessions (id),
+	session_id       UUID        NOT NULL REFERENCES league_sessions (id),
 	name             TEXT        NOT NULL,             -- e.g. '8-Ball Open'
 	format           TEXT        NOT NULL DEFAULT '8-ball',
 	skill_level_cap  SMALLINT    NOT NULL DEFAULT 23,  -- 23-Rule
 	-- Roster player range, checked on join (max) and on confirm (min); default 2-8.
 	roster_min_players      SMALLINT NOT NULL DEFAULT 2 CHECK (roster_min_players > 0),
 	roster_max_players      SMALLINT NOT NULL DEFAULT 8 CHECK (roster_max_players > 0),
+	-- The league night: ISO weekday, 1 = Monday … 7 = Sunday. NULL until an operator sets it;
+	-- a player may not be on two active teams whose divisions share a play day.
+	play_day         SMALLINT
+		CONSTRAINT divisions_play_day_check CHECK (play_day BETWEEN 1 AND 7),
+	-- ACTIVE or INACTIVE, validated by the API. INACTIVE: kept and listed, but not in use.
+	-- Not a delete.
+	status           TEXT        NOT NULL DEFAULT 'ACTIVE',
 	created_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
 	updated_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
 
-	UNIQUE (season_id, name),
+	UNIQUE (session_id, name),
 	CONSTRAINT divisions_roster_min_max_check
 		CHECK (roster_min_players IS NULL OR roster_max_players IS NULL OR roster_min_players <= roster_max_players)
 );
@@ -119,21 +126,51 @@ CREATE TABLE IF NOT EXISTS venues (
 	updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+-- One counter per month of sign-ups, for next_member_id(). A table rather than a SEQUENCE:
+-- it restarts every month, and a rolled-back insert gives its number back.
+CREATE TABLE IF NOT EXISTS member_id_sequences (
+	year_month  CHAR(4)  PRIMARY KEY,  -- YYMM
+	last_value  INTEGER  NOT NULL
+		CONSTRAINT member_id_sequences_last_value_check CHECK (last_value BETWEEN 1 AND 9999)
+);
+
+-- The next member id, YYMM then the 4-digit order of sign-up that month: 26120004. The
+-- upsert locks the month's counter row until commit, so concurrent sign-ups never share a
+-- number. The month is the active league's, so a late sign-up is not dated by UTC. The
+-- 10 000th sign-up of a month fails member_id_sequences_last_value_check.
+CREATE OR REPLACE FUNCTION next_member_id() RETURNS TEXT
+LANGUAGE sql VOLATILE AS $$
+	INSERT INTO member_id_sequences (year_month, last_value)
+	VALUES (
+		to_char(now() AT TIME ZONE COALESCE(
+			(SELECT timezone FROM leagues WHERE status = 'ACTIVE' ORDER BY created_at LIMIT 1),
+			'UTC'), 'YYMM'),
+		1)
+	ON CONFLICT (year_month) DO UPDATE SET last_value = member_id_sequences.last_value + 1
+	RETURNING year_month || lpad(last_value::text, 4, '0');
+$$;
+
 CREATE TABLE IF NOT EXISTS players (
 	id           UUID        PRIMARY KEY DEFAULT uuid_generate_v4(),
 	-- Optional account link; most players never sign in.
 	user_id      TEXT        UNIQUE REFERENCES users (id) ON DELETE SET NULL,
-	-- External membership id, assigned by hand; '' until then. Unique once assigned, through
-	-- players_member_id_key below rather than a UNIQUE here, which would allow one '' only.
-	member_id    TEXT        NOT NULL DEFAULT '',
+	-- Membership id, generated on insert. '' only for players created before the generator
+	-- and not yet given one. Unique once set, through players_member_id_key below rather than
+	-- a UNIQUE here, which would allow one '' only.
+	member_id    TEXT        NOT NULL DEFAULT next_member_id(),
 	full_name    TEXT        NOT NULL,
 	skill_level  SMALLINT    NOT NULL DEFAULT 3 CHECK (skill_level BETWEEN 2 AND 7),
 	is_paid      BOOLEAN     NOT NULL DEFAULT false,  -- Captains may add only paid members
+	-- ACTIVE or INACTIVE, validated by the API. INACTIVE: kept and listed, but not in use.
+	-- Not a delete.
+	status       TEXT        NOT NULL DEFAULT 'ACTIVE',
+	-- A soft-deleted player is hidden from every read; their member_id stays taken.
+	is_deleted   BOOLEAN     NOT NULL DEFAULT false,
 	created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
 	updated_at   TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
--- Any number of players may wait for a member id (''); an assigned one is never reused.
+-- Any number of players may lack a member id (''); a set one is never reused.
 CREATE UNIQUE INDEX IF NOT EXISTS players_member_id_key
 	ON players (member_id) WHERE member_id <> '';
 
@@ -144,6 +181,9 @@ CREATE TABLE IF NOT EXISTS teams (
 	name               TEXT        NOT NULL,
 	captain_player_id  UUID        REFERENCES players (id),
 	venue_id           UUID        REFERENCES venues (id) ON DELETE SET NULL,
+	-- ACTIVE or INACTIVE, validated by the API. INACTIVE: kept and listed, but not in use.
+	-- Not a delete.
+	status             TEXT        NOT NULL DEFAULT 'ACTIVE',
   is_deleted         BOOLEAN NOT NULL DEFAULT false,
 	created_at         TIMESTAMPTZ NOT NULL DEFAULT now(),
 	updated_at         TIMESTAMPTZ NOT NULL DEFAULT now(),
