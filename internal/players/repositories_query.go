@@ -15,15 +15,15 @@ import (
 	"github.com/nguyentanvinh/league-be/internal/platform/model"
 )
 
-// activeTeamThisSeason matches an active roster entry of player p on a live team in the
-// active season. Callers append extra predicates before closing the EXISTS.
-const activeTeamThisSeason = `
+// activeTeamThisSession matches an active roster entry of player p on a live team in the
+// current session. Callers append extra predicates before closing the EXISTS.
+const activeTeamThisSession = `
 SELECT 1 FROM team_rosters r
 JOIN teams t ON t.id = r.team_id AND NOT t.is_deleted
 JOIN divisions d ON d.id = r.division_id
 WHERE r.player_id = p.id
   AND r.left_at IS NULL
-  AND r.division_id IN (` + activeSeasonDivisionIDs + `)`
+  AND r.division_id IN (` + currentSessionDivisionIDs + `)`
 
 func (r *repository) GetPlayerByID(ctx context.Context, id string) (*Player, error) {
 	const query = `SELECT ` + playerColumns + ` FROM players WHERE id = $1 AND NOT is_deleted`
@@ -130,10 +130,10 @@ func playerListFilters(params ListPlayersServiceParams) (filters []string, args 
     WHERE r.player_id = p.id AND r.left_at IS NULL AND r.team_id = $%d)`, params.TeamID)
 	}
 	if params.FreeAgent {
-		filters = append(filters, "NOT EXISTS ("+activeTeamThisSeason+")")
+		filters = append(filters, "NOT EXISTS ("+activeTeamThisSession+")")
 	}
 	if params.FreeOn != 0 {
-		add("NOT EXISTS ("+activeTeamThisSeason+" AND d.play_day = $%d)", params.FreeOn)
+		add("NOT EXISTS ("+activeTeamThisSession+" AND d.play_day = $%d)", params.FreeOn)
 	}
 	return filters, args
 }
@@ -154,7 +154,7 @@ func playerSortColumn(field string) (column, columnType string) {
 	}
 }
 
-// ListActiveTeamsByPlayerIDs returns the active teams this season of every player in
+// ListActiveTeamsByPlayerIDs returns the active teams in the current session of every player in
 // playerIDs, in one query, so a page of players costs one round trip rather than one each.
 func (r *repository) ListActiveTeamsByPlayerIDs(ctx context.Context, playerIDs []string) ([]PlayerTeam, error) {
 	const query = `
@@ -177,8 +177,8 @@ JOIN divisions d ON d.id = r.division_id
 LEFT JOIN players_stats ps ON ps.player_id = r.player_id AND ps.division_id = r.division_id
 WHERE r.player_id = ANY($1::uuid[])
   AND r.left_at IS NULL
-  AND r.division_id IN (` + activeSeasonDivisionIDs + `)
-ORDER BY r.player_id, d.play_day NULLS LAST, t.team_code`
+  AND r.division_id IN (` + currentSessionDivisionIDs + `)
+ORDER BY r.player_id, t.created_at, t.id`
 	args := []any{
 		playerIDs, // $1 player ids
 	}
@@ -190,7 +190,7 @@ ORDER BY r.player_id, d.play_day NULLS LAST, t.team_code`
 	return teams, nil
 }
 
-// GetPlayerSeasonStats sums the player's stats over the active season's divisions; zeros
+// GetPlayerSeasonStats sums the player's stats over the current session's divisions; zeros
 // when they have none.
 func (r *repository) GetPlayerSeasonStats(ctx context.Context, id string) (*PlayerSeasonStats, error) {
 	const query = `
@@ -200,7 +200,7 @@ SELECT
     COALESCE(sum(total_points), 0)::bigint   AS total_points
 FROM players_stats
 WHERE player_id = $1
-  AND division_id IN (` + activeSeasonDivisionIDs + `)`
+  AND division_id IN (` + currentSessionDivisionIDs + `)`
 	args := []any{
 		id,
 	}
@@ -260,7 +260,7 @@ WITH active_teams AS (
     FROM team_rosters r
     JOIN teams t ON t.id = r.team_id AND NOT t.is_deleted
     WHERE r.left_at IS NULL
-      AND r.division_id IN (` + activeSeasonDivisionIDs + `)
+      AND r.division_id IN (` + currentSessionDivisionIDs + `)
     GROUP BY r.player_id
 )
 SELECT

@@ -71,7 +71,7 @@ func (s *service) CreatePlayer(ctx context.Context, params CreatePlayerServicePa
 	if err != nil {
 		return nil, handler.MapFeatureError(err, playerErrorMappings)
 	}
-	player.Teams = []PlayerTeam{}
+	player.ActiveTeams = []PlayerTeam{}
 	return player, nil
 }
 
@@ -230,7 +230,7 @@ func (s *service) GetPlayersSummary(ctx context.Context) (*PlayersSummary, error
 	return s.repo.GetPlayersSummary(ctx)
 }
 
-// attachActiveTeams fills each player's Teams from one query for the whole slice. A free
+// attachActiveTeams fills each player's ActiveTeams from one query for the whole slice. A free
 // agent gets an empty slice, so it encodes as [] rather than null.
 func (s *service) attachActiveTeams(ctx context.Context, players []Player) error {
 	if len(players) == 0 {
@@ -251,9 +251,9 @@ func (s *service) attachActiveTeams(ctx context.Context, players []Player) error
 		teamsByPlayerID[team.PlayerID] = append(teamsByPlayerID[team.PlayerID], team)
 	}
 	for i := range players {
-		players[i].Teams = teamsByPlayerID[players[i].ID]
-		if players[i].Teams == nil {
-			players[i].Teams = []PlayerTeam{}
+		players[i].ActiveTeams = teamsByPlayerID[players[i].ID]
+		if players[i].ActiveTeams == nil {
+			players[i].ActiveTeams = []PlayerTeam{}
 		}
 	}
 	return nil

@@ -13,12 +13,17 @@ import (
 // TODO vincent: Will refactor later
 const playerColumns = `id, user_id, member_id, full_name, skill_level, is_paid, status, created_at, updated_at`
 
-// activeSeasonDivisionIDs selects the divisions of the active league session: what "this
-// season" means for teams, free agents, nights and stats.
-const activeSeasonDivisionIDs = `
+// currentSessionDivisionIDs selects the divisions of each league's current session: the
+// active one, or the latest by starts_on while none is active, so players keep their teams
+// between sessions. It is what "this session" means for teams, free agents, nights and stats.
+const currentSessionDivisionIDs = `
 SELECT d.id FROM divisions d
-JOIN league_sessions s ON s.id = d.session_id
-WHERE s.is_active AND NOT s.is_deleted`
+WHERE d.session_id IN (
+    SELECT DISTINCT ON (s.league_id) s.id
+    FROM league_sessions s
+    WHERE NOT s.is_deleted
+    ORDER BY s.league_id, s.is_active DESC, s.starts_on DESC, s.created_at DESC
+)`
 
 type Repository interface {
 	CreatePlayer(ctx context.Context, params CreatePlayerServiceParams) (*Player, error)

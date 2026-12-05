@@ -23,19 +23,19 @@ type UpdatePlayerRequest struct {
 
 // PlayerResponse never exposes user_id: has_account says whether one is linked.
 type PlayerResponse struct {
-	ID         string               `json:"id"`
-	MemberID   string               `json:"member_id" example:"26120004"`
-	FullName   string               `json:"full_name" example:"Khoa Nguyen"`
-	SkillLevel int16                `json:"skill_level" example:"5"`
-	IsPaid     bool                 `json:"is_paid"`
-	Status     string               `json:"status" example:"ACTIVE"`
-	HasAccount bool                 `json:"has_account"`
-	Teams      []PlayerTeamResponse `json:"teams"`
-	CreatedAt  time.Time            `json:"created_at"`
-	UpdatedAt  time.Time            `json:"updated_at"`
+	ID          string               `json:"id"`
+	MemberID    string               `json:"member_id" example:"26120004"`
+	FullName    string               `json:"full_name" example:"Khoa Nguyen"`
+	SkillLevel  int16                `json:"skill_level" example:"5"`
+	IsPaid      bool                 `json:"is_paid"`
+	Status      string               `json:"status" example:"ACTIVE"`
+	HasAccount  bool                 `json:"has_account"`
+	ActiveTeams []PlayerTeamResponse `json:"active_teams"`
+	CreatedAt   time.Time            `json:"created_at"`
+	UpdatedAt   time.Time            `json:"updated_at"`
 }
 
-// PlayerTeamResponse is an active team this season, with the player's stats in its division.
+// PlayerTeamResponse is an active team in the current session, with the player's stats in its division.
 type PlayerTeamResponse struct {
 	TeamID        string    `json:"team_id"`
 	TeamCode      string    `json:"team_code" example:"41501"`
@@ -87,9 +87,9 @@ type PlayersSummaryResponse struct {
 func newPlayerResponse(player Player) PlayerResponse {
 	response := common.CopyFieldsByName[PlayerResponse](&player)
 	response.HasAccount = player.UserID != nil
-	response.Teams = make([]PlayerTeamResponse, 0, len(player.Teams))
-	for _, team := range player.Teams {
-		response.Teams = append(response.Teams, common.CopyFieldsByName[PlayerTeamResponse](&team))
+	response.ActiveTeams = make([]PlayerTeamResponse, 0, len(player.ActiveTeams))
+	for _, team := range player.ActiveTeams {
+		response.ActiveTeams = append(response.ActiveTeams, common.CopyFieldsByName[PlayerTeamResponse](&team))
 	}
 	return response
 }

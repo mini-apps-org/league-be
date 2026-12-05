@@ -21,7 +21,7 @@ func NewHandler(cfg *config.Config, service Service) Handler {
 }
 
 // @Summary		List players
-// @Description	Live players with their active teams this season. Paged: `limit` rows per page (default 10). Pass `metadata.next_cursor` back as `cursor` for the next page, with the same filters and sort; it is null on the last page. `metadata.total` is sent on the first page only.
+// @Description	Live players with their active teams this session. Paged: `limit` rows per page (default 10). Pass `metadata.next_cursor` back as `cursor` for the next page, with the same filters and sort; it is null on the last page. `metadata.total` is sent on the first page only.
 // @Tags			players
 // @Produce		json
 // @Param			q			query		string	false	"search: full_name contains this, or member_id starts with it"
@@ -29,8 +29,8 @@ func NewHandler(cfg *config.Config, service Service) Handler {
 // @Param			is_paid		query		bool	false	"only paid (true) or unpaid (false) players"
 // @Param			status		query		string	false	"only this status"	Enums(ACTIVE, INACTIVE)
 // @Param			team_id		query		string	false	"only players on this team's active roster (uuid)"
-// @Param			free_agent	query		bool	false	"true: only players on no active team this season"
-// @Param			free_on		query		int		false	"only players with no active team this season playing on this ISO weekday, 1 (Monday) to 7 (Sunday)"
+// @Param			free_agent	query		bool	false	"true: only players on no active team this session"
+// @Param			free_on		query		int		false	"only players with no active team this session playing on this ISO weekday, 1 (Monday) to 7 (Sunday)"
 // @Param			sort		query		string	false	"sort field, - prefix for descending (default full_name)"	Enums(full_name, -full_name, skill_level, -skill_level, member_id, -member_id, created_at, -created_at)
 // @Param			limit		query		int		false	"rows per page, 1-200 (default 10)"
 // @Param			cursor		query		string	false	"metadata.next_cursor of the previous page"
@@ -101,7 +101,7 @@ func (h *Handler) ListPlayers(w http.ResponseWriter, r *http.Request) {
 }
 
 // @Summary		Players summary
-// @Description	The counts above the players list, over every live player regardless of filters: total, unpaid, free agents (no active team this season) and players on two or more active teams this season.
+// @Description	The counts above the players list, over every live player regardless of filters: total, unpaid, free agents (no active team this session) and players on two or more active teams this session.
 // @Tags			players
 // @Produce		json
 // @Success		200	{object}	handler.SuccessResponse[players.PlayersSummaryResponse]
@@ -151,7 +151,7 @@ func (h *Handler) CreatePlayer(w http.ResponseWriter, r *http.Request) {
 }
 
 // @Summary		Get a player
-// @Description	The player with their active teams and stats this season.
+// @Description	The player with their active teams and stats this session.
 // @Tags			players
 // @Produce		json
 // @Param			id	path		string	true	"player id (uuid)"

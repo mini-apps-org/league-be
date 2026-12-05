@@ -136,8 +136,8 @@ func TestCreatePlayer(t *testing.T) {
 		if repo.created.FullName != "Khoa Nguyen" || repo.created.Status != PlayerStatusActive {
 			t.Errorf("created = %+v, want trimmed name and ACTIVE", *repo.created)
 		}
-		if player.Teams == nil {
-			t.Error("a new player's Teams is nil; it must encode as []")
+		if player.ActiveTeams == nil {
+			t.Error("a new player's ActiveTeams is nil; it must encode as []")
 		}
 	})
 
@@ -284,11 +284,11 @@ func TestListPlayersAttachesActiveTeams(t *testing.T) {
 	if len(repo.teamLookupIDs) != 2 {
 		t.Errorf("team lookup ids = %v, want both players in one query", repo.teamLookupIDs)
 	}
-	if got := len(page.Items[0].Teams); got != 2 {
+	if got := len(page.Items[0].ActiveTeams); got != 2 {
 		t.Errorf("first player's teams = %d, want 2", got)
 	}
-	if page.Items[1].Teams == nil || len(page.Items[1].Teams) != 0 {
-		t.Errorf("free agent's teams = %#v, want an empty, non-nil slice", page.Items[1].Teams)
+	if page.Items[1].ActiveTeams == nil || len(page.Items[1].ActiveTeams) != 0 {
+		t.Errorf("free agent's teams = %#v, want an empty, non-nil slice", page.Items[1].ActiveTeams)
 	}
 	if page.Total == nil || *page.Total != 2 || repo.countCalls != 1 {
 		t.Errorf("total = %v after %d counts, want 2 after 1", page.Total, repo.countCalls)
@@ -362,7 +362,7 @@ func TestGetPlayerByIDReturnsTeamsAndStats(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(profile.Player.Teams) != 1 || profile.Stats.MatchesPlayed != 21 {
+	if len(profile.Player.ActiveTeams) != 1 || profile.Stats.MatchesPlayed != 21 {
 		t.Errorf("profile = %+v, want one team and 21 matches", *profile)
 	}
 }

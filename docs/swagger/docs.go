@@ -269,7 +269,7 @@ const docTemplate = `{
         },
         "/players": {
             "get": {
-                "description": "Live players with their active teams this season. Paged: ` + "`" + `limit` + "`" + ` rows per page (default 10). Pass ` + "`" + `metadata.next_cursor` + "`" + ` back as ` + "`" + `cursor` + "`" + ` for the next page, with the same filters and sort; it is null on the last page. ` + "`" + `metadata.total` + "`" + ` is sent on the first page only.",
+                "description": "Live players with their active teams this session. Paged: ` + "`" + `limit` + "`" + ` rows per page (default 10). Pass ` + "`" + `metadata.next_cursor` + "`" + ` back as ` + "`" + `cursor` + "`" + ` for the next page, with the same filters and sort; it is null on the last page. ` + "`" + `metadata.total` + "`" + ` is sent on the first page only.",
                 "produces": [
                     "application/json"
                 ],
@@ -314,13 +314,13 @@ const docTemplate = `{
                     },
                     {
                         "type": "boolean",
-                        "description": "true: only players on no active team this season",
+                        "description": "true: only players on no active team this session",
                         "name": "free_agent",
                         "in": "query"
                     },
                     {
                         "type": "integer",
-                        "description": "only players with no active team this season playing on this ISO weekday, 1 (Monday) to 7 (Sunday)",
+                        "description": "only players with no active team this session playing on this ISO weekday, 1 (Monday) to 7 (Sunday)",
                         "name": "free_on",
                         "in": "query"
                     },
@@ -438,7 +438,7 @@ const docTemplate = `{
         },
         "/players/summary": {
             "get": {
-                "description": "The counts above the players list, over every live player regardless of filters: total, unpaid, free agents (no active team this season) and players on two or more active teams this season.",
+                "description": "The counts above the players list, over every live player regardless of filters: total, unpaid, free agents (no active team this session) and players on two or more active teams this session.",
                 "produces": [
                     "application/json"
                 ],
@@ -464,7 +464,7 @@ const docTemplate = `{
         },
         "/players/{id}": {
             "get": {
-                "description": "The player with their active teams and stats this season.",
+                "description": "The player with their active teams and stats this session.",
                 "produces": [
                     "application/json"
                 ],
@@ -3018,6 +3018,12 @@ const docTemplate = `{
         "players.PlayerProfileResponse": {
             "type": "object",
             "properties": {
+                "active_teams": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/players.PlayerTeamResponse"
+                    }
+                },
                 "created_at": {
                     "type": "string"
                 },
@@ -3049,12 +3055,6 @@ const docTemplate = `{
                     "type": "string",
                     "example": "ACTIVE"
                 },
-                "teams": {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/players.PlayerTeamResponse"
-                    }
-                },
                 "updated_at": {
                     "type": "string"
                 }
@@ -3063,6 +3063,12 @@ const docTemplate = `{
         "players.PlayerResponse": {
             "type": "object",
             "properties": {
+                "active_teams": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/players.PlayerTeamResponse"
+                    }
+                },
                 "created_at": {
                     "type": "string"
                 },
@@ -3090,12 +3096,6 @@ const docTemplate = `{
                 "status": {
                     "type": "string",
                     "example": "ACTIVE"
-                },
-                "teams": {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/players.PlayerTeamResponse"
-                    }
                 },
                 "updated_at": {
                     "type": "string"

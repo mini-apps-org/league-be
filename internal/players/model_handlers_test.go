@@ -19,13 +19,13 @@ func TestResponsesCopyEveryField(t *testing.T) {
 			fillEveryField(t, &player)
 			var team PlayerTeam
 			fillEveryField(t, &team)
-			player.Teams = []PlayerTeam{team}
+			player.ActiveTeams = []PlayerTeam{team}
 			return newPlayerResponse(player)
 		}},
 		{"PlayerTeamResponse", func() any {
 			var team PlayerTeam
 			fillEveryField(t, &team)
-			return newPlayerResponse(Player{Teams: []PlayerTeam{team}}).Teams[0]
+			return newPlayerResponse(Player{ActiveTeams: []PlayerTeam{team}}).ActiveTeams[0]
 		}},
 		{"PlayerSeasonStatsResponse", func() any {
 			var stats PlayerSeasonStats
@@ -61,7 +61,7 @@ func TestPlayerResponseHasAccountWithoutUserID(t *testing.T) {
 	if newPlayerResponse(Player{}).HasAccount {
 		t.Error("has_account is true for a player with no user_id")
 	}
-	if response := newPlayerResponse(Player{}); response.Teams == nil {
+	if response := newPlayerResponse(Player{}); response.ActiveTeams == nil {
 		t.Error("teams is nil; it must encode as []")
 	}
 }

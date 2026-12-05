@@ -45,11 +45,11 @@ type Player struct {
 	CreatedAt  time.Time `db:"created_at"`
 	UpdatedAt  time.Time `db:"updated_at"`
 
-	// Teams are the player's active teams this season, attached by the service.
-	Teams []PlayerTeam `db:"-"`
+	// ActiveTeams are the player's active teams in the current session, attached by the service.
+	ActiveTeams []PlayerTeam `db:"-"`
 }
 
-// PlayerTeam is one active roster entry of a player in the active season, with the
+// PlayerTeam is one active roster entry of a player in the current session, with the
 // player's stats in that division.
 type PlayerTeam struct {
 	PlayerID      string    `db:"player_id"`
@@ -66,7 +66,7 @@ type PlayerTeam struct {
 	TotalPoints   int64     `db:"total_points"`
 }
 
-// PlayerSeasonStats sums players_stats over the active season's divisions.
+// PlayerSeasonStats sums players_stats over the current session's divisions.
 type PlayerSeasonStats struct {
 	MatchesPlayed int64 `db:"matches_played"`
 	MatchesWon    int64 `db:"matches_won"`
@@ -96,8 +96,8 @@ type PlayerPastTeam struct {
 type PlayersSummary struct {
 	Total      int64 `db:"total"`
 	Unpaid     int64 `db:"unpaid"`
-	FreeAgents int64 `db:"free_agents"` // on no active team this season
-	MultiTeam  int64 `db:"multi_team"`  // on two or more active teams this season
+	FreeAgents int64 `db:"free_agents"` // on no active team this session
+	MultiTeam  int64 `db:"multi_team"`  // on two or more active teams this session
 }
 
 // ListPlayersServiceParams filters are ANDed; a zero one is not applied.
@@ -107,8 +107,8 @@ type ListPlayersServiceParams struct {
 	IsPaid     *bool
 	Status     string
 	TeamID     string // on this team's active roster
-	FreeAgent  bool   // on no active team this season
-	FreeOn     int16  // no active team this season plays on this ISO weekday
+	FreeAgent  bool   // on no active team this session
+	FreeOn     int16  // no active team this session plays on this ISO weekday
 	Sort       model.SortParams
 	Page       model.CursorParams
 }
