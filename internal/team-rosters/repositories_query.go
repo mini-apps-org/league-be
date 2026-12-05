@@ -140,7 +140,8 @@ func (r *repository) GetPlayerIDByUserID(ctx context.Context, userID string) (st
 }
 
 func (r *repository) IsPaidPlayer(ctx context.Context, playerID string) (bool, error) {
-	const query = `SELECT is_paid FROM players WHERE id = $1`
+	// A soft-deleted player is not found, so they cannot be added to a roster.
+	const query = `SELECT is_paid FROM players WHERE id = $1 AND NOT is_deleted`
 	args := []any{
 		playerID,
 	}
