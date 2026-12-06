@@ -10,10 +10,12 @@ import (
 	"net/http"
 
 	"github.com/nguyentanvinh/league-be/internal/platform/config"
+	"github.com/nguyentanvinh/league-be/internal/platform/validation"
 )
 
 type Handler struct {
-	Config *config.Config
+	Config    *config.Config
+	Validator *validation.Validator
 }
 
 func (h *Handler) ReturnWithJSON(w http.ResponseWriter, statusCode int, v any) {

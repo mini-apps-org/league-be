@@ -57,6 +57,10 @@ definitions:
         allOf:
         - $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorCode'
         example: 404001
+      details:
+        items:
+          $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_validation.FieldError'
+        type: array
       message:
         example: That item no longer exists.
         type: string
@@ -339,6 +343,18 @@ definitions:
         allOf:
         - $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.Metadata'
         description: lists only; nil for a single item
+    type: object
+  github_com_nguyentanvinh_league-be_internal_platform_validation.FieldError:
+    properties:
+      field:
+        example: name
+        type: string
+      message:
+        example: name must be at most 100 characters
+        type: string
+      rule:
+        example: max
+        type: string
     type: object
   permissions.PermissionResponse:
     properties:
@@ -873,7 +889,11 @@ definitions:
         - 5e8a2c1d-3b7f-4a90-8c6e-2d1f0b9a7e44
         items:
           type: string
+        maxItems: 100
+        minItems: 1
         type: array
+    required:
+    - ids
     type: object
   teams.BulkDeleteTeamsResponse:
     properties:
@@ -890,15 +910,22 @@ definitions:
     properties:
       division_id:
         example: 7b1f0a52-2c6e-4d0a-9a3e-1f0c2b9d4e11
+        format: uuid
         type: string
       name:
         example: Cue Masters
+        maxLength: 100
         type: string
       team_code:
         example: "41503"
         type: string
       venue_id:
+        format: uuid
         type: string
+    required:
+    - division_id
+    - name
+    - team_code
     type: object
   teams.TeamResponse:
     properties:
@@ -922,14 +949,18 @@ definitions:
   teams.UpdateTeamRequest:
     properties:
       captain_player_id:
+        format: uuid
         type: string
       name:
         example: Cue Masters
+        maxLength: 100
+        minLength: 1
         type: string
       team_code:
         example: "41503"
         type: string
       venue_id:
+        format: uuid
         type: string
     type: object
   venues.VenueResponse:
@@ -1933,7 +1964,8 @@ paths:
         and its active roster closed, as DELETE /teams/{id} does. A team that cannot
         be deleted is listed in `failed` with the code and message the single delete
         returns (404001 missing or already deleted); the others are still deleted.
-        Always 200 once the request itself is valid. 1-100 ids; repeats are ignored.'
+        Always 200 once the request itself is valid. 1-100 ids, repeats included;
+        a repeated id is deleted once.'
       parameters:
       - description: teams to soft-delete
         in: body
@@ -2529,7 +2561,7 @@ paths:
         and has no fixture is removed, as DELETE /teams/{id}/permanent does. A team
         that cannot be deleted is listed in `failed` (404001 missing, 409001 not deleted
         yet or has fixtures); the others are still deleted. Always 200 once the request
-        itself is valid. 1-100 ids; repeats are ignored.'
+        itself is valid. 1-100 ids, repeats included; a repeated id is deleted once.'
       parameters:
       - description: soft-deleted teams to remove
         in: body
