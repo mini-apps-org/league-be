@@ -101,7 +101,7 @@ const docTemplate = `{
         },
         "/divisions": {
             "get": {
-                "description": "Paged by name: ` + "`" + `limit` + "`" + ` rows per page (default 10). Pass ` + "`" + `metadata.next_cursor` + "`" + ` back as ` + "`" + `cursor` + "`" + ` for the next page; it is null on the last page.",
+                "description": "Paged by name: ` + "`" + `limit` + "`" + ` rows per page (default 10). Pass ` + "`" + `metadata.next_cursor` + "`" + ` back as ` + "`" + `cursor` + "`" + ` for the next page, with the same filters; it is null on the last page. Divisions of a deleted session are left out.",
                 "produces": [
                     "application/json"
                 ],
@@ -110,6 +110,12 @@ const docTemplate = `{
                 ],
                 "summary": "List divisions",
                 "parameters": [
+                    {
+                        "type": "string",
+                        "description": "only divisions of this session (uuid)",
+                        "name": "session_id",
+                        "in": "query"
+                    },
                     {
                         "type": "integer",
                         "description": "rows per page, 1-200 (default 10)",
@@ -144,6 +150,299 @@ const docTemplate = `{
                     },
                     "403": {
                         "description": "403005 PERMISSION_DENIED",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "CSRFToken": []
+                    }
+                ],
+                "description": "A division belongs to one session for good and starts ` + "`" + `DRAFT` + "`" + `. ` + "`" + `name` + "`" + ` is unique within the session. ` + "`" + `start_time` + "`" + ` is league-local ` + "`" + `HH:MM` + "`" + ` and needs ` + "`" + `play_day` + "`" + `; null ` + "`" + `max_teams` + "`" + ` sets no limit.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "divisions"
+                ],
+                "summary": "Create a division",
+                "parameters": [
+                    {
+                        "description": "division to create",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/divisions.CreateDivisionRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-divisions_DivisionResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "400001 VALIDATION_FAILED (a field, min above max, or session_id matches no session)",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "403001 CSRF_COOKIE_ABSENT | 403002 CSRF_TOKEN_MISMATCH | 403005 PERMISSION_DENIED",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "409001 CONFLICT (name taken in the session)",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "CSRFToken": []
+                    }
+                ],
+                "description": "Best effort, in one transaction: every live division in ` + "`" + `ids` + "`" + ` with no live team is hidden from every read; its deleted teams, fixtures and stats are kept. A division that cannot be deleted is listed in ` + "`" + `failed` + "`" + ` (404001 missing or already deleted, 409001 it still has teams); the others are still deleted. Always 200 once the request itself is valid. 1-100 ids; repeats are ignored.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "divisions"
+                ],
+                "summary": "Soft-delete several divisions",
+                "parameters": [
+                    {
+                        "description": "divisions to soft-delete",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/divisions.BulkDeleteDivisionsRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-divisions_BulkDeleteDivisionsResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "400001 VALIDATION_FAILED (no ids, more than 100, or one is not a uuid)",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "401001 SESSION_COOKIE_ABSENT | 401002 SESSION_INVALID",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "403001 CSRF_COOKIE_ABSENT | 403002 CSRF_TOKEN_MISMATCH | 403005 PERMISSION_DENIED",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/divisions/permanent": {
+            "delete": {
+                "security": [
+                    {
+                        "CSRFToken": []
+                    }
+                ],
+                "description": "Best effort, in one transaction: every soft-deleted division in ` + "`" + `ids` + "`" + ` with no live team, fixture or player stats is removed, with its deleted teams, their rosters and roster log. Match results are never removed. A division that cannot be deleted is listed in ` + "`" + `failed` + "`" + ` (404001 missing, 409001 not soft-deleted yet, still has teams, or has matches or stats); the others are still deleted. Always 200 once the request itself is valid. 1-100 ids; repeats are ignored. Cannot be undone.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "divisions"
+                ],
+                "summary": "Permanently delete several divisions",
+                "parameters": [
+                    {
+                        "description": "soft-deleted divisions to remove",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/divisions.BulkDeleteDivisionsRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-divisions_BulkDeleteDivisionsResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "400001 VALIDATION_FAILED (no ids, more than 100, or one is not a uuid)",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "401001 SESSION_COOKIE_ABSENT | 401002 SESSION_INVALID",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "403001 CSRF_COOKIE_ABSENT | 403002 CSRF_TOKEN_MISMATCH | 403005 PERMISSION_DENIED",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "409001 CONFLICT (a team, fixture or stats row was written into one of the divisions mid-delete; nothing was deleted)",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/divisions/{id}": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "divisions"
+                ],
+                "summary": "Get a division",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "division id (uuid)",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-divisions_DivisionResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "400001 VALIDATION_FAILED",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "401001 SESSION_COOKIE_ABSENT | 401002 SESSION_INVALID",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "403005 PERMISSION_DENIED",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "404001 NOT_FOUND",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    }
+                }
+            },
+            "patch": {
+                "security": [
+                    {
+                        "CSRFToken": []
+                    }
+                ],
+                "description": "Partial update: an absent field is left unchanged; ` + "`" + `start_time` + "`" + ` and ` + "`" + `max_teams` + "`" + ` accept null to clear. A new ` + "`" + `play_day` + "`" + ` takes effect from the next generated fixture. Refused when ` + "`" + `max_teams` + "`" + ` drops below ` + "`" + `team_count` + "`" + `, when ` + "`" + `format` + "`" + ` changes after fixtures exist (400001), or when some of the division's players already play the new night in another division of the session (409001). Status changes are free between the four values.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "divisions"
+                ],
+                "summary": "Update a division",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "division id (uuid)",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "fields to change",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/divisions.UpdateDivisionRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-divisions_DivisionResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "400001 VALIDATION_FAILED",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "403001 CSRF_COOKIE_ABSENT | 403002 CSRF_TOKEN_MISMATCH | 403005 PERMISSION_DENIED",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "404001 NOT_FOUND",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "409001 CONFLICT (name taken in the session, or a same-night clash)",
                         "schema": {
                             "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
                         }
@@ -2414,6 +2713,108 @@ const docTemplate = `{
                 }
             }
         },
+        "divisions.BulkDeleteDivisionFailureResponse": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorCode"
+                        }
+                    ],
+                    "example": 409001
+                },
+                "id": {
+                    "type": "string"
+                },
+                "message": {
+                    "type": "string",
+                    "example": "the division still has teams"
+                }
+            }
+        },
+        "divisions.BulkDeleteDivisionsRequest": {
+            "type": "object",
+            "properties": {
+                "ids": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "example": [
+                        "5e8a2c1d-3b7f-4a90-8c6e-2d1f0b9a7e44"
+                    ]
+                }
+            }
+        },
+        "divisions.BulkDeleteDivisionsResponse": {
+            "type": "object",
+            "properties": {
+                "deleted_ids": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "failed": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/divisions.BulkDeleteDivisionFailureResponse"
+                    }
+                }
+            }
+        },
+        "divisions.CreateDivisionRequest": {
+            "type": "object",
+            "properties": {
+                "format": {
+                    "type": "string",
+                    "enum": [
+                        "8-ball",
+                        "9-ball",
+                        "10-ball"
+                    ],
+                    "example": "8-ball"
+                },
+                "max_teams": {
+                    "description": "null: no limit",
+                    "type": "integer",
+                    "example": 12
+                },
+                "name": {
+                    "type": "string",
+                    "example": "415 · Tuesday 8-Ball"
+                },
+                "play_day": {
+                    "description": "ISO weekday, 1 = Monday",
+                    "type": "integer",
+                    "maximum": 7,
+                    "minimum": 1,
+                    "example": 2
+                },
+                "roster_max_players": {
+                    "type": "integer",
+                    "example": 8
+                },
+                "roster_min_players": {
+                    "type": "integer",
+                    "example": 5
+                },
+                "session_id": {
+                    "type": "string",
+                    "format": "uuid"
+                },
+                "skill_level_cap": {
+                    "type": "integer",
+                    "example": 23
+                },
+                "start_time": {
+                    "description": "league-local HH:MM; needs play_day",
+                    "type": "string",
+                    "example": "19:30"
+                }
+            }
+        },
         "divisions.DivisionResponse": {
             "type": "object",
             "properties": {
@@ -2428,20 +2829,118 @@ const docTemplate = `{
                     "type": "string",
                     "format": "uuid"
                 },
+                "max_teams": {
+                    "description": "null: no limit set",
+                    "type": "integer",
+                    "example": 12
+                },
                 "name": {
                     "type": "string",
-                    "example": "8-Ball Open"
+                    "example": "415 · Tuesday 8-Ball"
+                },
+                "play_day": {
+                    "description": "ISO weekday, 1 = Monday; null until set",
+                    "type": "integer",
+                    "maximum": 7,
+                    "minimum": 1,
+                    "example": 2
+                },
+                "roster_max_players": {
+                    "type": "integer",
+                    "example": 8
+                },
+                "roster_min_players": {
+                    "type": "integer",
+                    "example": 5
                 },
                 "session_id": {
                     "type": "string",
                     "format": "uuid"
                 },
+                "session_name": {
+                    "type": "string",
+                    "example": "Fall 2026"
+                },
                 "skill_level_cap": {
                     "type": "integer",
                     "example": 23
                 },
+                "start_time": {
+                    "description": "league-local HH:MM; null until set",
+                    "type": "string",
+                    "example": "19:30"
+                },
+                "status": {
+                    "type": "string",
+                    "enum": [
+                        "DRAFT",
+                        "OPEN",
+                        "IN_PLAY",
+                        "COMPLETED"
+                    ],
+                    "example": "IN_PLAY"
+                },
+                "team_count": {
+                    "description": "teams not deleted",
+                    "type": "integer",
+                    "example": 10
+                },
                 "updated_at": {
                     "type": "string"
+                }
+            }
+        },
+        "divisions.UpdateDivisionRequest": {
+            "type": "object",
+            "properties": {
+                "format": {
+                    "type": "string",
+                    "enum": [
+                        "8-ball",
+                        "9-ball",
+                        "10-ball"
+                    ],
+                    "example": "8-ball"
+                },
+                "max_teams": {
+                    "type": "integer",
+                    "example": 12
+                },
+                "name": {
+                    "type": "string",
+                    "example": "415 · Tuesday 8-Ball"
+                },
+                "play_day": {
+                    "type": "integer",
+                    "maximum": 7,
+                    "minimum": 1,
+                    "example": 2
+                },
+                "roster_max_players": {
+                    "type": "integer",
+                    "example": 8
+                },
+                "roster_min_players": {
+                    "type": "integer",
+                    "example": 5
+                },
+                "skill_level_cap": {
+                    "type": "integer",
+                    "example": 23
+                },
+                "start_time": {
+                    "type": "string",
+                    "example": "19:30"
+                },
+                "status": {
+                    "type": "string",
+                    "enum": [
+                        "DRAFT",
+                        "OPEN",
+                        "IN_PLAY",
+                        "COMPLETED"
+                    ],
+                    "example": "OPEN"
                 }
             }
         },
@@ -2733,6 +3232,38 @@ const docTemplate = `{
             "properties": {
                 "data": {
                     "$ref": "#/definitions/auth.CurrentUserResponse"
+                },
+                "metadata": {
+                    "description": "lists only; nil for a single item",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.Metadata"
+                        }
+                    ]
+                }
+            }
+        },
+        "github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-divisions_BulkDeleteDivisionsResponse": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "$ref": "#/definitions/divisions.BulkDeleteDivisionsResponse"
+                },
+                "metadata": {
+                    "description": "lists only; nil for a single item",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.Metadata"
+                        }
+                    ]
+                }
+            }
+        },
+        "github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-divisions_DivisionResponse": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "$ref": "#/definitions/divisions.DivisionResponse"
                 },
                 "metadata": {
                     "description": "lists only; nil for a single item",

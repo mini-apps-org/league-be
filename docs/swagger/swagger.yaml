@@ -29,6 +29,77 @@ definitions:
       name:
         type: string
     type: object
+  divisions.BulkDeleteDivisionFailureResponse:
+    properties:
+      code:
+        allOf:
+        - $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorCode'
+        example: 409001
+      id:
+        type: string
+      message:
+        example: the division still has teams
+        type: string
+    type: object
+  divisions.BulkDeleteDivisionsRequest:
+    properties:
+      ids:
+        example:
+        - 5e8a2c1d-3b7f-4a90-8c6e-2d1f0b9a7e44
+        items:
+          type: string
+        type: array
+    type: object
+  divisions.BulkDeleteDivisionsResponse:
+    properties:
+      deleted_ids:
+        items:
+          type: string
+        type: array
+      failed:
+        items:
+          $ref: '#/definitions/divisions.BulkDeleteDivisionFailureResponse'
+        type: array
+    type: object
+  divisions.CreateDivisionRequest:
+    properties:
+      format:
+        enum:
+        - 8-ball
+        - 9-ball
+        - 10-ball
+        example: 8-ball
+        type: string
+      max_teams:
+        description: 'null: no limit'
+        example: 12
+        type: integer
+      name:
+        example: 415 · Tuesday 8-Ball
+        type: string
+      play_day:
+        description: ISO weekday, 1 = Monday
+        example: 2
+        maximum: 7
+        minimum: 1
+        type: integer
+      roster_max_players:
+        example: 8
+        type: integer
+      roster_min_players:
+        example: 5
+        type: integer
+      session_id:
+        format: uuid
+        type: string
+      skill_level_cap:
+        example: 23
+        type: integer
+      start_time:
+        description: league-local HH:MM; needs play_day
+        example: "19:30"
+        type: string
+    type: object
   divisions.DivisionResponse:
     properties:
       created_at:
@@ -39,16 +110,92 @@ definitions:
       id:
         format: uuid
         type: string
+      max_teams:
+        description: 'null: no limit set'
+        example: 12
+        type: integer
       name:
-        example: 8-Ball Open
+        example: 415 · Tuesday 8-Ball
         type: string
+      play_day:
+        description: ISO weekday, 1 = Monday; null until set
+        example: 2
+        maximum: 7
+        minimum: 1
+        type: integer
+      roster_max_players:
+        example: 8
+        type: integer
+      roster_min_players:
+        example: 5
+        type: integer
       session_id:
         format: uuid
+        type: string
+      session_name:
+        example: Fall 2026
         type: string
       skill_level_cap:
         example: 23
         type: integer
+      start_time:
+        description: league-local HH:MM; null until set
+        example: "19:30"
+        type: string
+      status:
+        enum:
+        - DRAFT
+        - OPEN
+        - IN_PLAY
+        - COMPLETED
+        example: IN_PLAY
+        type: string
+      team_count:
+        description: teams not deleted
+        example: 10
+        type: integer
       updated_at:
+        type: string
+    type: object
+  divisions.UpdateDivisionRequest:
+    properties:
+      format:
+        enum:
+        - 8-ball
+        - 9-ball
+        - 10-ball
+        example: 8-ball
+        type: string
+      max_teams:
+        example: 12
+        type: integer
+      name:
+        example: 415 · Tuesday 8-Ball
+        type: string
+      play_day:
+        example: 2
+        maximum: 7
+        minimum: 1
+        type: integer
+      roster_max_players:
+        example: 8
+        type: integer
+      roster_min_players:
+        example: 5
+        type: integer
+      skill_level_cap:
+        example: 23
+        type: integer
+      start_time:
+        example: "19:30"
+        type: string
+      status:
+        enum:
+        - DRAFT
+        - OPEN
+        - IN_PLAY
+        - COMPLETED
+        example: OPEN
         type: string
     type: object
   github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorBody:
@@ -236,6 +383,24 @@ definitions:
     properties:
       data:
         $ref: '#/definitions/auth.CurrentUserResponse'
+      metadata:
+        allOf:
+        - $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.Metadata'
+        description: lists only; nil for a single item
+    type: object
+  github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-divisions_BulkDeleteDivisionsResponse:
+    properties:
+      data:
+        $ref: '#/definitions/divisions.BulkDeleteDivisionsResponse'
+      metadata:
+        allOf:
+        - $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.Metadata'
+        description: lists only; nil for a single item
+    type: object
+  github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-divisions_DivisionResponse:
+    properties:
+      data:
+        $ref: '#/definitions/divisions.DivisionResponse'
       metadata:
         allOf:
         - $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.Metadata'
@@ -1017,10 +1182,57 @@ paths:
       tags:
       - auth
   /divisions:
+    delete:
+      consumes:
+      - application/json
+      description: 'Best effort, in one transaction: every live division in `ids`
+        with no live team is hidden from every read; its deleted teams, fixtures and
+        stats are kept. A division that cannot be deleted is listed in `failed` (404001
+        missing or already deleted, 409001 it still has teams); the others are still
+        deleted. Always 200 once the request itself is valid. 1-100 ids; repeats are
+        ignored.'
+      parameters:
+      - description: divisions to soft-delete
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/divisions.BulkDeleteDivisionsRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-divisions_BulkDeleteDivisionsResponse'
+        "400":
+          description: 400001 VALIDATION_FAILED (no ids, more than 100, or one is
+            not a uuid)
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "401":
+          description: 401001 SESSION_COOKIE_ABSENT | 401002 SESSION_INVALID
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "403":
+          description: 403001 CSRF_COOKIE_ABSENT | 403002 CSRF_TOKEN_MISMATCH | 403005
+            PERMISSION_DENIED
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+      security:
+      - CSRFToken: []
+      summary: Soft-delete several divisions
+      tags:
+      - divisions
     get:
       description: 'Paged by name: `limit` rows per page (default 10). Pass `metadata.next_cursor`
-        back as `cursor` for the next page; it is null on the last page.'
+        back as `cursor` for the next page, with the same filters; it is null on the
+        last page. Divisions of a deleted session are left out.'
       parameters:
+      - description: only divisions of this session (uuid)
+        in: query
+        name: session_id
+        type: string
       - description: rows per page, 1-200 (default 10)
         in: query
         name: limit
@@ -1049,6 +1261,179 @@ paths:
           schema:
             $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
       summary: List divisions
+      tags:
+      - divisions
+    post:
+      consumes:
+      - application/json
+      description: A division belongs to one session for good and starts `DRAFT`.
+        `name` is unique within the session. `start_time` is league-local `HH:MM`
+        and needs `play_day`; null `max_teams` sets no limit.
+      parameters:
+      - description: division to create
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/divisions.CreateDivisionRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-divisions_DivisionResponse'
+        "400":
+          description: 400001 VALIDATION_FAILED (a field, min above max, or session_id
+            matches no session)
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "403":
+          description: 403001 CSRF_COOKIE_ABSENT | 403002 CSRF_TOKEN_MISMATCH | 403005
+            PERMISSION_DENIED
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "409":
+          description: 409001 CONFLICT (name taken in the session)
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+      security:
+      - CSRFToken: []
+      summary: Create a division
+      tags:
+      - divisions
+  /divisions/{id}:
+    get:
+      parameters:
+      - description: division id (uuid)
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-divisions_DivisionResponse'
+        "400":
+          description: 400001 VALIDATION_FAILED
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "401":
+          description: 401001 SESSION_COOKIE_ABSENT | 401002 SESSION_INVALID
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "403":
+          description: 403005 PERMISSION_DENIED
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "404":
+          description: 404001 NOT_FOUND
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+      summary: Get a division
+      tags:
+      - divisions
+    patch:
+      consumes:
+      - application/json
+      description: 'Partial update: an absent field is left unchanged; `start_time`
+        and `max_teams` accept null to clear. A new `play_day` takes effect from the
+        next generated fixture. Refused when `max_teams` drops below `team_count`,
+        when `format` changes after fixtures exist (400001), or when some of the division''s
+        players already play the new night in another division of the session (409001).
+        Status changes are free between the four values.'
+      parameters:
+      - description: division id (uuid)
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: fields to change
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/divisions.UpdateDivisionRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-divisions_DivisionResponse'
+        "400":
+          description: 400001 VALIDATION_FAILED
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "403":
+          description: 403001 CSRF_COOKIE_ABSENT | 403002 CSRF_TOKEN_MISMATCH | 403005
+            PERMISSION_DENIED
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "404":
+          description: 404001 NOT_FOUND
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "409":
+          description: 409001 CONFLICT (name taken in the session, or a same-night
+            clash)
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+      security:
+      - CSRFToken: []
+      summary: Update a division
+      tags:
+      - divisions
+  /divisions/permanent:
+    delete:
+      consumes:
+      - application/json
+      description: 'Best effort, in one transaction: every soft-deleted division in
+        `ids` with no live team, fixture or player stats is removed, with its deleted
+        teams, their rosters and roster log. Match results are never removed. A division
+        that cannot be deleted is listed in `failed` (404001 missing, 409001 not soft-deleted
+        yet, still has teams, or has matches or stats); the others are still deleted.
+        Always 200 once the request itself is valid. 1-100 ids; repeats are ignored.
+        Cannot be undone.'
+      parameters:
+      - description: soft-deleted divisions to remove
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/divisions.BulkDeleteDivisionsRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-divisions_BulkDeleteDivisionsResponse'
+        "400":
+          description: 400001 VALIDATION_FAILED (no ids, more than 100, or one is
+            not a uuid)
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "401":
+          description: 401001 SESSION_COOKIE_ABSENT | 401002 SESSION_INVALID
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "403":
+          description: 403001 CSRF_COOKIE_ABSENT | 403002 CSRF_TOKEN_MISMATCH | 403005
+            PERMISSION_DENIED
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "409":
+          description: 409001 CONFLICT (a team, fixture or stats row was written into
+            one of the divisions mid-delete; nothing was deleted)
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+      security:
+      - CSRFToken: []
+      summary: Permanently delete several divisions
       tags:
       - divisions
   /health:
