@@ -28,10 +28,16 @@ var constraintErrors = map[string]error{
 	"team_matches_away_division_team_fkey": ErrTeamHasMatches,
 }
 
+// CreateTeam inserts only into a division that is not soft-deleted; no row back means
+// ErrDivisionNotFound. FOR KEY SHARE makes a concurrent division soft delete, which locks
+// the row FOR UPDATE, finish first, and the WHERE is then checked against its result.
 func (r *repository) CreateTeam(ctx context.Context, params CreateTeamServiceParams) (*Team, error) {
 	const query = `
 INSERT INTO teams (division_id, team_code, name, venue_id)
-VALUES ($1, $2, $3, $4)
+SELECT divisions.id, $2::text, $3::text, $4::uuid
+FROM divisions
+WHERE divisions.id = $1 AND NOT divisions.is_deleted
+FOR KEY SHARE
 RETURNING ` + teamColumns
 	args := []any{
 		params.DivisionID, // $1 division_id
@@ -41,6 +47,9 @@ RETURNING ` + teamColumns
 	}
 
 	team, err := repo.QueryOne[Team](ctx, r.conn(ctx), query, args...)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, ErrDivisionNotFound
+	}
 	if sentinel := handler.ConstraintError(err, constraintErrors); sentinel != nil {
 		return nil, sentinel
 	}
