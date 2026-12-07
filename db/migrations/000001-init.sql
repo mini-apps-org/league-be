@@ -106,15 +106,26 @@ CREATE TABLE IF NOT EXISTS divisions (
 	-- a player may not be on two active teams whose divisions share a play day.
 	play_day         SMALLINT
 		CONSTRAINT divisions_play_day_check CHECK (play_day BETWEEN 1 AND 7),
-	-- ACTIVE or INACTIVE, validated by the API. INACTIVE: kept and listed, but not in use.
-	-- Not a delete.
-	status           TEXT        NOT NULL DEFAULT 'ACTIVE',
+	-- When matches start on play_day, in league-local time (leagues.timezone). It repeats
+	-- every week of the session, so it is a TIME; each fixture's own instant is
+	-- team_matches.scheduled_at.
+	start_time       TIME,
+	-- How many teams the division takes. NULL: no limit set.
+	max_teams        SMALLINT
+		CONSTRAINT divisions_max_teams_check CHECK (max_teams > 0),
+	-- DRAFT, OPEN (taking teams), IN_PLAY or COMPLETED, validated by the API. Not a delete.
+	status           TEXT        NOT NULL DEFAULT 'DRAFT',
+	-- DELETE /divisions sets it; DELETE /divisions/permanent removes only a row already marked.
+	is_deleted       BOOLEAN     NOT NULL DEFAULT false,
 	created_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
 	updated_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
 
 	UNIQUE (session_id, name),
 	CONSTRAINT divisions_roster_min_max_check
-		CHECK (roster_min_players IS NULL OR roster_max_players IS NULL OR roster_min_players <= roster_max_players)
+		CHECK (roster_min_players IS NULL OR roster_max_players IS NULL OR roster_min_players <= roster_max_players),
+	-- A start time means nothing without the night it starts on.
+	CONSTRAINT divisions_start_time_play_day_check
+		CHECK (start_time IS NULL OR play_day IS NOT NULL)
 );
 
 CREATE TABLE IF NOT EXISTS venues (

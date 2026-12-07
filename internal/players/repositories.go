@@ -18,7 +18,8 @@ const playerColumns = `id, user_id, member_id, full_name, skill_level, is_paid, 
 // between sessions. It is what "this session" means for teams, free agents, nights and stats.
 const currentSessionDivisionIDs = `
 SELECT d.id FROM divisions d
-WHERE d.session_id IN (
+WHERE NOT d.is_deleted
+  AND d.session_id IN (
     SELECT DISTINCT ON (s.league_id) s.id
     FROM league_sessions s
     WHERE NOT s.is_deleted
