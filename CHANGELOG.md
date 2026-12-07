@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.13.0](https://github.com/mini-apps-org/league-be/releases/tag/0.13.0) - 2026-12-07
+
+- [#PR17](https://github.com/mini-apps-org/league-be/pull/17)
+  - feat(common): add `OptionalInt` and `JoinStrings` helpers to common
+  - feat(division): add `division` CRUD
+  - feat(division): add other features ignore soft-deleted `divisions`
+
 ## [0.12.0](https://github.com/mini-apps-org/league-be/releases/tag/0.12.0) - 2026-12-05
 
 - [#PR16](https://github.com/mini-apps-org/league-be/pull/16)
