@@ -17,15 +17,18 @@ import (
 // given in db/migrations, to its sentinel. The SQLSTATE alone cannot tell them apart:
 // one INSERT INTO teams can violate three different foreign keys.
 var constraintErrors = map[string]error{
-	"teams_division_id_team_code_key":      ErrDuplicateTeamCode, // unique within a division
-	"teams_team_code_key":                  ErrDuplicateTeamCode, // unique across the league, on databases that had it
-	"teams_division_id_fkey":               ErrDivisionNotFound,
-	"teams_venue_id_fkey":                  ErrVenueNotFound,
-	"teams_captain_player_id_fkey":         ErrPlayerNotFound,
-	"team_matches_home_team_id_fkey":       ErrTeamHasMatches,
-	"team_matches_away_team_id_fkey":       ErrTeamHasMatches,
-	"team_matches_home_division_team_fkey": ErrTeamHasMatches,
-	"team_matches_away_division_team_fkey": ErrTeamHasMatches,
+	"teams_division_id_team_code_key":           ErrDuplicateTeamCode, // unique within a division
+	"teams_team_code_key":                       ErrDuplicateTeamCode, // unique across the league, on databases that had it
+	"teams_division_id_fkey":                    ErrDivisionNotFound,
+	"teams_venue_id_fkey":                       ErrVenueNotFound,
+	"teams_captain_player_id_fkey":              ErrPlayerNotFound,
+	"team_matches_home_team_id_fkey":            ErrTeamHasMatches,
+	"team_matches_away_team_id_fkey":            ErrTeamHasMatches,
+	"team_matches_home_division_team_fkey":      ErrTeamHasMatches,
+	"team_matches_away_division_team_fkey":      ErrTeamHasMatches,
+	"team_match_scorekeepers_team_id_fkey":      ErrTeamHasMatches,
+	"team_match_takeover_requests_team_id_fkey": ErrTeamHasMatches,
+	"team_match_submissions_team_id_fkey":       ErrTeamHasMatches,
 }
 
 // CreateTeam inserts only into a division that is not soft-deleted; no row back means

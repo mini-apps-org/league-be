@@ -300,7 +300,7 @@ ON CONFLICT (skill_level_a, skill_level_b) DO NOTHING;
 -- Matches
 -- -----------------------------------------------------------------------------
 
--- One row per team night, consisting of five individual matches.
+-- One row per team night, consisting of five player matches.
 CREATE TABLE IF NOT EXISTS team_matches (
 	id            UUID        PRIMARY KEY DEFAULT uuid_generate_v4(),
 	division_id   UUID        NOT NULL REFERENCES divisions (id),
@@ -309,14 +309,22 @@ CREATE TABLE IF NOT EXISTS team_matches (
 	away_team_id  UUID        NOT NULL REFERENCES teams (id),
 	venue_id      UUID        REFERENCES venues (id),
 	scheduled_at  TIMESTAMPTZ NOT NULL,
-	status        VARCHAR(20) NOT NULL DEFAULT 'scheduled',
+	-- SCHEDULED, IN_PROGRESS, PENDING_VERIFICATION or PUBLISHED, validated by the API.
+	status        VARCHAR(20) NOT NULL DEFAULT 'SCHEDULED',
 	home_points   SMALLINT    NOT NULL DEFAULT 0,  -- Maintained by trigger
 	away_points   SMALLINT    NOT NULL DEFAULT 0,
 	submitted_by  TEXT        REFERENCES users (id),
 	submitted_at  TIMESTAMPTZ,
+	-- Who puts up first in Match 1, chosen by the coin flip on the phone; the coin result is
+	-- not kept. Matches 2..5 alternate, so they are derived, not stored.
+	first_put_up_side    TEXT        CHECK (first_put_up_side IN ('HOME', 'AWAY')),
+	first_put_up_set_by  TEXT        REFERENCES users (id) ON DELETE SET NULL,
+	first_put_up_set_at  TIMESTAMPTZ,
 	created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
 	updated_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
 
+	CONSTRAINT team_matches_first_put_up_complete_check
+		CHECK ((first_put_up_side IS NULL) = (first_put_up_set_at IS NULL)),
 	-- Both teams must be in the match's division. No ON DELETE: a team with a fixture stays.
 	CONSTRAINT team_matches_home_division_team_fkey
 		FOREIGN KEY (home_team_id, division_id) REFERENCES teams (id, division_id),
@@ -328,8 +336,9 @@ CREATE TABLE IF NOT EXISTS team_matches (
 CREATE INDEX IF NOT EXISTS team_matches_division_id_week_no_idx
 	ON team_matches (division_id, week_no);
 
+-- One player against one player, Match 1..5 of a team night: the official, published result.
 -- Snapshot skill levels and race values at put-up to preserve match history.
-CREATE TABLE IF NOT EXISTS individual_matches (
+CREATE TABLE IF NOT EXISTS player_matches (
 	id                UUID        PRIMARY KEY DEFAULT uuid_generate_v4(),
 	team_match_id     UUID        NOT NULL REFERENCES team_matches (id),
 	match_order       SMALLINT    NOT NULL CHECK (match_order BETWEEN 1 AND 5),
@@ -355,18 +364,138 @@ CREATE TABLE IF NOT EXISTS individual_matches (
 	UNIQUE (team_match_id, match_order)
 );
 
-CREATE INDEX IF NOT EXISTS individual_matches_home_player_id_idx
-	ON individual_matches (home_player_id);
+CREATE INDEX IF NOT EXISTS player_matches_home_player_id_idx
+	ON player_matches (home_player_id);
 
-CREATE INDEX IF NOT EXISTS individual_matches_away_player_id_idx
-	ON individual_matches (away_player_id);
+CREATE INDEX IF NOT EXISTS player_matches_away_player_id_idx
+	ON player_matches (away_player_id);
+
+-- The official racks of one player match, copied from the verified team submission.
+CREATE TABLE IF NOT EXISTS player_matches_racks (
+	id               UUID        PRIMARY KEY DEFAULT uuid_generate_v4(),
+	player_match_id  UUID        NOT NULL REFERENCES player_matches (id),
+	rack_no          SMALLINT    NOT NULL CHECK (rack_no > 0),
+	breaker_side     TEXT        NOT NULL CHECK (breaker_side IN ('HOME', 'AWAY')),
+	winner_side      TEXT        NOT NULL CHECK (winner_side IN ('HOME', 'AWAY')),
+	innings          SMALLINT    NOT NULL DEFAULT 0 CHECK (innings >= 0),
+	home_def_shots   SMALLINT    NOT NULL DEFAULT 0 CHECK (home_def_shots >= 0),
+	away_def_shots   SMALLINT    NOT NULL DEFAULT 0 CHECK (away_def_shots >= 0),
+	created_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
+
+	CONSTRAINT player_matches_racks_player_match_id_rack_no_key UNIQUE (player_match_id, rack_no)
+);
+
+
+-- -----------------------------------------------------------------------------
+-- Scorekeeping (internal/matches/README.md)
+-- -----------------------------------------------------------------------------
+
+-- Who may score each player match for each team (match_order 1..5). version is a fencing
+-- token: +1 on every handover, and the scorekeeper's writes send it, so a phone that lost
+-- control is rejected. The backend keeps no draft: on RELEASE the draft waits in
+-- handoff_draft only until the new scorekeeper's phone fetches it.
+CREATE TABLE IF NOT EXISTS team_match_scorekeepers (
+	team_match_id        UUID        NOT NULL REFERENCES team_matches (id),
+	team_id              UUID        NOT NULL REFERENCES teams (id),
+	match_order          SMALLINT    NOT NULL CHECK (match_order BETWEEN 1 AND 5),
+	scorekeeper_user_id  TEXT        NOT NULL REFERENCES users (id),
+	version              INTEGER     NOT NULL DEFAULT 1 CHECK (version > 0),
+	claimed_at           TIMESTAMPTZ NOT NULL DEFAULT now(),
+	last_seen_at         TIMESTAMPTZ NOT NULL DEFAULT now(),
+
+	PRIMARY KEY (team_match_id, team_id, match_order)
+);
+
+CREATE TABLE IF NOT EXISTS team_match_takeover_requests (
+	id                      UUID        PRIMARY KEY DEFAULT uuid_generate_v4(),
+	team_match_id           UUID        NOT NULL REFERENCES team_matches (id),
+	team_id                 UUID        NOT NULL REFERENCES teams (id),
+	match_order             SMALLINT    NOT NULL CHECK (match_order BETWEEN 1 AND 5),
+	requested_by            TEXT        NOT NULL REFERENCES users (id),
+	-- The scorekeeper version this request wants to replace; a stale request cannot win.
+	from_version            INTEGER     NOT NULL,
+	-- PENDING, RELEASED, DECLINED, AUTO_GRANTED or CANCELLED, validated by the API.
+	status                  TEXT        NOT NULL DEFAULT 'PENDING',
+	expires_at              TIMESTAMPTZ NOT NULL,  -- created_at + 20 s
+	resolved_by             TEXT        REFERENCES users (id) ON DELETE SET NULL,
+	resolved_at             TIMESTAMPTZ,
+	-- Mailbox for the draft sent with RELEASE. Cleared (NULL) once the requester fetches it.
+	handoff_draft           JSONB,
+	handoff_schema_version  SMALLINT,
+	handoff_delivered_at    TIMESTAMPTZ,
+	created_at              TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- At most one open request per player match per team.
+CREATE UNIQUE INDEX IF NOT EXISTS team_match_takeover_requests_pending_key
+	ON team_match_takeover_requests (team_match_id, team_id, match_order) WHERE status = 'PENDING';
+
+-- One team's submitted version of the night, waiting to be verified. Each player match's
+-- scorekeeper sends its finished result; the captain then submits. Only the agreed version
+-- is copied into player_matches and player_matches_racks. The submission tables mirror those
+-- two column for column: a change to a column on one changes the other in the same migration.
+CREATE TABLE IF NOT EXISTS team_match_submissions (
+	id             UUID        PRIMARY KEY DEFAULT uuid_generate_v4(),
+	team_match_id  UUID        NOT NULL REFERENCES team_matches (id),
+	team_id        UUID        NOT NULL REFERENCES teams (id),
+	-- NULL until the team taps Submit; player matches can be sent before that.
+	submitted_by   TEXT        REFERENCES users (id) ON DELETE SET NULL,
+	submitted_at   TIMESTAMPTZ,
+	-- Set on both submissions once both teams have submitted; then nothing can be replaced.
+	is_locked      BOOLEAN     NOT NULL DEFAULT false,
+	created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+
+	CONSTRAINT team_match_submissions_team_match_id_team_id_key UNIQUE (team_match_id, team_id)
+);
+
+CREATE TABLE IF NOT EXISTS team_match_submission_player_matches (
+	team_match_submission_id  UUID        NOT NULL REFERENCES team_match_submissions (id),
+	match_order               SMALLINT    NOT NULL CHECK (match_order BETWEEN 1 AND 5),
+	-- PLAYED, FORFEIT_HOME or FORFEIT_AWAY, validated by the API.
+	outcome                   TEXT        NOT NULL DEFAULT 'PLAYED',
+	lag_winner_side           TEXT        CHECK (lag_winner_side IN ('HOME', 'AWAY')),
+	home_player_id            UUID        REFERENCES players (id),
+	away_player_id            UUID        REFERENCES players (id),
+	home_skill_level          SMALLINT,
+	away_skill_level          SMALLINT,
+	home_race                 SMALLINT,
+	away_race                 SMALLINT,
+	home_games                SMALLINT    NOT NULL DEFAULT 0 CHECK (home_games >= 0),
+	away_games                SMALLINT    NOT NULL DEFAULT 0 CHECK (away_games >= 0),
+	innings                   SMALLINT    CHECK (innings >= 0),
+	home_def_shots            SMALLINT    NOT NULL DEFAULT 0 CHECK (home_def_shots >= 0),
+	away_def_shots            SMALLINT    NOT NULL DEFAULT 0 CHECK (away_def_shots >= 0),
+	home_points               SMALLINT    NOT NULL DEFAULT 0,
+	away_points               SMALLINT    NOT NULL DEFAULT 0,
+	-- The scorekeeper who sent this result, and when.
+	entered_by                TEXT        REFERENCES users (id) ON DELETE SET NULL,
+	updated_at                TIMESTAMPTZ NOT NULL DEFAULT now(),
+
+	PRIMARY KEY (team_match_submission_id, match_order)
+);
+
+CREATE TABLE IF NOT EXISTS team_match_submission_player_matches_racks (
+	team_match_submission_id  UUID      NOT NULL,
+	match_order               SMALLINT  NOT NULL,
+	rack_no                   SMALLINT  NOT NULL CHECK (rack_no > 0),
+	breaker_side              TEXT      NOT NULL CHECK (breaker_side IN ('HOME', 'AWAY')),
+	winner_side               TEXT      NOT NULL CHECK (winner_side IN ('HOME', 'AWAY')),
+	innings                   SMALLINT  NOT NULL DEFAULT 0 CHECK (innings >= 0),
+	home_def_shots            SMALLINT  NOT NULL DEFAULT 0 CHECK (home_def_shots >= 0),
+	away_def_shots            SMALLINT  NOT NULL DEFAULT 0 CHECK (away_def_shots >= 0),
+
+	PRIMARY KEY (team_match_submission_id, match_order, rack_no),
+	CONSTRAINT team_match_submission_player_matches_racks_player_match_fkey
+		FOREIGN KEY (team_match_submission_id, match_order)
+		REFERENCES team_match_submission_player_matches (team_match_submission_id, match_order)
+);
 
 
 -- -----------------------------------------------------------------------------
 -- Aggregates
 -- -----------------------------------------------------------------------------
 
--- Denormalised rollup of individual_matches, one row per player per division, which
+-- Denormalised rollup of player_matches, one row per player per division, which
 -- is what the roster screen reads. Counters are INTEGER rather than the SMALLINT used
 -- for per-match values: these are season sums, and a rollup is where a silent overflow
 -- would do the most damage.
@@ -499,10 +628,10 @@ INSERT INTO permissions (code, name, description) VALUES
 	('roster.update',             'Update rosters',        'Edit a roster entry.'),
 	('roster.delete',             'Delete rosters',        'Remove a player from a roster.'),
 
-	('match.read',                'View matches',          'See scheduled and completed matches and their scores.'),
-	('match.create',              'Create matches',        'Schedule a team match.'),
-	('match.update',              'Update matches',        'Put players up and record games, innings and defensive shots.'),
-	('match.delete',              'Delete matches',        'Remove a scheduled match.'),
+	('match.read',                'View matches',          'See team matches, their put-up order, scorekeeper, team submissions and results.'),
+	('match.create',              'Create matches',        'Schedule a team match; claim scoring for a team and request a take-over.'),
+	('match.update',              'Update matches',        'Put players up, set the first put-up, answer or cancel a take-over, save the draft and submit the team scorecard.'),
+	('match.delete',              'Delete matches',        'Remove a scheduled match, or clear a first put-up saved by mistake.'),
 
 	('user.read',                 'View users',            'See the accounts that can sign in.'),
 	('user.create',               'Create users',          'Create an account outside the Google sign-in flow.'),
@@ -543,7 +672,10 @@ JOIN permissions p ON (r.code, p.code) IN (
 	('CAPTAIN', 'roster.update'),
 	('CAPTAIN', 'roster.delete'),
 	('CAPTAIN', 'match.create'),
-	('CAPTAIN', 'match.update')
+	('CAPTAIN', 'match.update'),
+	-- Any player on a team may keep score or take over (internal/matches/README.md).
+	('PLAYER',  'match.create'),
+	('PLAYER',  'match.update')
 )
 ON CONFLICT (role_id, permission_id) DO NOTHING;
 
