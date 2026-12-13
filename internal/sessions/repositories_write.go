@@ -208,11 +208,30 @@ WITH doomed_sessions AS (
       AND ls.is_deleted
 ), doomed_divisions AS (
     SELECT id FROM divisions WHERE session_id IN (SELECT id FROM doomed_sessions)
-), removed_individual_matches AS (
-    DELETE FROM individual_matches
-    WHERE team_match_id IN (
-        SELECT id FROM team_matches WHERE division_id IN (SELECT id FROM doomed_divisions)
+), doomed_team_matches AS (
+    SELECT id FROM team_matches WHERE division_id IN (SELECT id FROM doomed_divisions)
+), doomed_team_match_submissions AS (
+    SELECT id FROM team_match_submissions
+    WHERE team_match_id IN (SELECT id FROM doomed_team_matches)
+), removed_team_match_submission_player_matches_racks AS (
+    DELETE FROM team_match_submission_player_matches_racks
+    WHERE team_match_submission_id IN (SELECT id FROM doomed_team_match_submissions)
+), removed_team_match_submission_player_matches AS (
+    DELETE FROM team_match_submission_player_matches
+    WHERE team_match_submission_id IN (SELECT id FROM doomed_team_match_submissions)
+), removed_team_match_submissions AS (
+    DELETE FROM team_match_submissions WHERE id IN (SELECT id FROM doomed_team_match_submissions)
+), removed_team_match_takeover_requests AS (
+    DELETE FROM team_match_takeover_requests WHERE team_match_id IN (SELECT id FROM doomed_team_matches)
+), removed_team_match_scorekeepers AS (
+    DELETE FROM team_match_scorekeepers WHERE team_match_id IN (SELECT id FROM doomed_team_matches)
+), removed_player_matches_racks AS (
+    DELETE FROM player_matches_racks
+    WHERE player_match_id IN (
+        SELECT id FROM player_matches WHERE team_match_id IN (SELECT id FROM doomed_team_matches)
     )
+), removed_player_matches AS (
+    DELETE FROM player_matches WHERE team_match_id IN (SELECT id FROM doomed_team_matches)
 ), removed_team_matches AS (
     DELETE FROM team_matches WHERE division_id IN (SELECT id FROM doomed_divisions)
 ), removed_players_stats AS (

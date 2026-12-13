@@ -17,14 +17,16 @@ import (
 // db/migrations, to its sentinel. Every foreign key into players is listed: any of them
 // failing a permanent delete means the player has history.
 var constraintErrors = map[string]error{
-	"member_id_sequences_last_value_check":   ErrMemberIDExhausted,
-	"team_rosters_player_id_fkey":            ErrPlayerHasHistory,
-	"team_roster_events_player_id_fkey":      ErrPlayerHasHistory,
-	"skill_level_history_player_id_fkey":     ErrPlayerHasHistory,
-	"individual_matches_home_player_id_fkey": ErrPlayerHasHistory,
-	"individual_matches_away_player_id_fkey": ErrPlayerHasHistory,
-	"players_stats_player_id_fkey":           ErrPlayerHasHistory,
-	"teams_captain_player_id_fkey":           ErrPlayerHasHistory,
+	"member_id_sequences_last_value_check":                     ErrMemberIDExhausted,
+	"team_rosters_player_id_fkey":                              ErrPlayerHasHistory,
+	"team_roster_events_player_id_fkey":                        ErrPlayerHasHistory,
+	"skill_level_history_player_id_fkey":                       ErrPlayerHasHistory,
+	"player_matches_home_player_id_fkey":                       ErrPlayerHasHistory,
+	"player_matches_away_player_id_fkey":                       ErrPlayerHasHistory,
+	"team_match_submission_player_matches_home_player_id_fkey": ErrPlayerHasHistory,
+	"team_match_submission_player_matches_away_player_id_fkey": ErrPlayerHasHistory,
+	"players_stats_player_id_fkey":                             ErrPlayerHasHistory,
+	"teams_captain_player_id_fkey":                             ErrPlayerHasHistory,
 }
 
 // CreatePlayer inserts the player; member_id comes from its default, next_member_id().

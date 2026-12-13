@@ -152,7 +152,7 @@ SELECT EXISTS (SELECT 1 FROM league_sessions WHERE league_id = $1 AND id = $2 AN
 SELECT
     tm.week_no                                    AS week_no,
     count(*)                                      AS match_count,
-    count(*) FILTER (WHERE tm.status = 'submitted') AS submitted_count,
+    count(*) FILTER (WHERE tm.status = 'PUBLISHED') AS submitted_count,
     min(tm.scheduled_at)                          AS first_scheduled_at
 FROM team_matches tm
 JOIN divisions d ON d.id = tm.division_id
