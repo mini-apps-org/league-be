@@ -1704,6 +1704,135 @@
                 }
             }
         },
+        "/team-matches/{id}": {
+            "get": {
+                "description": "One team night. `put_up_order` is the side that puts up first in Match 1 to 5, null until the coin flip is saved. Team matches of a deleted division are left out.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "team-matches"
+                ],
+                "summary": "Get a team match",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "team match id (uuid)",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-matches_TeamMatchResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "400001 VALIDATION_FAILED",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "401001 SESSION_COOKIE_ABSENT | 401002 SESSION_INVALID",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "403005 PERMISSION_DENIED",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "404001 NOT_FOUND",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/team-matches/{id}/first-put-up": {
+            "put": {
+                "security": [
+                    {
+                        "CSRFToken": []
+                    }
+                ],
+                "description": "Saves which side puts up first in Match 1, chosen by the coin flip on the phone; Matches 2 to 5 alternate. The coin result itself is not sent. The night moves from `SCHEDULED` to `IN_PROGRESS`. It is saved once: the phone may flip as often as it likes, then sends the final choice. A second save gets 409. Only a player on either team's active roster, or an admin, may save it.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "team-matches"
+                ],
+                "summary": "Save the first put-up (coin flip)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "team match id (uuid)",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "the side that puts up first in Match 1",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/matches.UpdateTeamMatchFirstPutUpRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-matches_TeamMatchResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "400001 VALIDATION_FAILED",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "401001 SESSION_COOKIE_ABSENT | 401002 SESSION_INVALID",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "403001 CSRF_COOKIE_ABSENT | 403002 CSRF_TOKEN_MISMATCH | 403005 PERMISSION_DENIED (not on either roster)",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "404001 NOT_FOUND",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "409001 CONFLICT (already saved, or the night is no longer SCHEDULED)",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/teams": {
             "get": {
                 "description": "Paged: `limit` rows per page (default 10). Pass `metadata.next_cursor` back as `cursor` for the next page, with the same filters and sort; it is null on the last page. `metadata.total` (rows matching the filters) is sent on the first page only.",
@@ -3268,6 +3397,22 @@
                 }
             }
         },
+        "github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-matches_TeamMatchResponse": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "$ref": "#/definitions/matches.TeamMatchResponse"
+                },
+                "metadata": {
+                    "description": "lists only; nil for a single item",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.Metadata"
+                        }
+                    ]
+                }
+            }
+        },
         "github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-permissions_PermissionResponse": {
             "type": "object",
             "properties": {
@@ -3441,6 +3586,104 @@
                             "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.Metadata"
                         }
                     ]
+                }
+            }
+        },
+        "matches.TeamMatchResponse": {
+            "type": "object",
+            "properties": {
+                "away_team_id": {
+                    "type": "string",
+                    "format": "uuid"
+                },
+                "away_team_name": {
+                    "type": "string",
+                    "example": "Eight Ball Bandits"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "division_id": {
+                    "type": "string",
+                    "format": "uuid"
+                },
+                "first_put_up_set_at": {
+                    "type": "string"
+                },
+                "first_put_up_set_by": {
+                    "type": "string"
+                },
+                "first_put_up_side": {
+                    "description": "null until the coin flip is saved",
+                    "type": "string",
+                    "enum": [
+                        "HOME",
+                        "AWAY"
+                    ],
+                    "example": "HOME"
+                },
+                "home_team_id": {
+                    "type": "string",
+                    "format": "uuid"
+                },
+                "home_team_name": {
+                    "type": "string",
+                    "example": "Corner Pocket Crew"
+                },
+                "id": {
+                    "type": "string",
+                    "format": "uuid"
+                },
+                "put_up_order": {
+                    "description": "The side that puts up first in Match 1 to 5; null until the coin flip is saved.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "example": [
+                        "HOME",
+                        "AWAY",
+                        "HOME",
+                        "AWAY",
+                        "HOME"
+                    ]
+                },
+                "scheduled_at": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string",
+                    "enum": [
+                        "SCHEDULED",
+                        "IN_PROGRESS",
+                        "PENDING_VERIFICATION",
+                        "PUBLISHED"
+                    ],
+                    "example": "IN_PROGRESS"
+                },
+                "updated_at": {
+                    "type": "string"
+                },
+                "venue_id": {
+                    "type": "string",
+                    "format": "uuid"
+                },
+                "week_no": {
+                    "type": "integer",
+                    "example": 10
+                }
+            }
+        },
+        "matches.UpdateTeamMatchFirstPutUpRequest": {
+            "type": "object",
+            "properties": {
+                "first_put_up_side": {
+                    "type": "string",
+                    "enum": [
+                        "HOME",
+                        "AWAY"
+                    ],
+                    "example": "HOME"
                 }
             }
         },

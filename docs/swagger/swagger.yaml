@@ -406,6 +406,15 @@ definitions:
         - $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.Metadata'
         description: lists only; nil for a single item
     type: object
+  github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-matches_TeamMatchResponse:
+    properties:
+      data:
+        $ref: '#/definitions/matches.TeamMatchResponse'
+      metadata:
+        allOf:
+        - $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.Metadata'
+        description: lists only; nil for a single item
+    type: object
   github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-permissions_PermissionResponse:
     properties:
       data:
@@ -504,6 +513,79 @@ definitions:
         allOf:
         - $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.Metadata'
         description: lists only; nil for a single item
+    type: object
+  matches.TeamMatchResponse:
+    properties:
+      away_team_id:
+        format: uuid
+        type: string
+      away_team_name:
+        example: Eight Ball Bandits
+        type: string
+      created_at:
+        type: string
+      division_id:
+        format: uuid
+        type: string
+      first_put_up_set_at:
+        type: string
+      first_put_up_set_by:
+        type: string
+      first_put_up_side:
+        description: null until the coin flip is saved
+        enum:
+        - HOME
+        - AWAY
+        example: HOME
+        type: string
+      home_team_id:
+        format: uuid
+        type: string
+      home_team_name:
+        example: Corner Pocket Crew
+        type: string
+      id:
+        format: uuid
+        type: string
+      put_up_order:
+        description: The side that puts up first in Match 1 to 5; null until the coin
+          flip is saved.
+        example:
+        - HOME
+        - AWAY
+        - HOME
+        - AWAY
+        - HOME
+        items:
+          type: string
+        type: array
+      scheduled_at:
+        type: string
+      status:
+        enum:
+        - SCHEDULED
+        - IN_PROGRESS
+        - PENDING_VERIFICATION
+        - PUBLISHED
+        example: IN_PROGRESS
+        type: string
+      updated_at:
+        type: string
+      venue_id:
+        format: uuid
+        type: string
+      week_no:
+        example: 10
+        type: integer
+    type: object
+  matches.UpdateTeamMatchFirstPutUpRequest:
+    properties:
+      first_put_up_side:
+        enum:
+        - HOME
+        - AWAY
+        example: HOME
+        type: string
     type: object
   permissions.PermissionResponse:
     properties:
@@ -2310,6 +2392,98 @@ paths:
       summary: Permanently delete several league sessions
       tags:
       - sessions
+  /team-matches/{id}:
+    get:
+      description: One team night. `put_up_order` is the side that puts up first in
+        Match 1 to 5, null until the coin flip is saved. Team matches of a deleted
+        division are left out.
+      parameters:
+      - description: team match id (uuid)
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-matches_TeamMatchResponse'
+        "400":
+          description: 400001 VALIDATION_FAILED
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "401":
+          description: 401001 SESSION_COOKIE_ABSENT | 401002 SESSION_INVALID
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "403":
+          description: 403005 PERMISSION_DENIED
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "404":
+          description: 404001 NOT_FOUND
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+      summary: Get a team match
+      tags:
+      - team-matches
+  /team-matches/{id}/first-put-up:
+    put:
+      consumes:
+      - application/json
+      description: 'Saves which side puts up first in Match 1, chosen by the coin
+        flip on the phone; Matches 2 to 5 alternate. The coin result itself is not
+        sent. The night moves from `SCHEDULED` to `IN_PROGRESS`. It is saved once:
+        the phone may flip as often as it likes, then sends the final choice. A second
+        save gets 409. Only a player on either team''s active roster, or an admin,
+        may save it.'
+      parameters:
+      - description: team match id (uuid)
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: the side that puts up first in Match 1
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/matches.UpdateTeamMatchFirstPutUpRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-matches_TeamMatchResponse'
+        "400":
+          description: 400001 VALIDATION_FAILED
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "401":
+          description: 401001 SESSION_COOKIE_ABSENT | 401002 SESSION_INVALID
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "403":
+          description: 403001 CSRF_COOKIE_ABSENT | 403002 CSRF_TOKEN_MISMATCH | 403005
+            PERMISSION_DENIED (not on either roster)
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "404":
+          description: 404001 NOT_FOUND
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "409":
+          description: 409001 CONFLICT (already saved, or the night is no longer SCHEDULED)
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+      security:
+      - CSRFToken: []
+      summary: Save the first put-up (coin flip)
+      tags:
+      - team-matches
   /teams:
     delete:
       consumes:
