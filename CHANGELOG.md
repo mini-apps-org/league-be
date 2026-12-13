@@ -1,8 +1,8 @@
 # Changelog
 
-## [TBD](https://github.com/mini-apps-org/league-be/releases/tag/TBD) - 2026-12-XX
+## [0.14.0](https://github.com/mini-apps-org/league-be/releases/tag/0.14.0) - 2026-12-13
 
-- [#TBD](https://github.com/mini-apps-org/league-be/pull/TBD)
+- [#PR18](https://github.com/mini-apps-org/league-be/pull/PR18)
   - docs(match): `scorekeeper` feature design
   - feat(match): coin flip API (`GET team match`, `PUT first put-up`)
   - feat(match): add scorekeeping schema (`player_matches`, `first put-up`, `scorekeepers`, `submissions`, `status` values)
