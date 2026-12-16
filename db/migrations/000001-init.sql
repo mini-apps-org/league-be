@@ -320,11 +320,17 @@ CREATE TABLE IF NOT EXISTS team_matches (
 	first_put_up_side    TEXT        CHECK (first_put_up_side IN ('HOME', 'AWAY')),
 	first_put_up_set_by  TEXT        REFERENCES users (id) ON DELETE SET NULL,
 	first_put_up_set_at  TIMESTAMPTZ,
+	-- The put-up lease: who is putting up on their phone, until when. Free once it runs out.
+	put_up_locked_by     TEXT        REFERENCES users (id) ON DELETE SET NULL,
+	put_up_locked_until  TIMESTAMPTZ,
 	created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
 	updated_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
 
 	CONSTRAINT team_matches_first_put_up_complete_check
 		CHECK ((first_put_up_side IS NULL) = (first_put_up_set_at IS NULL)),
+	-- Deleting the holder's account clears only put_up_locked_by; the lease then runs out.
+	CONSTRAINT team_matches_put_up_lock_complete_check
+		CHECK (put_up_locked_by IS NULL OR put_up_locked_until IS NOT NULL),
 	-- Both teams must be in the match's division. No ON DELETE: a team with a fixture stays.
 	CONSTRAINT team_matches_home_division_team_fkey
 		FOREIGN KEY (home_team_id, division_id) REFERENCES teams (id, division_id),
@@ -342,7 +348,7 @@ CREATE TABLE IF NOT EXISTS player_matches (
 	id                UUID        PRIMARY KEY DEFAULT uuid_generate_v4(),
 	team_match_id     UUID        NOT NULL REFERENCES team_matches (id),
 	match_order       SMALLINT    NOT NULL CHECK (match_order BETWEEN 1 AND 5),
-	first_put_up      TEXT        NOT NULL,  -- home in match 1, then alternate
+	first_put_up      TEXT        NOT NULL,  -- HOME or AWAY, from team_matches' put-up order
 	home_player_id    UUID        REFERENCES players (id),
 	away_player_id    UUID        REFERENCES players (id),
 	home_skill_level  SMALLINT,
@@ -356,8 +362,8 @@ CREATE TABLE IF NOT EXISTS player_matches (
 	away_def_shots    SMALLINT    NOT NULL DEFAULT 0 CHECK (away_def_shots >= 0),
 	home_points       SMALLINT    NOT NULL DEFAULT 0,
 	away_points       SMALLINT    NOT NULL DEFAULT 0,
-	status            TEXT        NOT NULL DEFAULT 'pending'
-		CHECK (status IN ('pending', 'complete')),
+	-- IN_PROGRESS (created by the put-up Confirm) or PUBLISHED, validated by the API.
+	status            TEXT        NOT NULL DEFAULT 'IN_PROGRESS',
 	entered_by        TEXT        REFERENCES users (id),
 	updated_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
 
