@@ -82,7 +82,7 @@ func (s *service) DeleteRole(ctx context.Context, id string) error {
 	if err != nil {
 		return handler.MapFeatureError(err, roleErrorMappings)
 	}
-	if role.Code == CodeSuperAdmin {
+	if role.Code == RoleCodeSuperAdmin {
 		return superAdminProtectedError()
 	}
 

@@ -7,9 +7,9 @@ type RoleCode string
 
 // Seeded by the migration. Add codes; never rename them.
 const (
-	CodeSuperAdmin RoleCode = "SUPER_ADMIN"
-	CodeCaptain    RoleCode = "CAPTAIN"
-	CodePlayer     RoleCode = "PLAYER"
+	RoleCodeSuperAdmin RoleCode = "SUPER_ADMIN"
+	RoleCodeCaptain    RoleCode = "CAPTAIN"
+	RoleCodePlayer     RoleCode = "PLAYER"
 )
 
 type Role struct {
