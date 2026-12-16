@@ -1713,7 +1713,7 @@ const docTemplate = `{
         },
         "/team-matches/{id}": {
             "get": {
-                "description": "One team night. ` + "`" + `put_up_order` + "`" + ` is the side that puts up first in Match 1 to 5, null until the coin flip is saved. Team matches of a deleted division are left out.",
+                "description": "One team night. ` + "`" + `put_up_order` + "`" + ` is the side that puts up first in Match 1 to 5, null until the coin flip is saved. ` + "`" + `player_matches` + "`" + ` are the matches put up so far, each with whether each team has sent its result; ` + "`" + `viewer_side` + "`" + ` is the caller's team, null when they are on neither roster. Team matches of a deleted division are left out.",
                 "produces": [
                     "application/json"
                 ],
@@ -1833,6 +1833,353 @@ const docTemplate = `{
                     },
                     "409": {
                         "description": "409001 CONFLICT (already saved, or the night is no longer SCHEDULED)",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/team-matches/{id}/player-matches/{match_order}/put-up": {
+            "put": {
+                "security": [
+                    {
+                        "CSRFToken": []
+                    }
+                ],
+                "description": "The put-up Confirm: both players of Match ` + "`" + `match_order` + "`" + `, picked on the phone that holds the put-up lock, saved as one new player match, ` + "`" + `IN_PROGRESS` + "`" + `, with each player's skill level and the races from the race chart. Matches are put up in order. Each pick must be on its team's active roster, keep the team within the division's skill level cap, and not have played tonight unless the team is short of players (see ` + "`" + `put-up-candidates` + "`" + `). Releases the lock.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "team-matches"
+                ],
+                "summary": "Put up a player match",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "team match id (uuid)",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "1 to 5",
+                        "name": "match_order",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "one player of each team",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/matches.PutUpPlayerMatchRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-matches_PlayerMatchResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "400001 VALIDATION_FAILED (bad id, match_order, or a player not on that team's roster)",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "401001 SESSION_COOKIE_ABSENT | 401002 SESSION_INVALID",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "403001 CSRF_COOKIE_ABSENT | 403002 CSRF_TOKEN_MISMATCH | 403005 PERMISSION_DENIED (not on either roster)",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "404001 NOT_FOUND",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "409001 CONFLICT (lock not held, already put up, earlier match not put up, put-up not open, over the cap, or already played)",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/team-matches/{id}/put-up-candidates": {
+            "get": {
+                "description": "A team's active roster for its next put-up in this team match. A player gets their own team, from their roster, and ` + "`" + `team_id` + "`" + ` is ignored. A SUPER_ADMIN bypasses the roster check: ` + "`" + `team_id` + "`" + ` picks the home or the away team (any other is a 400), and without it they get the home team. ` + "`" + `played_match_orders` + "`" + ` lists the player matches tonight the team already put each player up for; empty means the player has not played. ` + "`" + `is_short_of_players` + "`" + ` is true when no player who has not played can be put up within the skill level cap of 23, so one who has may play twice.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "team-matches"
+                ],
+                "summary": "List put-up candidates",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "team match id (uuid)",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "SUPER_ADMIN only: the home or the away team id (uuid)",
+                        "name": "team_id",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-matches_PutUpCandidatesResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "400001 VALIDATION_FAILED",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "401001 SESSION_COOKIE_ABSENT | 401002 SESSION_INVALID",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "403005 PERMISSION_DENIED (not on either roster)",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "404001 NOT_FOUND",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/team-matches/{id}/put-up-lock": {
+            "put": {
+                "security": [
+                    {
+                        "CSRFToken": []
+                    }
+                ],
+                "description": "One phone puts up both players of a match while every other phone waits. Opening the put-up screen claims the lock for 60 seconds; the phone calls again to renew it while the screen is open. ` + "`" + `GET /team-matches/{id}` + "`" + ` shows the holder (` + "`" + `put_up_locked_by` + "`" + `, ` + "`" + `put_up_locked_by_name` + "`" + `, ` + "`" + `put_up_locked_until` + "`" + `) so other phones show the put-up as locked. A lock past ` + "`" + `put_up_locked_until` + "`" + ` is free. Only a player of either team, or an admin, may claim it, once the first put-up is saved.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "team-matches"
+                ],
+                "summary": "Claim or renew the put-up lock",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "team match id (uuid)",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-matches_TeamMatchResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "400001 VALIDATION_FAILED",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "401001 SESSION_COOKIE_ABSENT | 401002 SESSION_INVALID",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "403001 CSRF_COOKIE_ABSENT | 403002 CSRF_TOKEN_MISMATCH | 403005 PERMISSION_DENIED (not on either roster)",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "404001 NOT_FOUND",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "409001 CONFLICT (another phone holds the lock, or put-up is not open)",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/team-matches/{id}/put-up-lock/release": {
+            "put": {
+                "security": [
+                    {
+                        "CSRFToken": []
+                    }
+                ],
+                "description": "Releases the caller's put-up lock, as when they leave the put-up screen without confirming. Releasing a lock the caller does not hold changes nothing. A PUT rather than a DELETE, so a player needs only ` + "`" + `match.update` + "`" + `.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "team-matches"
+                ],
+                "summary": "Release the put-up lock",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "team match id (uuid)",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-matches_TeamMatchResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "400001 VALIDATION_FAILED",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "401001 SESSION_COOKIE_ABSENT | 401002 SESSION_INVALID",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "403001 CSRF_COOKIE_ABSENT | 403002 CSRF_TOKEN_MISMATCH | 403005 PERMISSION_DENIED",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "404001 NOT_FOUND",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/team-matches/{id}/submission/player-matches/{match_order}": {
+            "put": {
+                "security": [
+                    {
+                        "CSRFToken": []
+                    }
+                ],
+                "description": "Sends the caller's team's result of one player match to that team's submission. Each team scores the match on its own phone and sends its own version; the team comes from the caller's active roster. Exactly one player must reach their race. The players, skill levels and races are copied from the put-up, and the points are computed: 3-0 on a shutout, 2-1 when the loser reached the hill, 2-0 otherwise. Sending again replaces it until the submission locks. The next match's put-up opens once both teams have sent this one.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "team-matches"
+                ],
+                "summary": "Submit a player match result",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "team match id (uuid)",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "1 to 5",
+                        "name": "match_order",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "games, innings and defensive shots",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/matches.SubmitPlayerMatchResultRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-matches_PlayerMatchResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "400001 VALIDATION_FAILED (bad id, match_order, or a result that does not fit the races)",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "401001 SESSION_COOKIE_ABSENT | 401002 SESSION_INVALID",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "403001 CSRF_COOKIE_ABSENT | 403002 CSRF_TOKEN_MISMATCH | 403005 PERMISSION_DENIED (not on either roster)",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "404001 NOT_FOUND (team match, or the player match is not put up)",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "409001 CONFLICT (the team's submission is locked)",
                         "schema": {
                             "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
                         }
@@ -3404,6 +3751,38 @@ const docTemplate = `{
                 }
             }
         },
+        "github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-matches_PlayerMatchResponse": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "$ref": "#/definitions/matches.PlayerMatchResponse"
+                },
+                "metadata": {
+                    "description": "lists only; nil for a single item",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.Metadata"
+                        }
+                    ]
+                }
+            }
+        },
+        "github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-matches_PutUpCandidatesResponse": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "$ref": "#/definitions/matches.PutUpCandidatesResponse"
+                },
+                "metadata": {
+                    "description": "lists only; nil for a single item",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.Metadata"
+                        }
+                    ]
+                }
+            }
+        },
         "github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-matches_TeamMatchResponse": {
             "type": "object",
             "properties": {
@@ -3596,6 +3975,162 @@ const docTemplate = `{
                 }
             }
         },
+        "matches.PlayerMatchResponse": {
+            "type": "object",
+            "properties": {
+                "away_player_id": {
+                    "type": "string",
+                    "format": "uuid"
+                },
+                "away_player_name": {
+                    "type": "string",
+                    "example": "Thomas Dinh"
+                },
+                "away_race": {
+                    "type": "integer",
+                    "example": 5
+                },
+                "away_skill_level": {
+                    "type": "integer",
+                    "example": 6
+                },
+                "away_team_submitted": {
+                    "type": "boolean"
+                },
+                "first_put_up": {
+                    "type": "string",
+                    "enum": [
+                        "HOME",
+                        "AWAY"
+                    ],
+                    "example": "HOME"
+                },
+                "home_player_id": {
+                    "type": "string",
+                    "format": "uuid"
+                },
+                "home_player_name": {
+                    "type": "string",
+                    "example": "Pablo Gonzalez Moreno"
+                },
+                "home_race": {
+                    "type": "integer",
+                    "example": 3
+                },
+                "home_skill_level": {
+                    "type": "integer",
+                    "example": 4
+                },
+                "home_team_submitted": {
+                    "description": "Whether each team has sent its result for this match.",
+                    "type": "boolean"
+                },
+                "id": {
+                    "type": "string",
+                    "format": "uuid"
+                },
+                "match_order": {
+                    "type": "integer",
+                    "example": 1
+                },
+                "status": {
+                    "type": "string",
+                    "enum": [
+                        "IN_PROGRESS",
+                        "PUBLISHED"
+                    ],
+                    "example": "IN_PROGRESS"
+                },
+                "updated_at": {
+                    "type": "string"
+                }
+            }
+        },
+        "matches.PutUpCandidateResponse": {
+            "type": "object",
+            "properties": {
+                "full_name": {
+                    "type": "string",
+                    "example": "Nguyen Van A"
+                },
+                "member_id": {
+                    "type": "string",
+                    "example": "10234"
+                },
+                "played_match_orders": {
+                    "description": "The player matches tonight this team already put the player up for, ascending; empty\nwhen they have not played.",
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    },
+                    "example": [
+                        1,
+                        3
+                    ]
+                },
+                "player_id": {
+                    "type": "string",
+                    "format": "uuid"
+                },
+                "skill_level": {
+                    "type": "integer",
+                    "example": 5
+                }
+            }
+        },
+        "matches.PutUpCandidatesResponse": {
+            "type": "object",
+            "properties": {
+                "candidates": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/matches.PutUpCandidateResponse"
+                    }
+                },
+                "is_short_of_players": {
+                    "description": "No player who has not played tonight can be put up within the cap, so one who has may\nplay twice, or the team forfeits the match.",
+                    "type": "boolean"
+                }
+            }
+        },
+        "matches.PutUpPlayerMatchRequest": {
+            "type": "object",
+            "properties": {
+                "away_player_id": {
+                    "type": "string",
+                    "format": "uuid"
+                },
+                "home_player_id": {
+                    "type": "string",
+                    "format": "uuid"
+                }
+            }
+        },
+        "matches.SubmitPlayerMatchResultRequest": {
+            "type": "object",
+            "properties": {
+                "away_def_shots": {
+                    "type": "integer",
+                    "example": 0
+                },
+                "away_games": {
+                    "type": "integer",
+                    "example": 5
+                },
+                "home_def_shots": {
+                    "type": "integer",
+                    "example": 1
+                },
+                "home_games": {
+                    "type": "integer",
+                    "example": 2
+                },
+                "innings": {
+                    "type": "integer",
+                    "example": 14
+                }
+            }
+        },
         "matches.TeamMatchResponse": {
             "type": "object",
             "properties": {
@@ -3641,6 +4176,24 @@ const docTemplate = `{
                     "type": "string",
                     "format": "uuid"
                 },
+                "player_matches": {
+                    "description": "The player matches put up so far, in match order.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/matches.PlayerMatchResponse"
+                    }
+                },
+                "put_up_locked_by": {
+                    "description": "Who holds the put-up lease and until when; all three null when nobody does. Every other\nphone shows the put-up as locked meanwhile.",
+                    "type": "string"
+                },
+                "put_up_locked_by_name": {
+                    "type": "string",
+                    "example": "Thomas Dinh"
+                },
+                "put_up_locked_until": {
+                    "type": "string"
+                },
                 "put_up_order": {
                     "description": "The side that puts up first in Match 1 to 5; null until the coin flip is saved.",
                     "type": "array",
@@ -3674,6 +4227,14 @@ const docTemplate = `{
                 "venue_id": {
                     "type": "string",
                     "format": "uuid"
+                },
+                "viewer_side": {
+                    "description": "The caller's team in this night: the side whose active roster holds their player. Null\nwhen they are on neither roster.",
+                    "type": "string",
+                    "enum": [
+                        "HOME",
+                        "AWAY"
+                    ]
                 },
                 "week_no": {
                     "type": "integer",
@@ -4009,9 +4570,9 @@ const docTemplate = `{
                 "PLAYER"
             ],
             "x-enum-varnames": [
-                "CodeSuperAdmin",
-                "CodeCaptain",
-                "CodePlayer"
+                "RoleCodeSuperAdmin",
+                "RoleCodeCaptain",
+                "RoleCodePlayer"
             ]
         },
         "roles.RoleResponse": {
