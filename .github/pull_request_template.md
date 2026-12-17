@@ -2,6 +2,12 @@
 
 What problem does this solve (maximum 3 sentences)? Link the ticket.
 
+## Links
+
+- Ticket:
+- Frontend PR:
+- External API docs / references: <!-- third-party API docs, specs or other references -->
+
 ## What changed
 
 - Describe the smallest useful change.
