@@ -2,6 +2,7 @@ GO          := $(shell which go)
 AIR         := $(shell which air)
 SWAG        := $(shell which swag)
 PSQL        := $(shell which psql)
+GOLANGCI_LINT := $(shell which golangci-lint)
 
 FILE_ENV    := ./.env
 
@@ -60,6 +61,26 @@ swagger:
 .PHONY: vet
 vet:
 	$(GO) vet ./...
+
+# The same checks CI runs before the tests: golangci-lint with its default linters, then
+# gofmt. The pre-commit hook in .githooks runs this target.
+.PHONY: lint
+lint:
+	@if [ -z "$(GOLANGCI_LINT)" ]; then \
+		echo "lint: golangci-lint not found; install it with: brew install golangci-lint"; \
+		exit 1; \
+	fi
+	$(GOLANGCI_LINT) run ./...
+	@unformatted=$$(gofmt -l .); \
+	if [ -n "$$unformatted" ]; then \
+		echo "lint: not gofmt-ed (run gofmt -w on them):"; echo "$$unformatted"; \
+		exit 1; \
+	fi
+
+# Points git at the tracked hooks in .githooks; run once per clone.
+.PHONY: hooks
+hooks:
+	git config core.hooksPath .githooks
 
 .PHONY: mockgen
 mockgen:

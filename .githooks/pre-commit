@@ -1,0 +1,13 @@
+#!/bin/sh
+# Runs `make lint` (golangci-lint + gofmt, as in CI) before a commit that touches Go code.
+# Enable once per clone with `make hooks`. Skip once with `git commit --no-verify`.
+
+if [ -z "$(git diff --cached --name-only --diff-filter=ACMR -- '*.go' go.mod go.sum)" ]; then
+	exit 0
+fi
+
+echo "pre-commit: make lint"
+if ! make lint; then
+	echo "pre-commit: lint failed; fix the issues above, or commit with --no-verify to skip"
+	exit 1
+fi

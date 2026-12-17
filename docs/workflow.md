@@ -154,6 +154,10 @@ curl localhost:9200/api/v1/health
 
 ## 8. Commit
 
+A pre-commit hook runs `make lint` (golangci-lint, then gofmt — the checks CI runs first)
+whenever the commit touches Go code. Enable it once per clone with `make hooks`; it needs
+`golangci-lint` on `PATH` (`brew install golangci-lint`). `git commit --no-verify` skips it.
+
 Conventional commits, lowercase imperative subject, no trailing period:
 
 ```
