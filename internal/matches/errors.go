@@ -18,7 +18,7 @@ var (
 	ErrPutUpLockNotHeld        = errors.New("matches: put-up lock not held")
 	ErrPlayerMatchAlreadyPutUp = errors.New("matches: player match already put up")
 	ErrPutUpOutOfOrder         = errors.New("matches: earlier player match not put up")
-	ErrPreviousResultsMissing  = errors.New("matches: earlier player match not submitted by both teams")
+	ErrPreviousResultsMissing  = errors.New("matches: earlier player match not submitted by either team")
 	ErrPlayerMatchNotPutUp     = errors.New("matches: player match has no races")
 	ErrSubmissionLocked        = errors.New("matches: team submission locked")
 )
@@ -34,7 +34,7 @@ var matchErrorMappings = []handler.ErrorMapping{
 	{Sentinel: ErrPutUpLockNotHeld, Code: handler.CodeConflict, Message: "claim the put-up lock before confirming; yours is missing or has run out"},
 	{Sentinel: ErrPlayerMatchAlreadyPutUp, Code: handler.CodeConflict, Message: "this player match is already put up"},
 	{Sentinel: ErrPutUpOutOfOrder, Code: handler.CodeConflict, Message: "put up the earlier player matches first"},
-	{Sentinel: ErrPreviousResultsMissing, Code: handler.CodeConflict, Message: "both teams must submit the earlier player matches' results before the next put-up"},
+	{Sentinel: ErrPreviousResultsMissing, Code: handler.CodeConflict, Message: "a team must submit the earlier player matches' results before the next put-up"},
 	{Sentinel: ErrPlayerMatchNotPutUp, Code: handler.CodeConflict, Message: "this player match has no races to score against"},
 	{Sentinel: ErrSubmissionLocked, Code: handler.CodeConflict, Message: "your team's submission is locked; it can no longer change"},
 	{Sentinel: ErrFirstPutUpAlreadySet, Code: handler.CodeConflict, Message: "the first put-up is already saved, or the team match is no longer SCHEDULED"},

@@ -264,7 +264,7 @@ func (h *Handler) parseTeamMatchRequest(w http.ResponseWriter, r *http.Request) 
 }
 
 // @Summary		Submit a player match result
-// @Description	Sends the caller's team's result of one player match to that team's submission. Each team scores the match on its own phone and sends its own version; the team comes from the caller's active roster. Exactly one player must reach their race. The players, skill levels and races are copied from the put-up, and the points are computed: 3-0 on a shutout, 2-1 when the loser reached the hill, 2-0 otherwise. Sending again replaces it until the submission locks. The next match's put-up opens once both teams have sent this one.
+// @Description	Sends the caller's team's result of one player match to that team's submission. Each team scores the match on its own phone and sends its own version; the team comes from the caller's active roster. Exactly one player must reach their race. The players, skill levels and races are copied from the put-up, and the points are computed: 3-0 on a shutout, 2-1 when the loser reached the hill, 2-0 otherwise. Sending again replaces it until the submission locks. The next match's put-up opens once either team has sent this one. A SUPER_ADMIN bypasses the roster check and sends the home team's result.
 // @Tags			team-matches
 // @Accept			json
 // @Produce		json

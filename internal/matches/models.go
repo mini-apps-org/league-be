@@ -103,9 +103,15 @@ type PlayerMatch struct {
 	UpdatedAt         time.Time `db:"updated_at"`
 }
 
+// TODO vincent: Will bring back after clear the business
 // isSubmittedByBothTeams is whether both teams have sent their result for this match.
 func (m PlayerMatch) isSubmittedByBothTeams() bool {
 	return m.HomeTeamSubmitted && m.AwayTeamSubmitted
+}
+
+// isSubmittedByEitherTeam is whether at least one team has sent its result for this match.
+func (m PlayerMatch) isSubmittedByEitherTeam() bool {
+	return m.HomeTeamSubmitted || m.AwayTeamSubmitted
 }
 
 // PlayerMatchResult is one team's finished result of one player match, as its scorekeeper

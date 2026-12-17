@@ -524,8 +524,16 @@ func TestCheckPutUpMatchOrder(t *testing.T) {
 		{"already put up", []int16{1, 2}, 2, ErrPlayerMatchAlreadyPutUp},
 		{"skipping a match", []int16{1}, 3, ErrPutUpOutOfOrder},
 	}
-	t.Run("the earlier match still waits for a team's result", func(t *testing.T) {
+	t.Run("one team's result of the earlier match is enough", func(t *testing.T) {
 		playerMatches := putUpPlayerMatches(1)
+		playerMatches[0].AwayTeamSubmitted = false
+		if err := checkPutUpMatchOrder(playerMatches, 2); err != nil {
+			t.Fatalf("err = %v, want nil", err)
+		}
+	})
+	t.Run("the earlier match still waits for any team's result", func(t *testing.T) {
+		playerMatches := putUpPlayerMatches(1)
+		playerMatches[0].HomeTeamSubmitted = false
 		playerMatches[0].AwayTeamSubmitted = false
 		if err := checkPutUpMatchOrder(playerMatches, 2); !errors.Is(err, ErrPreviousResultsMissing) {
 			t.Fatalf("err = %v, want ErrPreviousResultsMissing", err)
@@ -714,6 +722,18 @@ func TestSubmitPlayerMatchResult(t *testing.T) {
 		}
 		if repo.submitted == nil || *repo.submitted != want {
 			t.Fatalf("submitted = %+v, want %+v", repo.submitted, want)
+		}
+	})
+
+	t.Run("a SUPER_ADMIN bypasses the roster check and sends the home team's result", func(t *testing.T) {
+		repo := &fakeRepository{teamMatch: openPutUpTeamMatch(""), roleCodes: []string{"SUPER_ADMIN"}, playerMatches: putUpPlayerMatches(1)}
+		svc := NewService(repo, grantedPermissions{"match.update"}, fakeTransactor{}, testLogger)
+
+		if _, err := svc.SubmitPlayerMatchResult(context.Background(), testUserID, testTeamMatchID, 1, homeWin); err != nil {
+			t.Fatalf("err = %v", err)
+		}
+		if repo.submitted == nil || repo.submitted.TeamID != "home-team" {
+			t.Fatalf("submitted = %+v, want team home-team", repo.submitted)
 		}
 	})
 

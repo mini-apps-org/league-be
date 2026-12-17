@@ -478,9 +478,10 @@ sequenceDiagram
 - In one transaction, with the team match row locked (`SELECT … FOR UPDATE`) so every put-up
   of the night is checked against the ones before it:
   - The caller holds a live put-up lock; otherwise 409.
-  - Match `match_order` is not put up yet, and every earlier match is put up with both teams'
-    results in; otherwise 409. A night is put up one match at a time: put up Match n, both
-    teams score it and submit, then Match n + 1 is put up.
+  - Match `match_order` is not put up yet, and every earlier match is put up with at least
+    one team's result in; otherwise 409. A night is put up one match at a time: put up
+    Match n, a team scores it and submits, then Match n + 1 is put up. The other team's
+    result may still arrive later; the two are compared when the captains submit.
   - Each pick is on its team's active roster (400), keeps the team within the division's
     `skill_level_cap` (409), and has not played tonight unless the team is short of players
     (409). These are the candidates' rules, below.

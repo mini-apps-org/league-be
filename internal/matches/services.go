@@ -291,7 +291,8 @@ func (s *service) getOpenPutUpTeamMatch(ctx context.Context, userID, id string) 
 }
 
 // checkPutUpMatchOrder allows Match matchOrder only when it is not put up yet and every
-// earlier match is put up and has both teams' results: a night is put up one match at a time.
+// earlier match is put up and has at least one team's result: a night is put up one match at
+// a time.
 func checkPutUpMatchOrder(playerMatches []PlayerMatch, matchOrder int) error {
 	playerMatchByOrder := make(map[int]PlayerMatch, len(playerMatches))
 	for _, playerMatch := range playerMatches {
@@ -305,7 +306,7 @@ func checkPutUpMatchOrder(playerMatches []PlayerMatch, matchOrder int) error {
 		if !ok {
 			return ErrPutUpOutOfOrder
 		}
-		if !playerMatch.isSubmittedByBothTeams() {
+		if !playerMatch.isSubmittedByEitherTeam() {
 			return ErrPreviousResultsMissing
 		}
 	}
@@ -352,20 +353,21 @@ func putUpPickError(players []PutUpRosterPlayer, skillLevelUsed, skillLevelCap i
 
 // SubmitPlayerMatchResult sends the caller's team's result of Match matchOrder to that team's
 // submission. Each team scores on its own phone and sends its own version; sending again
-// replaces it until the submission locks. The next match's put-up opens once both teams'
-// results are in.
+// replaces it until the submission locks. The next match's put-up opens once either team's
+// result is in. A SUPER_ADMIN bypasses the roster check (see getSubmissionTeamID).
 func (s *service) SubmitPlayerMatchResult(ctx context.Context, userID, teamMatchID string, matchOrder int, result PlayerMatchResult) (*PlayerMatch, error) {
 	if matchOrder < 1 || matchOrder > playerMatchesPerTeamMatch {
 		return nil, handler.ErrorWithMessage(handler.CodeValidationFailed,
 			fmt.Sprintf("match_order must be between 1 and %d", playerMatchesPerTeamMatch), nil)
 	}
 
-	if _, err := s.repo.GetTeamMatchByID(ctx, teamMatchID); err != nil {
-		return nil, handler.MapFeatureError(err, matchErrorMappings)
-	}
-	teamID, err := s.repo.GetRosterTeamIDByTeamMatchID(ctx, teamMatchID, userID, false)
+	teamMatch, err := s.repo.GetTeamMatchByID(ctx, teamMatchID)
 	if err != nil {
 		return nil, handler.MapFeatureError(err, matchErrorMappings)
+	}
+	teamID, err := s.getSubmissionTeamID(ctx, userID, *teamMatch)
+	if err != nil {
+		return nil, err
 	}
 	playerMatch, err := s.repo.GetPlayerMatchByMatchOrder(ctx, teamMatchID, matchOrder)
 	if err != nil {
@@ -390,4 +392,17 @@ func (s *service) SubmitPlayerMatchResult(ctx context.Context, userID, teamMatch
 
 	playerMatch, err = s.repo.GetPlayerMatchByMatchOrder(ctx, teamMatchID, matchOrder)
 	return playerMatch, handler.MapFeatureError(err, matchErrorMappings)
+}
+
+// getSubmissionTeamID is the team whose submission the caller writes: the team whose active
+// roster holds their player. A SUPER_ADMIN bypasses the roster check and gets the home team.
+func (s *service) getSubmissionTeamID(ctx context.Context, userID string, teamMatch TeamMatch) (string, error) {
+	user, err := s.repo.GetUserInfo(ctx, userID)
+	if err != nil {
+		return "", handler.MapFeatureError(err, matchErrorMappings)
+	}
+
+	byPass := slices.Contains(user.RoleCodes, string(roles.RoleCodeSuperAdmin))
+	teamID, err := s.repo.GetRosterTeamIDByTeamMatchID(ctx, teamMatch.ID, userID, byPass)
+	return teamID, handler.MapFeatureError(err, matchErrorMappings)
 }
