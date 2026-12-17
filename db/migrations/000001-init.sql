@@ -455,6 +455,7 @@ CREATE TABLE IF NOT EXISTS team_match_submissions (
 );
 
 CREATE TABLE IF NOT EXISTS team_match_submission_player_matches (
+	id                        UUID        PRIMARY KEY DEFAULT uuid_generate_v4(),
 	team_match_submission_id  UUID        NOT NULL REFERENCES team_match_submissions (id),
 	match_order               SMALLINT    NOT NULL CHECK (match_order BETWEEN 1 AND 5),
 	-- PLAYED, FORFEIT_HOME or FORFEIT_AWAY, validated by the API.
@@ -477,23 +478,25 @@ CREATE TABLE IF NOT EXISTS team_match_submission_player_matches (
 	entered_by                TEXT        REFERENCES users (id) ON DELETE SET NULL,
 	updated_at                TIMESTAMPTZ NOT NULL DEFAULT now(),
 
-	PRIMARY KEY (team_match_submission_id, match_order)
+	-- The upsert in matches.UpsertSubmissionPlayerMatch conflicts on this key.
+	CONSTRAINT team_match_submission_player_matches_match_order_key UNIQUE (team_match_submission_id, match_order)
 );
 
 CREATE TABLE IF NOT EXISTS team_match_submission_player_matches_racks (
-	team_match_submission_id  UUID      NOT NULL,
-	match_order               SMALLINT  NOT NULL,
-	rack_no                   SMALLINT  NOT NULL CHECK (rack_no > 0),
-	breaker_side              TEXT      NOT NULL CHECK (breaker_side IN ('HOME', 'AWAY')),
-	winner_side               TEXT      NOT NULL CHECK (winner_side IN ('HOME', 'AWAY')),
-	innings                   SMALLINT  NOT NULL DEFAULT 0 CHECK (innings >= 0),
-	home_def_shots            SMALLINT  NOT NULL DEFAULT 0 CHECK (home_def_shots >= 0),
-	away_def_shots            SMALLINT  NOT NULL DEFAULT 0 CHECK (away_def_shots >= 0),
+	id                                     UUID      PRIMARY KEY DEFAULT uuid_generate_v4(),
+	team_match_submission_player_match_id  UUID      NOT NULL,
+	rack_no                                SMALLINT  NOT NULL CHECK (rack_no > 0),
+	breaker_side                           TEXT      NOT NULL CHECK (breaker_side IN ('HOME', 'AWAY')),
+	winner_side                            TEXT      NOT NULL CHECK (winner_side IN ('HOME', 'AWAY')),
+	innings                                SMALLINT  NOT NULL DEFAULT 0 CHECK (innings >= 0),
+	home_def_shots                         SMALLINT  NOT NULL DEFAULT 0 CHECK (home_def_shots >= 0),
+	away_def_shots                         SMALLINT  NOT NULL DEFAULT 0 CHECK (away_def_shots >= 0),
 
-	PRIMARY KEY (team_match_submission_id, match_order, rack_no),
 	CONSTRAINT team_match_submission_player_matches_racks_player_match_fkey
-		FOREIGN KEY (team_match_submission_id, match_order)
-		REFERENCES team_match_submission_player_matches (team_match_submission_id, match_order)
+		FOREIGN KEY (team_match_submission_player_match_id)
+		REFERENCES team_match_submission_player_matches (id),
+	CONSTRAINT team_match_submission_player_matches_racks_rack_no_key
+		UNIQUE (team_match_submission_player_match_id, rack_no)
 );
 
 

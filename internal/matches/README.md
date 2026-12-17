@@ -1,7 +1,7 @@
 # Scorekeeper feature design
 
 Status: design, 2026-12-12; put-up built 2026-12-14. Schema done for migrations
-`20261299-1` to `-9`. First put-up, put-up and player match results (totals only) are built;
+`20261299-1` to `-10`. First put-up, put-up and player match results (totals only) are built;
 the scorekeeper lock and take-over are next.
 
 ## Overview
@@ -119,6 +119,9 @@ in `000001-init.sql`. No foreign key uses `ON DELETE CASCADE`.
 7. `db/migrations/2026/20261299-7-change-status-values-for-team-matches.sql`
 8. `db/migrations/2026/20261299-8-change-status-values-for-player-matches.sql`
 9. `db/migrations/2026/20261299-9-add-put-up-lock-for-team-matches.sql`
+10. `db/migrations/2026/20261299-10-add-ids-for-submission-player-matches-and-racks.sql` —
+    gives both submission tables an `id` primary key. It sorts right after `-1`, so on a
+    database older than `-5` it does nothing the first time and applies on the next run.
 
 Code changed with the schema:
 
@@ -280,6 +283,7 @@ The same columns as `player_matches`, holding one team's version of one finished
 
 | Field | Type | Required | Default | Meaning |
 | --- | --- | --- | --- | --- |
+| `id` | UUID | Yes | `uuid_generate_v4()` | Primary key |
 | `team_match_submission_id` | UUID → `team_match_submissions.id` | Yes | — | The submission this belongs to |
 | `match_order` | SMALLINT | Yes | — | Match 1 to 5 of the night |
 | `outcome` | TEXT | Yes | `'PLAYED'` | `PLAYED`, `FORFEIT_HOME` (home could not play) or `FORFEIT_AWAY` |
@@ -300,8 +304,8 @@ The same columns as `player_matches`, holding one team's version of one finished
 | `entered_by` | TEXT → `users.id` | No | — | Scorekeeper who sent this result |
 | `updated_at` | TIMESTAMPTZ | Yes | `now()` | When it was last sent |
 
-Primary key `(team_match_submission_id, match_order)`: up to 5 rows per submission, all 5
-before the captain can submit.
+Unique `(team_match_submission_id, match_order)`: up to 5 rows per submission, all 5 before
+the captain can submit.
 
 ### `team_match_submission_player_matches_racks`
 
@@ -309,8 +313,8 @@ The same columns as `player_matches_racks`, holding one team's version.
 
 | Field | Type | Required | Default | Meaning |
 | --- | --- | --- | --- | --- |
-| `team_match_submission_id` | UUID | Yes | — | With `match_order`, points at the submission player match |
-| `match_order` | SMALLINT | Yes | — | Match 1 to 5 of the night |
+| `id` | UUID | Yes | `uuid_generate_v4()` | Primary key |
+| `team_match_submission_player_match_id` | UUID → `team_match_submission_player_matches.id` | Yes | — | The submission player match this rack belongs to |
 | `rack_no` | SMALLINT | Yes | — | 1, 2, 3 … in the order played |
 | `breaker_side` | TEXT | Yes | — | Who broke: `HOME` or `AWAY` |
 | `winner_side` | TEXT | Yes | — | Who won the rack: `HOME` or `AWAY` |
@@ -318,8 +322,7 @@ The same columns as `player_matches_racks`, holding one team's version.
 | `home_def_shots` | SMALLINT | Yes | 0 | Defensive shots by the home player in this rack |
 | `away_def_shots` | SMALLINT | Yes | 0 | Defensive shots by the away player in this rack |
 
-Primary key `(team_match_submission_id, match_order, rack_no)`. Foreign key
-`(team_match_submission_id, match_order)` → `team_match_submission_player_matches`.
+Unique `(team_match_submission_player_match_id, rack_no)`.
 
 ## Part 1: Coin flip
 

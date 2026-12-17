@@ -215,7 +215,10 @@ WITH doomed_sessions AS (
     WHERE team_match_id IN (SELECT id FROM doomed_team_matches)
 ), removed_team_match_submission_player_matches_racks AS (
     DELETE FROM team_match_submission_player_matches_racks
-    WHERE team_match_submission_id IN (SELECT id FROM doomed_team_match_submissions)
+    WHERE team_match_submission_player_match_id IN (
+        SELECT id FROM team_match_submission_player_matches
+        WHERE team_match_submission_id IN (SELECT id FROM doomed_team_match_submissions)
+    )
 ), removed_team_match_submission_player_matches AS (
     DELETE FROM team_match_submission_player_matches
     WHERE team_match_submission_id IN (SELECT id FROM doomed_team_match_submissions)
