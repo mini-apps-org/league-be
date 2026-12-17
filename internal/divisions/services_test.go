@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/nguyentanvinh/league-be/internal/common"
 	"github.com/nguyentanvinh/league-be/internal/platform/handler"
 	"github.com/nguyentanvinh/league-be/internal/platform/model"
 )
@@ -132,8 +133,6 @@ func newTestService(repo *fakeRepository) (Service, *fakeTransactor) {
 	return NewService(repo, transactor, testLogger), transactor
 }
 
-func pointer[T any](value T) *T { return &value }
-
 // wantAPIError fails unless err is an APIError with code whose message contains text.
 func wantAPIError(t *testing.T, err error, code handler.ErrorCode, text string) {
 	t.Helper()
@@ -207,18 +206,18 @@ func TestCreateDivision(t *testing.T) {
 		{"blank name", func(p *CreateDivisionServiceParams) { p.Name = "   " }, "name is required"},
 		{"name too long", func(p *CreateDivisionServiceParams) { p.Name = strings.Repeat("a", maxDivisionNameLength+1) }, "name must be at most"},
 		{"unknown format", func(p *CreateDivisionServiceParams) { p.Format = "snooker" }, "format must be one of"},
-		{"play day 0", func(p *CreateDivisionServiceParams) { p.PlayDay = pointer[int16](0) }, "play_day"},
-		{"play day 8", func(p *CreateDivisionServiceParams) { p.PlayDay = pointer[int16](8) }, "play_day"},
+		{"play day 0", func(p *CreateDivisionServiceParams) { p.PlayDay = common.Pointer[int16](0) }, "play_day"},
+		{"play day 8", func(p *CreateDivisionServiceParams) { p.PlayDay = common.Pointer[int16](8) }, "play_day"},
 		{"start time not HH:MM", func(p *CreateDivisionServiceParams) {
-			p.PlayDay = pointer[int16](2)
-			p.StartTime = pointer("7:30pm")
+			p.PlayDay = common.Pointer[int16](2)
+			p.StartTime = common.Pointer("7:30pm")
 		}, "start_time must be HH:MM"},
 		{"start time 24:00", func(p *CreateDivisionServiceParams) {
-			p.PlayDay = pointer[int16](2)
-			p.StartTime = pointer("24:00")
+			p.PlayDay = common.Pointer[int16](2)
+			p.StartTime = common.Pointer("24:00")
 		}, "start_time must be HH:MM"},
-		{"start time without play day", func(p *CreateDivisionServiceParams) { p.StartTime = pointer("19:30") }, "start_time needs a play_day"},
-		{"max teams 0", func(p *CreateDivisionServiceParams) { p.MaxTeams = pointer[int16](0) }, "max_teams"},
+		{"start time without play day", func(p *CreateDivisionServiceParams) { p.StartTime = common.Pointer("19:30") }, "start_time needs a play_day"},
+		{"max teams 0", func(p *CreateDivisionServiceParams) { p.MaxTeams = common.Pointer[int16](0) }, "max_teams"},
 		{"roster min 0", func(p *CreateDivisionServiceParams) { p.RosterMinPlayers = 0 }, "roster_min_players must be at least 1"},
 		{"roster max 0", func(p *CreateDivisionServiceParams) { p.RosterMaxPlayers = 0 }, "roster_max_players must be at least 1"},
 		{"roster min above max", func(p *CreateDivisionServiceParams) { p.RosterMinPlayers = 9 }, "roster_min_players must be at most"},
@@ -243,7 +242,7 @@ func TestCreateDivision(t *testing.T) {
 
 func TestUpdateDivisionByID(t *testing.T) {
 	stored := func() *Division {
-		return &Division{ID: testDivisionID, Format: DivisionFormat8Ball, PlayDay: pointer[int16](2), TeamCount: 6}
+		return &Division{ID: testDivisionID, Format: DivisionFormat8Ball, PlayDay: common.Pointer[int16](2), TeamCount: 6}
 	}
 
 	// Without the lock first, a team created between the read and the write slips past
@@ -253,8 +252,8 @@ func TestUpdateDivisionByID(t *testing.T) {
 		service, transactor := newTestService(repo)
 
 		_, err := service.UpdateDivisionByID(context.Background(), testDivisionID, UpdateDivisionServiceParams{
-			Format:  pointer(DivisionFormat9Ball),
-			PlayDay: pointer[int16](3),
+			Format:  common.Pointer(DivisionFormat9Ball),
+			PlayDay: common.Pointer[int16](3),
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -302,7 +301,7 @@ func TestUpdateDivisionByID(t *testing.T) {
 		repo := &fakeRepository{division: stored()}
 		service, _ := newTestService(repo)
 
-		if _, err := service.UpdateDivisionByID(context.Background(), testDivisionID, UpdateDivisionServiceParams{Name: pointer(" Open 9-Ball ")}); err != nil {
+		if _, err := service.UpdateDivisionByID(context.Background(), testDivisionID, UpdateDivisionServiceParams{Name: common.Pointer(" Open 9-Ball ")}); err != nil {
 			t.Fatal(err)
 		}
 		if *repo.updated.Name != "Open 9-Ball" {
@@ -313,7 +312,7 @@ func TestUpdateDivisionByID(t *testing.T) {
 	t.Run("a missing division is a 404", func(t *testing.T) {
 		service, _ := newTestService(&fakeRepository{})
 
-		_, err := service.UpdateDivisionByID(context.Background(), testDivisionID, UpdateDivisionServiceParams{Name: pointer("Open")})
+		_, err := service.UpdateDivisionByID(context.Background(), testDivisionID, UpdateDivisionServiceParams{Name: common.Pointer("Open")})
 
 		wantAPIError(t, err, handler.CodeNotFound, "division not found")
 	})
@@ -324,11 +323,11 @@ func TestUpdateDivisionByID(t *testing.T) {
 		params UpdateDivisionServiceParams
 		want   string
 	}{
-		{"blank name", UpdateDivisionServiceParams{Name: pointer("  ")}, "name is required"},
-		{"unknown format", UpdateDivisionServiceParams{Format: pointer[DivisionFormat]("snooker")}, "format must be one of"},
-		{"unknown status", UpdateDivisionServiceParams{Status: pointer[DivisionStatus]("ARCHIVED")}, "status must be one of"},
-		{"lower-case status", UpdateDivisionServiceParams{Status: pointer[DivisionStatus]("open")}, "status must be one of"},
-		{"max teams 0", UpdateDivisionServiceParams{MaxTeams: Nullable[int16]{Set: true, Value: pointer[int16](0)}}, "max_teams must be at least 1"},
+		{"blank name", UpdateDivisionServiceParams{Name: common.Pointer("  ")}, "name is required"},
+		{"unknown format", UpdateDivisionServiceParams{Format: common.Pointer[DivisionFormat]("snooker")}, "format must be one of"},
+		{"unknown status", UpdateDivisionServiceParams{Status: common.Pointer[DivisionStatus]("ARCHIVED")}, "status must be one of"},
+		{"lower-case status", UpdateDivisionServiceParams{Status: common.Pointer[DivisionStatus]("open")}, "status must be one of"},
+		{"max teams 0", UpdateDivisionServiceParams{MaxTeams: Nullable[int16]{Set: true, Value: common.Pointer[int16](0)}}, "max_teams must be at least 1"},
 	}
 	for _, tt := range invalid {
 		t.Run(tt.name, func(t *testing.T) {
@@ -355,19 +354,19 @@ func TestUpdateDivisionByID(t *testing.T) {
 		{
 			"max teams below the team count",
 			&fakeRepository{division: stored()},
-			UpdateDivisionServiceParams{MaxTeams: Nullable[int16]{Set: true, Value: pointer[int16](5)}},
+			UpdateDivisionServiceParams{MaxTeams: Nullable[int16]{Set: true, Value: common.Pointer[int16](5)}},
 			handler.CodeValidationFailed, "below the division's 6 teams",
 		},
 		{
 			"format change once the division has matches",
 			&fakeRepository{division: stored(), hasMatches: true},
-			UpdateDivisionServiceParams{Format: pointer(DivisionFormat9Ball)},
+			UpdateDivisionServiceParams{Format: common.Pointer(DivisionFormat9Ball)},
 			handler.CodeValidationFailed, "format can't change",
 		},
 		{
 			"a night some players already play elsewhere",
 			&fakeRepository{division: stored(), hasClashPlayers: true},
-			UpdateDivisionServiceParams{PlayDay: pointer[int16](3)},
+			UpdateDivisionServiceParams{PlayDay: common.Pointer[int16](3)},
 			handler.CodeConflict, "already play that night",
 		},
 	}
@@ -395,7 +394,7 @@ func TestUpdateDivisionByID(t *testing.T) {
 		{
 			"max teams equal to the team count",
 			&fakeRepository{division: stored()},
-			UpdateDivisionServiceParams{MaxTeams: Nullable[int16]{Set: true, Value: pointer[int16](6)}},
+			UpdateDivisionServiceParams{MaxTeams: Nullable[int16]{Set: true, Value: common.Pointer[int16](6)}},
 			"",
 		},
 		{
@@ -407,13 +406,13 @@ func TestUpdateDivisionByID(t *testing.T) {
 		{
 			"the same format with matches",
 			&fakeRepository{division: stored(), hasMatches: true},
-			UpdateDivisionServiceParams{Format: pointer(DivisionFormat8Ball)},
+			UpdateDivisionServiceParams{Format: common.Pointer(DivisionFormat8Ball)},
 			"HasMatchesByID",
 		},
 		{
 			"the same night with clashes elsewhere",
 			&fakeRepository{division: stored(), hasClashPlayers: true},
-			UpdateDivisionServiceParams{PlayDay: pointer[int16](2)},
+			UpdateDivisionServiceParams{PlayDay: common.Pointer[int16](2)},
 			"HasClashPlayersByPlayDay",
 		},
 	}
@@ -437,7 +436,7 @@ func TestUpdateDivisionByID(t *testing.T) {
 		repo := &fakeRepository{division: division, hasClashPlayers: true}
 		service, _ := newTestService(repo)
 
-		_, err := service.UpdateDivisionByID(context.Background(), testDivisionID, UpdateDivisionServiceParams{PlayDay: pointer[int16](2)})
+		_, err := service.UpdateDivisionByID(context.Background(), testDivisionID, UpdateDivisionServiceParams{PlayDay: common.Pointer[int16](2)})
 
 		wantAPIError(t, err, handler.CodeConflict, "already play that night")
 	})

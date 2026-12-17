@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/nguyentanvinh/league-be/internal/common"
 	"github.com/nguyentanvinh/league-be/internal/platform/handler"
 	"github.com/nguyentanvinh/league-be/internal/platform/model"
 )
@@ -110,8 +111,6 @@ func newTestService(repo *fakeRepository) (Service, *fakeTransactor) {
 	return NewService(repo, transactor, testLogger), transactor
 }
 
-func pointer[T any](value T) *T { return &value }
-
 // wantAPIError fails unless err is an APIError with code whose message contains text.
 func wantAPIError(t *testing.T, err error, code handler.ErrorCode, text string) {
 	t.Helper()
@@ -173,7 +172,7 @@ func TestUpdatePlayerByIDSkillLevelHistory(t *testing.T) {
 		service, transactor := newTestService(repo)
 
 		_, err := service.UpdatePlayerByID(context.Background(), testPlayerID, UpdatePlayerServiceParams{
-			SkillLevel: pointer[int16](5), SkillLevelReason: pointer("  won the playoffs "), ChangedBy: testUserID,
+			SkillLevel: common.Pointer[int16](5), SkillLevelReason: common.Pointer("  won the playoffs "), ChangedBy: testUserID,
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -198,7 +197,7 @@ func TestUpdatePlayerByIDSkillLevelHistory(t *testing.T) {
 		repo := &fakeRepository{player: &Player{ID: testPlayerID, SkillLevel: 4}}
 		service, _ := newTestService(repo)
 
-		if _, err := service.UpdatePlayerByID(context.Background(), testPlayerID, UpdatePlayerServiceParams{SkillLevel: pointer[int16](4)}); err != nil {
+		if _, err := service.UpdatePlayerByID(context.Background(), testPlayerID, UpdatePlayerServiceParams{SkillLevel: common.Pointer[int16](4)}); err != nil {
 			t.Fatal(err)
 		}
 		if len(repo.histories) != 0 {
@@ -211,7 +210,7 @@ func TestUpdatePlayerByIDSkillLevelHistory(t *testing.T) {
 		service, _ := newTestService(repo)
 
 		if _, err := service.UpdatePlayerByID(context.Background(), testPlayerID, UpdatePlayerServiceParams{
-			SkillLevel: pointer[int16](6), SkillLevelReason: pointer("   "),
+			SkillLevel: common.Pointer[int16](6), SkillLevelReason: common.Pointer("   "),
 		}); err != nil {
 			t.Fatal(err)
 		}
@@ -224,7 +223,7 @@ func TestUpdatePlayerByIDSkillLevelHistory(t *testing.T) {
 		repo := &fakeRepository{player: &Player{ID: testPlayerID}}
 		service, transactor := newTestService(repo)
 
-		if _, err := service.UpdatePlayerByID(context.Background(), testPlayerID, UpdatePlayerServiceParams{IsPaid: pointer(true)}); err != nil {
+		if _, err := service.UpdatePlayerByID(context.Background(), testPlayerID, UpdatePlayerServiceParams{IsPaid: common.Pointer(true)}); err != nil {
 			t.Fatal(err)
 		}
 		if transactor.calls != 0 || len(repo.histories) != 0 {
@@ -235,7 +234,7 @@ func TestUpdatePlayerByIDSkillLevelHistory(t *testing.T) {
 	t.Run("a missing player is a 404", func(t *testing.T) {
 		service, _ := newTestService(&fakeRepository{})
 
-		_, err := service.UpdatePlayerByID(context.Background(), testPlayerID, UpdatePlayerServiceParams{SkillLevel: pointer[int16](5)})
+		_, err := service.UpdatePlayerByID(context.Background(), testPlayerID, UpdatePlayerServiceParams{SkillLevel: common.Pointer[int16](5)})
 		wantAPIError(t, err, handler.CodeNotFound, "player not found")
 	})
 }
@@ -247,11 +246,11 @@ func TestUpdatePlayerByIDValidation(t *testing.T) {
 		want   string
 	}{
 		{"no field", UpdatePlayerServiceParams{}, "supply at least one"},
-		{"a reason alone", UpdatePlayerServiceParams{SkillLevelReason: pointer("why"), IsPaid: pointer(true)}, "skill_level_reason needs skill_level"},
-		{"a reason too long", UpdatePlayerServiceParams{SkillLevel: pointer[int16](5), SkillLevelReason: pointer(strings.Repeat("x", 201))}, "skill_level_reason"},
-		{"an unknown status", UpdatePlayerServiceParams{Status: pointer("PAUSED")}, "status"},
-		{"a skill level of 9", UpdatePlayerServiceParams{SkillLevel: pointer[int16](9)}, "skill_level"},
-		{"a blank name", UpdatePlayerServiceParams{FullName: pointer("  ")}, "full_name"},
+		{"a reason alone", UpdatePlayerServiceParams{SkillLevelReason: common.Pointer("why"), IsPaid: common.Pointer(true)}, "skill_level_reason needs skill_level"},
+		{"a reason too long", UpdatePlayerServiceParams{SkillLevel: common.Pointer[int16](5), SkillLevelReason: common.Pointer(strings.Repeat("x", 201))}, "skill_level_reason"},
+		{"an unknown status", UpdatePlayerServiceParams{Status: common.Pointer("PAUSED")}, "status"},
+		{"a skill level of 9", UpdatePlayerServiceParams{SkillLevel: common.Pointer[int16](9)}, "skill_level"},
+		{"a blank name", UpdatePlayerServiceParams{FullName: common.Pointer("  ")}, "full_name"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

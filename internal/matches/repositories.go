@@ -15,6 +15,10 @@ const teamMatchColumns = `team_matches.id, team_matches.division_id, team_matche
 	team_matches.away_team_id, away_team.name AS away_team_name,
 	team_matches.venue_id, team_matches.scheduled_at, team_matches.status,
 	team_matches.first_put_up_side, team_matches.first_put_up_set_by, team_matches.first_put_up_set_at,
+	CASE WHEN team_matches.put_up_locked_until > now() THEN team_matches.put_up_locked_by END AS put_up_locked_by,
+	CASE WHEN team_matches.put_up_locked_until > now() THEN put_up_locker.name END AS put_up_locked_by_name,
+	CASE WHEN team_matches.put_up_locked_until > now() THEN team_matches.put_up_locked_until END AS put_up_locked_until,
+	divisions.skill_level_cap,
 	team_matches.created_at, team_matches.updated_at`
 
 // teamMatchTables hides the team matches of a soft-deleted division, as every read of the
@@ -22,11 +26,60 @@ const teamMatchColumns = `team_matches.id, team_matches.division_id, team_matche
 const teamMatchTables = `team_matches
 	JOIN divisions ON divisions.id = team_matches.division_id AND NOT divisions.is_deleted
 	JOIN teams home_team ON home_team.id = team_matches.home_team_id
-	JOIN teams away_team ON away_team.id = team_matches.away_team_id`
+	JOIN teams away_team ON away_team.id = team_matches.away_team_id
+	LEFT JOIN users put_up_locker ON put_up_locker.id = team_matches.put_up_locked_by`
+
+// playerMatchColumns is read FROM playerMatchTables.
+const playerMatchColumns = `player_matches.id, player_matches.team_match_id, player_matches.match_order,
+	player_matches.first_put_up, player_matches.status,
+	player_matches.home_player_id, home_player.full_name AS home_player_name,
+	player_matches.home_skill_level, player_matches.home_race,
+	player_matches.away_player_id, away_player.full_name AS away_player_name,
+	player_matches.away_skill_level, player_matches.away_race,
+	EXISTS (` + submittedPlayerMatchQuery + ` AND team_match_submissions.team_id = player_match_night.home_team_id) AS home_team_submitted,
+	EXISTS (` + submittedPlayerMatchQuery + ` AND team_match_submissions.team_id = player_match_night.away_team_id) AS away_team_submitted,
+	player_matches.updated_at`
+
+// submittedPlayerMatchQuery finds a team's submitted result of the player match in scope;
+// callers add the team filter.
+const submittedPlayerMatchQuery = `SELECT 1
+	FROM team_match_submissions
+	JOIN team_match_submission_player_matches
+	  ON team_match_submission_player_matches.team_match_submission_id = team_match_submissions.id
+	 AND team_match_submission_player_matches.match_order = player_matches.match_order
+	WHERE team_match_submissions.team_match_id = player_matches.team_match_id`
+
+const playerMatchTables = `player_matches
+	JOIN team_matches player_match_night ON player_match_night.id = player_matches.team_match_id
+	LEFT JOIN players home_player ON home_player.id = player_matches.home_player_id
+	LEFT JOIN players away_player ON away_player.id = player_matches.away_player_id`
+
+// playerMatchConstraintErrors maps each constraint a player match write can trip to its sentinel.
+var playerMatchConstraintErrors = map[string]error{
+	"player_matches_team_match_id_match_order_key": ErrPlayerMatchAlreadyPutUp,
+}
+
+// User is the account calling a match endpoint, with the codes of the live roles it holds.
+type User struct {
+	ID        string   `db:"id"`
+	RoleCodes []string `db:"role_codes"`
+}
 
 type Repository interface {
 	GetTeamMatchByID(ctx context.Context, id string) (*TeamMatch, error)
+	// LockTeamMatchByID reads the team match FOR UPDATE; call it inside a transaction.
+	LockTeamMatchByID(ctx context.Context, id string) (*TeamMatch, error)
+	ListPlayerMatchesByTeamMatchID(ctx context.Context, teamMatchID string) ([]PlayerMatch, error)
+	GetPlayerMatchByMatchOrder(ctx context.Context, teamMatchID string, matchOrder int) (*PlayerMatch, error)
+	CreatePlayerMatch(ctx context.Context, teamMatchID string, params PutUpPlayerMatchServiceParams) error
+	UpdateTeamMatchPutUpLock(ctx context.Context, id, userID string) error
+	DeleteTeamMatchPutUpLock(ctx context.Context, id, userID string) error
+	UpsertSubmissionPlayerMatch(ctx context.Context, teamMatchID string, params SubmitPlayerMatchResultServiceParams) error
 	HasRosterUserByTeamMatchID(ctx context.Context, teamMatchID, userID string) (bool, error)
+	GetRosterTeamIDByTeamMatchID(ctx context.Context, teamMatchID, userID string, byPass bool) (string, error)
+	GetUserInfo(ctx context.Context, userID string) (*User, error)
+	ListPutUpRosterPlayersByTeamID(ctx context.Context, teamMatchID, teamID string) ([]PutUpRosterPlayer, error)
+	GetPutUpSkillLevelUsedByTeamID(ctx context.Context, teamMatchID, teamID string) (int, error)
 	UpdateTeamMatchFirstPutUp(ctx context.Context, id string, params UpdateTeamMatchFirstPutUpServiceParams) error
 }
 

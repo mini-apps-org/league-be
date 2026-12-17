@@ -7,12 +7,13 @@ import (
 
 	"github.com/nguyentanvinh/league-be/internal/matches"
 	"github.com/nguyentanvinh/league-be/internal/platform/config"
+	"github.com/nguyentanvinh/league-be/internal/platform/db"
 	"github.com/nguyentanvinh/league-be/internal/platform/middleware"
 )
 
 func (r *Router) registerMatchRoute(api *mux.Router, mw middleware.Middleware, permissionReader matches.PermissionReader) {
 	matchRepo := matches.NewRepo(r.Pool, r.Logger)
-	matchService := matches.NewService(matchRepo, permissionReader, r.Logger)
+	matchService := matches.NewService(matchRepo, permissionReader, db.NewTransactor(r.Pool), r.Logger)
 	matchHandler := matches.NewHandler(r.Config, matchService)
 
 	guard := func(feature config.PermissionFeature, next http.HandlerFunc) http.Handler {
@@ -20,5 +21,10 @@ func (r *Router) registerMatchRoute(api *mux.Router, mw middleware.Middleware, p
 	}
 
 	api.Handle("/team-matches/{id}", guard(config.PermissionFeatureMatches, matchHandler.GetTeamMatchByID)).Methods(http.MethodGet)
+	api.Handle("/team-matches/{id}/put-up-candidates", guard(config.PermissionFeatureMatches, matchHandler.ListPutUpCandidates)).Methods(http.MethodGet)
+	api.Handle("/team-matches/{id}/put-up-lock", guard(config.PermissionFeatureMatches, matchHandler.UpdateTeamMatchPutUpLock)).Methods(http.MethodPut)
+	api.Handle("/team-matches/{id}/put-up-lock/release", guard(config.PermissionFeatureMatches, matchHandler.DeleteTeamMatchPutUpLock)).Methods(http.MethodPut)
+	api.Handle("/team-matches/{id}/player-matches/{match_order}/put-up", guard(config.PermissionFeatureMatches, matchHandler.PutUpPlayerMatch)).Methods(http.MethodPut)
+	api.Handle("/team-matches/{id}/submission/player-matches/{match_order}", guard(config.PermissionFeatureMatches, matchHandler.SubmitPlayerMatchResult)).Methods(http.MethodPut)
 	api.Handle("/team-matches/{id}/first-put-up", guard(config.PermissionFeatureMatches, matchHandler.UpdateTeamMatchFirstPutUp)).Methods(http.MethodPut)
 }

@@ -1,7 +1,8 @@
 # Scorekeeper feature design
 
-Status: design, 2026-12-12. Schema done for migrations `20261299-1` to `-7`; migration `-8`
-(player match status, for put-up) is still to write. Logic next.
+Status: design, 2026-12-12; put-up built 2026-12-14. Schema done for migrations
+`20261299-1` to `-9`. First put-up, put-up and player match results (totals only) are built;
+the scorekeeper lock and take-over are next.
 
 ## Overview
 
@@ -18,7 +19,7 @@ extra backend tables.
 | Part | Phone (FE) does | Backend (BE) does |
 | --- | --- | --- |
 | 1. Coin flip | Flips the coin at random, asks the winner who puts up first, shows the 5-match order | Saves only who puts up first in Match 1. Matches 2 to 5 alternate, so nothing else is stored |
-| 2. Put-up | Shows whose turn it is, loads the team's candidates, saves the pick, waits for the other side, then opens scoring | Keeps the pairing in `player_matches` and moves its status `WAITING_FIRST` → `WAITING_SECOND` → `IN_PROGRESS`, one conditional update per step, so no phone can overwrite a pick |
+| 2. Put-up | One phone claims the put-up lock, picks the first side's player, then the other side's, and confirms; every other phone shows the put-up as locked | Holds the put-up lock (a 60-second lease). The Confirm checks both picks and creates the `player_matches` row, `IN_PROGRESS`, with skill levels and races |
 | 3. In-match scoring | Lag, racks, innings, defensive shots, time-outs, edit a rack, RESET, forfeit. Keeps the draft in IndexedDB, one per player match per team. Sends the result when the match ends | Stores each finished player match in the team's submission. Compares the two teams once both captains submit |
 | 4. Take-over | Request, RELEASE / DECLINE with a 20-second timer, hand the draft over, switch to view-only | Owns who scores each player match, so two phones can never both write. Holds the draft only until the new phone fetches it. Times out a request with no answer |
 
@@ -70,9 +71,9 @@ The name "session" is already taken twice in this codebase (`league_sessions`,
 
 ## Schema
 
-The design renames `individual_matches` to `player_matches`, adds 3 columns to
+The design renames `individual_matches` to `player_matches`, adds 5 columns to
 `team_matches`, changes the status values of both `team_matches` and `player_matches`, and
-adds 5 new tables. The `player_` prefix names
+adds 6 new tables. The `player_` prefix names
 the level: team match, then player match, then rack. `player_matches` and its racks stay
 the official, published result; put-up writes only the players, skill levels and races
 (Part 2), and nothing writes the results until the League Operator publishes.
@@ -91,7 +92,7 @@ teams (home and away)
 
 | Table | One row per | Why it exists |
 | --- | --- | --- |
-| `team_matches` (+3 columns, new status values) | team night | Who puts up first in Match 1; where the night is in its lifecycle |
+| `team_matches` (+5 columns, new status values) | team night | Who puts up first in Match 1; who holds the put-up lock; where the night is in its lifecycle |
 | `player_matches` (renamed from `individual_matches`) | team night × match 1..5 | Official result of one player against one player |
 | `player_matches_racks` | player match × rack | Official racks of that player match |
 | `team_match_scorekeepers` | team night × team × match 1..5 | Who may score that player match for that team right now, and the version |
@@ -117,6 +118,7 @@ in `000001-init.sql`. No foreign key uses `ON DELETE CASCADE`.
 6. `db/migrations/2026/20261299-6-grant-match-permissions-for-scorekeeping.sql`
 7. `db/migrations/2026/20261299-7-change-status-values-for-team-matches.sql`
 8. `db/migrations/2026/20261299-8-change-status-values-for-player-matches.sql`
+9. `db/migrations/2026/20261299-9-add-put-up-lock-for-team-matches.sql`
 
 Code changed with the schema:
 
@@ -177,27 +179,30 @@ Every new or changed column, table by table, for review. "Required" means `NOT N
 `player_matches` is renamed from `individual_matches`; only its `status` and `first_put_up`
 values change.
 
-### `team_matches` (3 new columns)
+### `team_matches` (5 new columns)
 
 | Field | Type | Required | Default | Meaning |
 | --- | --- | --- | --- | --- |
 | `first_put_up_side` | TEXT | No | — | Side that puts up first in Match 1: `HOME` or `AWAY`. Matches 2 to 5 alternate. NULL until it is saved |
 | `first_put_up_set_by` | TEXT → `users.id` | No | — | Account that saved it. Becomes NULL if that account is deleted |
 | `first_put_up_set_at` | TIMESTAMPTZ | No | — | When it was saved |
+| `put_up_locked_by` | TEXT → `users.id` | No | — | Who holds the put-up lock (migration 9). Becomes NULL if that account is deleted |
+| `put_up_locked_until` | TIMESTAMPTZ | No | — | When the lock runs out; a lock past it is free |
 
 `team_matches_first_put_up_complete_check`: `first_put_up_side` and `first_put_up_set_at` are
-both set or both NULL. `status` changes its values and default (see Team match status).
+both set or both NULL. `team_matches_put_up_lock_complete_check`: `put_up_locked_by` is set
+only with `put_up_locked_until`. `status` changes its values and default (see Team match
+status).
 
 ### `player_matches` (2 changed columns, migration 8)
 
 | Field | Type | Required | Default | Meaning |
 | --- | --- | --- | --- | --- |
-| `status` | TEXT | Yes | `WAITING_FIRST` | `WAITING_FIRST`, `WAITING_SECOND`, `IN_PROGRESS` or `PUBLISHED` (see Part 2). Validated by the API, like `team_matches.status` |
+| `status` | TEXT | Yes | `IN_PROGRESS` | `IN_PROGRESS` (created by the put-up Confirm) or `PUBLISHED`. Validated by the API, like `team_matches.status` |
 | `first_put_up` | TEXT | Yes | — | Side that puts up first in this player match: `HOME` or `AWAY`, taken from `put_up_order` when the row is created |
 
 Migration 8 drops the `status IN ('pending', 'complete')` check, turns `'complete'` into
-`PUBLISHED`, `'pending'` into `IN_PROGRESS` when both players are set and `WAITING_FIRST`
-otherwise, and upper-cases `first_put_up`.
+`PUBLISHED` and `'pending'` into `IN_PROGRESS`, and upper-cases `first_put_up`.
 
 ### `player_matches_racks`
 
@@ -348,7 +353,6 @@ sequenceDiagram
     AP->>API: PUT /team-matches/{id}/first-put-up {first_put_up_side}
     API->>DB: UPDATE team_matches ... WHERE status = SCHEDULED
     alt 1 row updated
-        API->>DB: INSERT 5 player_matches as WAITING_FIRST
         API-->>AP: 200 {first_put_up_side, put_up_order}
         AP->>AP: Show the order of all 5 matches
     else 0 rows updated
@@ -363,9 +367,8 @@ sequenceDiagram
 
 - Checks the caller is on the active roster of either team in this team match. An admin
   (holder of `match.delete`) may save it without being on a roster.
-- Runs this update and, in the same transaction, creates the five player matches as
-  `WAITING_FIRST` (Part 2; built with the put-up step, so the first slice only runs the
-  update). The update has no check-then-write race, and it starts the night:
+- Runs this update. It creates no player matches: the put-up Confirm creates each one (Part
+  2). The update has no check-then-write race, and it starts the night:
 
 ```sql
 UPDATE team_matches
@@ -400,105 +403,134 @@ WHERE id = $1
 
 ## Part 2: Put-up
 
-Each player match is put up in two steps on the server: the side whose turn it is picks, then
-the other side sees that pick and answers. The status of the player match is the lock, and it
-only moves forward, so a second phone can never overwrite a pick. The pairing lives in
+One phone puts up both players of a match: it picks the first side's player, then the other
+side's, and confirms once. The Confirm creates the `player_matches` row with both players,
+their skill levels and the races from `race_chart`, already `IN_PROGRESS`. While that phone
+is choosing, every other phone shows the put-up as locked. The pairing lives in
 `player_matches` because both teams' scorecards start from it; its results stay empty until
 the League Operator publishes.
 
-### Player match status
-
-Migration 8 changes `player_matches.status` from `pending` / `complete` to four values, and
-`first_put_up` to `HOME` / `AWAY`.
-
-| Status | Set when | Who writes next |
-| --- | --- | --- |
-| `WAITING_FIRST` | The first put-up of the night is saved: the backend creates the five rows, with `first_put_up` taken from `put_up_order` | The side in `first_put_up` |
-| `WAITING_SECOND` | The first side's pick is saved | The other side |
-| `IN_PROGRESS` | The second pick is saved, with both races | Each team's scorekeeper (Part 3) |
-| `PUBLISHED` | The League Operator copies the agreed results in | Nobody |
-
-```mermaid
-stateDiagram-v2
-    direction LR
-    [*] --> WAITING_FIRST: the first put-up is saved, 5 rows created
-    WAITING_FIRST --> WAITING_SECOND: the first side picks
-    WAITING_SECOND --> IN_PROGRESS: the other side picks, races set
-    IN_PROGRESS --> PUBLISHED: the League Operator publishes
-    PUBLISHED --> [*]
-```
-
 The team match status does not change here: it is `IN_PROGRESS` from the coin flip on.
 
+### The put-up lock
+
+A lease on the team match, not on one player match: one person puts up at a time.
+
+| Call | Does |
+| --- | --- |
+| `PUT /team-matches/{id}/put-up-lock` | Claims the lock for 60 s, or renews it for its holder. 409 while someone else holds a live one |
+| `PUT /team-matches/{id}/put-up-lock/release` | Releases it if the caller holds it, as when they leave without confirming |
+| `PUT /team-matches/{id}/player-matches/{match_order}/put-up` | Needs the lock; releases it in the same transaction |
+
+- `GET /team-matches/{id}` shows `put_up_locked_by`, `put_up_locked_by_name` and
+  `put_up_locked_until`, all null once the lock runs out, and the `player_matches` put up so
+  far. Other phones poll it every 2 seconds and show "Locked: {name} is putting up".
+- A phone that closes without releasing holds nobody up for more than 60 seconds.
+- Release is a `PUT`, not a `DELETE`: the permission middleware maps `DELETE` to
+  `match.delete`, which players do not hold.
+- The claim is one conditional `UPDATE`, so two phones claiming at once cannot both win:
+
+```sql
+UPDATE team_matches
+SET put_up_locked_by    = $2,
+    put_up_locked_until = now() + $3 * interval '1 second'
+WHERE id = $1
+  AND status = 'IN_PROGRESS'
+  AND (put_up_locked_by IS NULL OR put_up_locked_by = $2 OR put_up_locked_until <= now())
+```
+
 ### Phone flow
-
-1. After the coin flip, both teams open the night. While a player match is `WAITING_FIRST`
-   or `WAITING_SECOND`, each phone polls `GET /team-matches/{id}` every 2 seconds.
-2. The phone of the side whose turn it is shows **Put up**. It loads
-   `GET …/player-matches/{matchOrder}/put-up-candidates` and saves the pick with
-   `PUT …/player-matches/{matchOrder}/put-up`.
-3. The other side's phone shows "Waiting for {Team}". When the status turns
-   `WAITING_SECOND`, it shows the first pick with its skill level, loads its own candidates
-   and saves its pick the same way.
-4. When the status turns `IN_PROGRESS`, both phones reload the player match and open
-   scoring. From here each team keeps score on its own (Part 3), starting its draft from the
-   players, skill levels and races on the player match.
-5. A phone that loses the race, because a teammate saved first, gets 409, reloads and shows
-   the pick that stands.
-
-Match `n`, with `first_put_up` on the first side:
 
 ```mermaid
 sequenceDiagram
     autonumber
-    participant FP as First side's phone
+    participant P as Phone putting up
     participant API as Backend
-    participant SP as Second side's phone
-    loop every 2 s while WAITING_FIRST or WAITING_SECOND
-        FP->>API: GET /team-matches/{id}
-        SP->>API: GET /team-matches/{id}
+    participant O as Other phones
+    P->>API: PUT /team-matches/{id}/put-up-lock
+    API-->>P: 200, put_up_locked_by = me
+    loop every 2 s
+        O->>API: GET /team-matches/{id}
+        API-->>O: locked by {name}
     end
-    FP->>API: GET …/player-matches/n/put-up-candidates
-    API-->>FP: active roster, each with canPutUp and a reason
-    FP->>API: PUT …/player-matches/n/put-up {playerId}
-    Note over API: lock the team match FOR UPDATE, check the turn, the 23 cap and not played tonight, then UPDATE ... WHERE status = WAITING_FIRST
-    API-->>FP: 200, status WAITING_SECOND
-    SP->>API: GET /team-matches/{id}
-    API-->>SP: WAITING_SECOND, the first pick and its skill level
-    SP->>API: GET …/player-matches/n/put-up-candidates
-    SP->>API: PUT …/player-matches/n/put-up {playerId}
-    Note over API: races from the race chart, then UPDATE ... WHERE status = WAITING_SECOND
-    API-->>SP: 200, status IN_PROGRESS
-    FP->>API: GET /team-matches/{id}
-    API-->>FP: IN_PROGRESS
-    Note over FP,SP: Both phones open scoring (Part 3)
+    loop every ~20 s while the screen is open
+        P->>API: PUT /team-matches/{id}/put-up-lock
+    end
+    P->>API: GET /team-matches/{id}/put-up-candidates?team_id={first side}
+    Note over P: pick the first side's player
+    P->>API: GET /team-matches/{id}/put-up-candidates?team_id={other side}
+    Note over P: pick the other side's player, Confirm
+    P->>API: PUT …/player-matches/n/put-up {home_player_id, away_player_id}
+    Note over API: lock the team match FOR UPDATE, check the lock, the order and both picks, INSERT, release the lock
+    API-->>P: 200, the player match, IN_PROGRESS
+    O->>API: GET /team-matches/{id}
+    API-->>O: unlocked, player_matches holds Match n
+    Note over P,O: Both teams open scoring (Part 3)
 ```
 
-### What the backend does
+### What the backend does on Confirm
 
-- Checks that the caller is on the active roster of `{teamId}` and that it is that side's
-  turn; otherwise 409 `ErrNotYourPutUpTurn`.
-- Locks the team match row (`SELECT … FOR UPDATE`), so one team's put-ups on a night are
-  checked one after another. In the same transaction it checks that the player has not
-  played tonight and that the team stays within the skill level cap of 23.
-- Saves the pick with one conditional update. The first pick:
+`PUT /team-matches/{id}/player-matches/{match_order}/put-up` with
+`{"home_player_id": "…", "away_player_id": "…"}`:
 
-```sql
-UPDATE player_matches
-SET home_player_id   = $3,
-    home_skill_level = $4,
-    status           = 'WAITING_SECOND',
-    updated_at       = now()
-WHERE team_match_id = $1
-  AND match_order   = $2
-  AND status        = 'WAITING_FIRST'
+- The caller is a player of either team, or an admin, and the night is `IN_PROGRESS` with its
+  first put-up saved; otherwise 403 or 409.
+- In one transaction, with the team match row locked (`SELECT … FOR UPDATE`) so every put-up
+  of the night is checked against the ones before it:
+  - The caller holds a live put-up lock; otherwise 409.
+  - Match `match_order` is not put up yet, and every earlier match is put up with at least
+    one team's result in; otherwise 409. A night is put up one match at a time: put up
+    Match n, a team scores it and submits, then Match n + 1 is put up. The other team's
+    result may still arrive later; the two are compared when the captains submit.
+  - Each pick is on its team's active roster (400), keeps the team within the division's
+    `skill_level_cap` (409), and has not played tonight unless the team is short of players
+    (409). These are the candidates' rules, below.
+  - Inserts the row, `first_put_up` from `put_up_order`, skill levels from `players`, races
+    from `race_chart`; the unique `(team_match_id, match_order)` key backs up the order check.
+  - Releases the lock.
+- Returns the player match with both players' names, skill levels and races.
+
+### Put-up candidates
+
+`GET /team-matches/{id}/put-up-candidates` returns one team's active roster for that team's
+next put-up, with the player matches each player already played tonight. The phone decides
+from `played_match_orders` which players to mark as playable, including the play-twice case
+when the team is short of players.
+
+- `?team_id=` picks the home or the away team: the phone putting up shows both teams' lists.
+  A player of either team, or a SUPER_ADMIN (a live role with code `SUPER_ADMIN`), may ask
+  for either. Without it, a player gets their own team and a SUPER_ADMIN the home team.
+  Anyone else on neither roster gets 403.
+- No match order: the verdict depends only on the picks the team has already saved tonight.
+- It is a `GET`, not a `POST` with the ids in a body: it reads and changes nothing, so it
+  stays safe to repeat and to poll, and needs no CSRF token.
+
+```json
+{
+  "is_short_of_players": false,
+  "candidates": [
+    {
+      "player_id": "…",
+      "member_id": "10234",
+      "full_name": "Nguyen Van A",
+      "skill_level": 5,
+      "is_paid": true,
+      "played_match_orders": [1]
+    }
+  ]
+}
 ```
 
-- The second pick sets the other side's player and skill level, both races from the race
-  chart, and `status = 'IN_PROGRESS'`, guarded on `status = 'WAITING_SECOND'`. The service
-  picks the `home_` or `away_` columns from `first_put_up`.
-- 0 rows affected: that step was already saved, 409 `ErrPutUpTurnTaken`.
-- No device or put-up session field is needed: the status is the lock.
+- `played_match_orders`: the player matches of this night where this team already put the
+  player up, ascending; `[]` when they have not played. It is the flag for the forfeit and
+  play-twice case.
+- A player is **fresh** when `played_match_orders` is empty.
+- `is_short_of_players` is true when no fresh player can be put up within the division's
+  `skill_level_cap` (23 by default).
+- When the team is short, it either puts up a player who already played or forfeits the
+  match (see Open questions). The put-up Confirm still checks the rules itself: 409 over the cap
+  always, and 409 already played only while the team still has a fresh player who can be
+  put up.
 
 ## Part 3: In-match scoring
 
@@ -806,21 +838,23 @@ re-read.
 
 ## API contracts and build order
 
-Twelve endpoints in the new package `internal/matches`, all under the `MATCH` permission. `…`
+Fourteen endpoints in the new package `internal/matches`, all under the `MATCH` permission. `…`
 below is short for `/team-matches/{id}/teams/{teamId}`.
 
 | Method and path | Who | Body | Success | Errors |
 | --- | --- | --- | --- | --- |
-| `GET /team-matches/{id}` | Anyone with `match.read` | — | 200: the night, `first_put_up_side` and `put_up_order` | 404 |
+| `GET /team-matches/{id}` | Anyone with `match.read` | — | 200: the night, `first_put_up_side`, `put_up_order`, the put-up lock, `player_matches` (each with `home_team_submitted` / `away_team_submitted`) and `viewer_side` | 404 |
 | `PUT /team-matches/{id}/first-put-up` | Either team's roster, or an admin | `first_put_up_side` | 200 + `put_up_order` | 404, 403 not on a roster, 409 already saved |
-| `GET …/player-matches/{matchOrder}/put-up-candidates` | Team roster | — | 200: the active roster, each player with `canPutUp` and a reason | 404 |
-| `PUT …/player-matches/{matchOrder}/put-up` | Team roster, on that side's turn | `playerId` | 200 + the player match | 409 not your turn, 409 turn taken, 409 would break 23, 409 already playing |
+| `GET /team-matches/{id}/put-up-candidates` | Either team's roster, or a SUPER_ADMIN; `?team_id=` picks the team | — | 200: `is_short_of_players` and the active roster, each player with `played_match_orders` | 400 bad `team_id`, 404, 403 not on a roster |
+| `PUT /team-matches/{id}/put-up-lock` | Either team's roster, or an admin | — | 200 + the team match, locked by the caller | 404, 403, 409 held by someone else or put-up not open |
+| `PUT /team-matches/{id}/put-up-lock/release` | The holder | — | 200 + the team match | 404 |
+| `PUT /team-matches/{id}/player-matches/{match_order}/put-up` | The put-up lock holder | `home_player_id`, `away_player_id` | 200 + the player match, `IN_PROGRESS` | 400 not on that roster, 404, 403, 409 lock not held, already put up, earlier match not put up, over the cap, already played |
 | `GET …/scorekeepers` | Team roster | — | 200: scorekeeper and `version` of matches 1..5, pending requests | 404 |
 | `POST …/player-matches/{matchOrder}/scorekeeper/claim` | Team roster | — | 200 | 409 already held |
 | `POST …/player-matches/{matchOrder}/takeover-requests` | Team roster | — | 201 + `expiresAt` | 409 one pending |
 | `GET …/takeover-requests/{requestId}` | Requester, scorekeeper | — | 200: status, and `handoffDraft` while it waits | 404 |
 | `PATCH …/takeover-requests/{requestId}` | Scorekeeper (`RELEASE` + draft, `DECLINE`), requester (`CANCEL`, `HANDOFF_RECEIVED`) | `decision`, `draft`, `schemaVersion` | 200 | 403 not allowed for that decision, 409 expired or not pending |
-| `PUT …/submission/player-matches/{matchOrder}` | That match's scorekeeper | `scorekeeperVersion`, totals, `racks[]` | 200 | 409 stale version, 409 locked |
+| `PUT /team-matches/{id}/submission/player-matches/{match_order}` | Either team's roster; the caller's own team | `home_games`, `away_games`, `innings`, `home_def_shots`, `away_def_shots` (built now; `scorekeeperVersion` and `racks[]` come with the scorekeeper) | 200 + the player match | 400 result does not fit the races, 403, 404 not put up, 409 locked |
 | `PUT …/submission` | Team captain | sportsmanship rating (see Open questions) | 200 + comparison once both are in | 409 matches missing, 409 locked |
 | `GET /team-matches/{id}/submissions` | Both teams, admin | — | 200 both submissions + differing match numbers | 404 |
 
@@ -829,19 +863,20 @@ possible write. Keep it in the service, inside one transaction.
 
 ### Build order
 
-- [ ] **Schema.** Done: migrations `20261299-1` to `-7` and `000001-init.sql`. Test init
+- [x] **Schema.** Done: migrations `20261299-1` to `-9` and `000001-init.sql`. Test init
   alone, and the old init plus the migrations twice.
 - [x] **First put-up.** `GET /team-matches/{id}` and `PUT …/first-put-up` in
   `internal/matches` and `internal/platform/router/match.go`; table tests in
-  `services_test.go` for 409, the status change and the `put_up_order` rule. Creating the
-  five player matches waits for the put-up step.
-- [ ] **Put-up.** Create the five player matches with the first put-up, then candidates and
-  the pick; table tests for the turn check, the 409 race on each step and the 23 cap.
+  `services_test.go` for 409, the status change and the `put_up_order` rule.
+- [x] **Put-up.** Candidates, the put-up lock, and the Confirm that creates the player
+  match; table tests for the lock, the match order, the cap and the played-tonight rule.
 - [ ] **Scorekeeper lock.** Claim, list, the version check as a helper every write uses.
 - [ ] **Take-over.** Request, release with draft, decline, cancel, handoff received, lazy
   auto-grant. Test the race: release and expiry at the same moment, only one wins.
-- [ ] **Player match results.** `PUT …/player-matches/{matchOrder}`: version check, one
-  transaction for the row and its racks.
+- [x] **Player match results, totals only.** `PUT /team-matches/{id}/submission/player-matches/{match_order}`
+  with games, innings and defensive shots; points computed; gates the next put-up.
+- [ ] **Player match results, racks.** The version check and the racks, once the scorekeeper
+  sends them, in one transaction with the row.
 - [ ] **Submit and compare.** Captain only, all 5 present; lock both and set
   `PENDING_VERIFICATION` when the second arrives.
 - [ ] **FE, in parallel from step 2:** `computeMatch` with unit tests, the IndexedDB store,
@@ -850,8 +885,12 @@ possible write. Keep it in the service, inside one transaction.
 
 ## Open questions
 
+- [ ] **Forfeit at put-up.** When `is_short_of_players` is true the team may forfeit instead
+  of playing someone twice. How is it saved: a `forfeit: true` body on `PUT …/put-up`, or its
+  own endpoint, and does the player match then skip `IN_PROGRESS`? Also: may the same player
+  play twice more than once a night?
 - [ ] **Changing a pick.** Recommended: no, since the other side has already answered it. An
-  admin endpoint could reopen one match's put-up (back to `WAITING_FIRST`) before any result
+  admin endpoint could delete one match's player match before any result
   is sent; RESET on the phone no longer can.
 - [ ] **Who may put up.** Any roster member, as written here, or only the captain, as the old
   plan had it?
