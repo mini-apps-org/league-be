@@ -1,5 +1,25 @@
 # Changelog
 
+## [TBD](https://github.com/mini-apps-org/league-be/releases/tag/TBD) - 2026-12-XX
+
+- feat(match): add an `id` primary key to `team_match_submission_player_matches` and its racks — a rack now links to its parent by `id`
+
+- [#PR19](https://github.com/mini-apps-org/league-be/pull/19)
+  - feat(match): put-up lock — one phone puts up both players while the others wait (`PUT put-up-lock`, `PUT put-up-lock/release`)
+  - feat(match): `GET put-up-candidates` lists a team's roster with skill levels and who has played tonight
+  - feat(match): `PUT put-up` confirms a player match, enforcing match order, the skill level cap and the played-tonight rule
+  - feat(match): `PUT submission/player-matches/{match_order}` saves a team's totals and scores the points on the server
+  - feat(match): the next put-up opens once either team has sent the earlier match's result
+  - feat(match): a `SUPER_ADMIN` on neither roster can send results, as the home team
+  - feat(match): `GET team match` also returns the put-up lock, the player matches and `viewer_side`
+  - feat(match): `player_matches.status` values become `IN_PROGRESS` / `PUBLISHED`
+  - feat(common): add the `common.Pointer` helper
+
+- feat(config): pre-commit hook runs `make lint` (golangci-lint + gofmt); enable it with `make hooks`
+- docs(pr-template): add a Links section for the ticket, frontend PR and references
+- refactor(role): rename `roles.Code*` to `roles.RoleCode*`
+- feat(makefile): remove the image build and push targets
+
 ## [0.14.0](https://github.com/mini-apps-org/league-be/releases/tag/0.14.0) - 2026-12-13
 
 - [#PR18](https://github.com/mini-apps-org/league-be/pull/PR18)
