@@ -8,6 +8,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/gorilla/mux"
 
+	"github.com/nguyentanvinh/league-be/internal/common"
 	"github.com/nguyentanvinh/league-be/internal/platform/config"
 	"github.com/nguyentanvinh/league-be/internal/platform/handler"
 )
@@ -297,13 +298,8 @@ func (h *Handler) SubmitPlayerMatchResult(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	playerMatch, err := h.service.SubmitPlayerMatchResult(r.Context(), userID, id, matchOrder, PlayerMatchResult{
-		HomeGames:    body.HomeGames,
-		AwayGames:    body.AwayGames,
-		Innings:      body.Innings,
-		HomeDefShots: body.HomeDefShots,
-		AwayDefShots: body.AwayDefShots,
-	})
+	result := common.CopyFieldsByName[PlayerMatchResult](&body)
+	playerMatch, err := h.service.SubmitPlayerMatchResult(r.Context(), userID, id, matchOrder, result)
 	if err != nil {
 		h.ReturnWithError(w, r, err)
 		return

@@ -1,0 +1,20 @@
+package matches
+
+import (
+	"testing"
+
+	"github.com/nguyentanvinh/league-be/internal/common"
+)
+
+// SubmitPlayerMatchResult copies the request body into PlayerMatchResult by field name, so a
+// field renamed on one side would silently arrive as zero.
+func TestSubmitPlayerMatchResultRequestCopiesEveryField(t *testing.T) {
+	body := SubmitPlayerMatchResultRequest{HomeGames: 1, AwayGames: 2, Innings: 3, HomeDefShots: 4, AwayDefShots: 5}
+
+	got := common.CopyFieldsByName[PlayerMatchResult](&body)
+
+	want := PlayerMatchResult{HomeGames: 1, AwayGames: 2, Innings: 3, HomeDefShots: 4, AwayDefShots: 5}
+	if got != want {
+		t.Fatalf("copied %+v, want %+v", got, want)
+	}
+}
