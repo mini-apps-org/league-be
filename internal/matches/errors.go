@@ -21,6 +21,14 @@ var (
 	ErrPreviousResultsMissing  = errors.New("matches: earlier player match not submitted by either team")
 	ErrPlayerMatchNotPutUp     = errors.New("matches: player match has no races")
 	ErrSubmissionLocked        = errors.New("matches: team submission locked")
+
+	ErrScorekeeperHeld         = errors.New("matches: scorekeeper held by another user")
+	ErrScorekeeperNotHeld      = errors.New("matches: player match has no scorekeeper")
+	ErrScorekeeperVersionStale = errors.New("matches: scorekeeper version stale")
+	ErrTakeoverPending         = errors.New("matches: take-over request already pending")
+	ErrTakeoverNotPending      = errors.New("matches: take-over request no longer pending")
+	ErrTakeoverNotReleased     = errors.New("matches: take-over request not released")
+	ErrTakeoverRequestNotFound = errors.New("matches: take-over request not found")
 )
 
 // matchErrorMappings serves each sentinel the repository returns.
@@ -37,5 +45,12 @@ var matchErrorMappings = []handler.ErrorMapping{
 	{Sentinel: ErrPreviousResultsMissing, Code: handler.CodeConflict, Message: "a team must submit the earlier player matches' results before the next put-up"},
 	{Sentinel: ErrPlayerMatchNotPutUp, Code: handler.CodeConflict, Message: "this player match has no races to score against"},
 	{Sentinel: ErrSubmissionLocked, Code: handler.CodeConflict, Message: "your team's submission is locked; it can no longer change"},
+	{Sentinel: ErrScorekeeperHeld, Code: handler.CodeScorekeeperHeld},
+	{Sentinel: ErrScorekeeperNotHeld, Code: handler.CodeScorekeeperNotHeld},
+	{Sentinel: ErrScorekeeperVersionStale, Code: handler.CodeScorekeeperVersionStale},
+	{Sentinel: ErrTakeoverPending, Code: handler.CodeTakeoverPending},
+	{Sentinel: ErrTakeoverNotPending, Code: handler.CodeTakeoverNotPending},
+	{Sentinel: ErrTakeoverNotReleased, Code: handler.CodeTakeoverNotPending, Message: "the scorekeeper has not released this match yet"},
+	{Sentinel: ErrTakeoverRequestNotFound, Code: handler.CodeNotFound, Message: "take-over request not found"},
 	{Sentinel: ErrFirstPutUpAlreadySet, Code: handler.CodeConflict, Message: "the first put-up is already saved, or the team match is no longer SCHEDULED"},
 }

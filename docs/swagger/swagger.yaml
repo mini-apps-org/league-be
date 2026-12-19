@@ -219,6 +219,11 @@ definitions:
     - 403005
     - 404001
     - 409001
+    - 409002
+    - 409003
+    - 409004
+    - 409005
+    - 409006
     - 500001
     format: int64
     type: integer
@@ -232,6 +237,11 @@ definitions:
     - CodePermissionDenied
     - CodeNotFound
     - CodeConflict
+    - CodeScorekeeperHeld
+    - CodeScorekeeperNotHeld
+    - CodeScorekeeperVersionStale
+    - CodeTakeoverPending
+    - CodeTakeoverNotPending
     - CodeInternal
   github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse:
     properties:
@@ -424,6 +434,33 @@ definitions:
         - $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.Metadata'
         description: lists only; nil for a single item
     type: object
+  github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-matches_ScorekeeperListResponse:
+    properties:
+      data:
+        $ref: '#/definitions/matches.ScorekeeperListResponse'
+      metadata:
+        allOf:
+        - $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.Metadata'
+        description: lists only; nil for a single item
+    type: object
+  github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-matches_ScorekeeperResponse:
+    properties:
+      data:
+        $ref: '#/definitions/matches.ScorekeeperResponse'
+      metadata:
+        allOf:
+        - $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.Metadata'
+        description: lists only; nil for a single item
+    type: object
+  github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-matches_TakeoverRequestResponse:
+    properties:
+      data:
+        $ref: '#/definitions/matches.TakeoverRequestResponse'
+      metadata:
+        allOf:
+        - $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.Metadata'
+        description: lists only; nil for a single item
+    type: object
   github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-matches_TeamMatchResponse:
     properties:
       data:
@@ -532,6 +569,22 @@ definitions:
         - $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.Metadata'
         description: lists only; nil for a single item
     type: object
+  matches.PendingTakeoverResponse:
+    properties:
+      expires_at:
+        type: string
+      from_version:
+        example: 3
+        type: integer
+      id:
+        format: uuid
+        type: string
+      requested_by:
+        type: string
+      requested_by_name:
+        example: Linh Vo
+        type: string
+    type: object
   matches.PlayerMatchResponse:
     properties:
       away_player_id:
@@ -630,6 +683,38 @@ definitions:
         format: uuid
         type: string
     type: object
+  matches.ScorekeeperListResponse:
+    properties:
+      scorekeepers:
+        items:
+          $ref: '#/definitions/matches.ScorekeeperResponse'
+        type: array
+      server_time:
+        type: string
+      team_id:
+        format: uuid
+        type: string
+    type: object
+  matches.ScorekeeperResponse:
+    properties:
+      claimed_at:
+        type: string
+      last_seen_at:
+        type: string
+      match_order:
+        example: 3
+        type: integer
+      pending_takeover:
+        $ref: '#/definitions/matches.PendingTakeoverResponse'
+      scorekeeper_name:
+        example: Nam Pham
+        type: string
+      scorekeeper_user_id:
+        type: string
+      version:
+        example: 3
+        type: integer
+    type: object
   matches.SubmitPlayerMatchResultRequest:
     properties:
       away_def_shots:
@@ -647,6 +732,57 @@ definitions:
       innings:
         example: 14
         type: integer
+      scorekeeper_version:
+        description: The version the phone scores with, from the claim or the take-over.
+          Required.
+        example: 1
+        type: integer
+    type: object
+  matches.TakeoverRequestResponse:
+    properties:
+      created_at:
+        type: string
+      expires_at:
+        type: string
+      from_version:
+        example: 3
+        type: integer
+      handoff_delivered_at:
+        type: string
+      handoff_draft:
+        type: object
+      handoff_schema_version:
+        example: 1
+        type: integer
+      id:
+        format: uuid
+        type: string
+      match_order:
+        example: 3
+        type: integer
+      requested_by:
+        type: string
+      requested_by_name:
+        example: Linh Vo
+        type: string
+      resolved_at:
+        type: string
+      resolved_by:
+        type: string
+      scorekeeper_version:
+        example: 4
+        type: integer
+      server_time:
+        type: string
+      status:
+        enum:
+        - PENDING
+        - RELEASED
+        - DECLINED
+        - AUTO_GRANTED
+        - CANCELLED
+        example: PENDING
+        type: string
     type: object
   matches.TeamMatchResponse:
     properties:
@@ -733,6 +869,24 @@ definitions:
         type: string
       week_no:
         example: 10
+        type: integer
+    type: object
+  matches.UpdateTakeoverRequestRequest:
+    properties:
+      decision:
+        enum:
+        - RELEASE
+        - DECLINE
+        - CANCEL
+        - HANDOFF_RECEIVED
+        example: RELEASE
+        type: string
+      draft:
+        description: 'RELEASE only: the phone''s draft, stored as sent'
+        type: object
+      schema_version:
+        description: 'RELEASE only: the draft''s shape, owned by the FE'
+        example: 1
         type: integer
     type: object
   matches.UpdateTeamMatchFirstPutUpRequest:
@@ -2706,6 +2860,111 @@ paths:
       summary: Put up a player match
       tags:
       - team-matches
+  /team-matches/{id}/player-matches/{match_order}/scorekeeper/claim:
+    post:
+      description: 'The first teammate to open a put-up match scores it for their
+        team, at version 1. Claiming a match the caller already holds changes nothing,
+        so a retry is safe. Someone else holding it is a 409002: ask for a take-over
+        instead.'
+      parameters:
+      - description: team match id (uuid)
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: 1 to 5
+        in: path
+        name: match_order
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-matches_ScorekeeperResponse'
+        "400":
+          description: 400001 VALIDATION_FAILED
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "401":
+          description: 401001 SESSION_COOKIE_ABSENT | 401002 SESSION_INVALID
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "403":
+          description: 403001 CSRF_COOKIE_ABSENT | 403002 CSRF_TOKEN_MISMATCH | 403005
+            PERMISSION_DENIED (not on either roster)
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "404":
+          description: 404001 NOT_FOUND (team match, or the player match is not put
+            up)
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "409":
+          description: 409001 CONFLICT (the team's submission is locked) | 409002
+            SCOREKEEPER_HELD
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+      security:
+      - CSRFToken: []
+      summary: Claim the scorekeeper of a player match
+      tags:
+      - team-matches
+  /team-matches/{id}/player-matches/{match_order}/takeover-requests:
+    post:
+      description: A teammate asks the match's scorekeeper for control. The scorekeeper
+        has 20 seconds (`expires_at`) to release, with the draft, or decline; with
+        no answer the next call auto-grants it, without a draft. One pending request
+        per match.
+      parameters:
+      - description: team match id (uuid)
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: 1 to 5
+        in: path
+        name: match_order
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-matches_TakeoverRequestResponse'
+        "400":
+          description: 400001 VALIDATION_FAILED (bad match_order, or the caller already
+            scores the match)
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "401":
+          description: 401001 SESSION_COOKIE_ABSENT | 401002 SESSION_INVALID
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "403":
+          description: 403001 CSRF_COOKIE_ABSENT | 403002 CSRF_TOKEN_MISMATCH | 403005
+            PERMISSION_DENIED (not on either roster)
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "404":
+          description: 404001 NOT_FOUND (team match, or the player match is not put
+            up)
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "409":
+          description: 409001 CONFLICT (the team's submission is locked) | 409003
+            SCOREKEEPER_NOT_HELD | 409005 TAKEOVER_PENDING
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+      security:
+      - CSRFToken: []
+      summary: Request a take-over
+      tags:
+      - team-matches
   /team-matches/{id}/put-up-candidates:
     get:
       description: 'A team''s active roster for its next put-up in this team match.
@@ -2841,19 +3100,61 @@ paths:
       summary: Release the put-up lock
       tags:
       - team-matches
+  /team-matches/{id}/scorekeepers:
+    get:
+      description: 'The poll every phone on a match page makes, every 2 seconds: who
+        scores matches 1 to 5 for the caller''s team, each with its `version` and
+        pending take-over request. A match nobody holds has null scorekeeper fields.
+        It first auto-grants the requests nobody answered by `expires_at`, and marks
+        the caller''s own matches as seen. Count down from `expires_at - server_time`,
+        not from the phone''s clock. A SUPER_ADMIN bypasses the roster check and gets
+        the home team.'
+      parameters:
+      - description: team match id (uuid)
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-matches_ScorekeeperListResponse'
+        "400":
+          description: 400001 VALIDATION_FAILED
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "401":
+          description: 401001 SESSION_COOKIE_ABSENT | 401002 SESSION_INVALID
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "403":
+          description: 403005 PERMISSION_DENIED (not on either roster)
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "404":
+          description: 404001 NOT_FOUND
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+      summary: List the scorekeepers
+      tags:
+      - team-matches
   /team-matches/{id}/submission/player-matches/{match_order}:
     put:
       consumes:
       - application/json
       description: 'Sends the caller''s team''s result of one player match to that
         team''s submission. Each team scores the match on its own phone and sends
-        its own version; the team comes from the caller''s active roster. Exactly
-        one player must reach their race. The players, skill levels and races are
-        copied from the put-up, and the points are computed: 3-0 on a shutout, 2-1
-        when the loser reached the hill, 2-0 otherwise. Sending again replaces it
-        until the submission locks. The next match''s put-up opens once either team
-        has sent this one. A SUPER_ADMIN bypasses the roster check and sends the home
-        team''s result.'
+        its own version; the team comes from the caller''s active roster. Only the
+        match''s scorekeeper may send it, with the `scorekeeper_version` it holds;
+        a phone that lost control gets 409004. Exactly one player must reach their
+        race. The players, skill levels and races are copied from the put-up, and
+        the points are computed: 3-0 on a shutout, 2-1 when the loser reached the
+        hill, 2-0 otherwise. Sending again replaces it until the submission locks.
+        The next match''s put-up opens once either team has sent this one. A SUPER_ADMIN
+        bypasses the roster check and sends the home team''s result.'
       parameters:
       - description: team match id (uuid)
         in: path
@@ -2898,12 +3199,117 @@ paths:
           schema:
             $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
         "409":
-          description: 409001 CONFLICT (the team's submission is locked)
+          description: 409001 CONFLICT (the team's submission is locked) | 409003
+            SCOREKEEPER_NOT_HELD | 409004 SCOREKEEPER_VERSION_STALE
           schema:
             $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
       security:
       - CSRFToken: []
       summary: Submit a player match result
+      tags:
+      - team-matches
+  /team-matches/{id}/takeover-requests/{request_id}:
+    get:
+      description: The requester polls it every 2 seconds while the request is open;
+        the match's scorekeeper may read it too. `handoff_draft` is sent only to the
+        requester, while the request is `RELEASED` and the draft not yet received.
+        After `RELEASED` or `AUTO_GRANTED`, the requester scores with `scorekeeper_version`.
+        It first auto-grants the requests nobody answered by `expires_at`.
+      parameters:
+      - description: team match id (uuid)
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: take-over request id (uuid)
+        in: path
+        name: request_id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-matches_TakeoverRequestResponse'
+        "400":
+          description: 400001 VALIDATION_FAILED
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "401":
+          description: 401001 SESSION_COOKIE_ABSENT | 401002 SESSION_INVALID
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "403":
+          description: 403005 PERMISSION_DENIED (neither the requester nor the scorekeeper)
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "404":
+          description: 404001 NOT_FOUND
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+      summary: Get a take-over request
+      tags:
+      - team-matches
+    patch:
+      consumes:
+      - application/json
+      description: The scorekeeper sends `RELEASE` with its `draft` and `schema_version`,
+        or `DECLINE`; the requester sends `CANCEL`, or `HANDOFF_RECEIVED` once it
+        saved the draft, after which no response sends it again. `RELEASE` is taken
+        while the request is pending, even past `expires_at`; `DECLINE` and `CANCEL`
+        past `expires_at` get 409006. The draft is a JSON object of at most 256 KiB,
+        stored as sent.
+      parameters:
+      - description: team match id (uuid)
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: take-over request id (uuid)
+        in: path
+        name: request_id
+        required: true
+        type: string
+      - description: the decision, and the draft on RELEASE
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/matches.UpdateTakeoverRequestRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-matches_TakeoverRequestResponse'
+        "400":
+          description: 400001 VALIDATION_FAILED
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "401":
+          description: 401001 SESSION_COOKIE_ABSENT | 401002 SESSION_INVALID
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "403":
+          description: 403001 CSRF_COOKIE_ABSENT | 403002 CSRF_TOKEN_MISMATCH | 403005
+            PERMISSION_DENIED (not allowed for that decision)
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "404":
+          description: 404001 NOT_FOUND
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "409":
+          description: 409001 CONFLICT (the team's submission is locked) | 409004
+            SCOREKEEPER_VERSION_STALE | 409006 TAKEOVER_NOT_PENDING
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+      security:
+      - CSRFToken: []
+      summary: Answer a take-over request
       tags:
       - team-matches
   /teams:

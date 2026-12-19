@@ -149,12 +149,12 @@ func (h *Handler) ListPutUpCandidates(w http.ResponseWriter, r *http.Request) {
 // @Security		CSRFToken
 // @Router			/team-matches/{id}/put-up-lock [put]
 func (h *Handler) UpdateTeamMatchPutUpLock(w http.ResponseWriter, r *http.Request) {
-	id, userID, ok := h.parseTeamMatchRequest(w, r)
+	teamMatchID, userID, ok := h.parseTeamMatchRequest(w, r)
 	if !ok {
 		return
 	}
 
-	detail, err := h.service.UpdateTeamMatchPutUpLock(r.Context(), userID, id)
+	detail, err := h.service.UpdateTeamMatchPutUpLock(r.Context(), userID, teamMatchID)
 	if err != nil {
 		h.ReturnWithError(w, r, err)
 		return
@@ -176,12 +176,12 @@ func (h *Handler) UpdateTeamMatchPutUpLock(w http.ResponseWriter, r *http.Reques
 // @Security		CSRFToken
 // @Router			/team-matches/{id}/put-up-lock/release [put]
 func (h *Handler) DeleteTeamMatchPutUpLock(w http.ResponseWriter, r *http.Request) {
-	id, userID, ok := h.parseTeamMatchRequest(w, r)
+	teamMatchID, userID, ok := h.parseTeamMatchRequest(w, r)
 	if !ok {
 		return
 	}
 
-	detail, err := h.service.DeleteTeamMatchPutUpLock(r.Context(), userID, id)
+	detail, err := h.service.DeleteTeamMatchPutUpLock(r.Context(), userID, teamMatchID)
 	if err != nil {
 		h.ReturnWithError(w, r, err)
 		return
@@ -207,7 +207,7 @@ func (h *Handler) DeleteTeamMatchPutUpLock(w http.ResponseWriter, r *http.Reques
 // @Security		CSRFToken
 // @Router			/team-matches/{id}/player-matches/{match_order}/put-up [put]
 func (h *Handler) PutUpPlayerMatch(w http.ResponseWriter, r *http.Request) {
-	id, userID, ok := h.parseTeamMatchRequest(w, r)
+	teamMatchID, userID, ok := h.parseTeamMatchRequest(w, r)
 	if !ok {
 		return
 	}
@@ -234,7 +234,7 @@ func (h *Handler) PutUpPlayerMatch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	playerMatch, err := h.service.PutUpPlayerMatch(r.Context(), userID, id, PutUpPlayerMatchServiceParams{
+	playerMatch, err := h.service.PutUpPlayerMatch(r.Context(), userID, teamMatchID, PutUpPlayerMatchServiceParams{
 		MatchOrder:   matchOrder,
 		HomePlayerID: homePlayerID.String(),
 		AwayPlayerID: awayPlayerID.String(),
@@ -250,7 +250,7 @@ func (h *Handler) PutUpPlayerMatch(w http.ResponseWriter, r *http.Request) {
 // parseTeamMatchRequest reads the team match id from the path and the caller from the
 // session, answering the error itself when either is missing.
 func (h *Handler) parseTeamMatchRequest(w http.ResponseWriter, r *http.Request) (string, string, bool) {
-	id, err := handler.ParsePathUUID(r, "id")
+	teamMatchID, err := handler.ParsePathUUID(r, "id")
 	if err != nil {
 		h.ReturnWithError(w, r, err)
 		return "", "", false
@@ -261,11 +261,11 @@ func (h *Handler) parseTeamMatchRequest(w http.ResponseWriter, r *http.Request) 
 		h.ReturnWithError(w, r, handler.Error(handler.CodeNoUserInContext, errors.New("matches: no user id in context")))
 		return "", "", false
 	}
-	return id, userID, true
+	return teamMatchID, userID, true
 }
 
 // @Summary		Submit a player match result
-// @Description	Sends the caller's team's result of one player match to that team's submission. Each team scores the match on its own phone and sends its own version; the team comes from the caller's active roster. Exactly one player must reach their race. The players, skill levels and races are copied from the put-up, and the points are computed: 3-0 on a shutout, 2-1 when the loser reached the hill, 2-0 otherwise. Sending again replaces it until the submission locks. The next match's put-up opens once either team has sent this one. A SUPER_ADMIN bypasses the roster check and sends the home team's result.
+// @Description	Sends the caller's team's result of one player match to that team's submission. Each team scores the match on its own phone and sends its own version; the team comes from the caller's active roster. Only the match's scorekeeper may send it, with the `scorekeeper_version` it holds; a phone that lost control gets 409004. Exactly one player must reach their race. The players, skill levels and races are copied from the put-up, and the points are computed: 3-0 on a shutout, 2-1 when the loser reached the hill, 2-0 otherwise. Sending again replaces it until the submission locks. The next match's put-up opens once either team has sent this one. A SUPER_ADMIN bypasses the roster check and sends the home team's result.
 // @Tags			team-matches
 // @Accept			json
 // @Produce		json
@@ -277,11 +277,11 @@ func (h *Handler) parseTeamMatchRequest(w http.ResponseWriter, r *http.Request) 
 // @Failure		401			{object}	handler.ErrorResponse	"401001 SESSION_COOKIE_ABSENT | 401002 SESSION_INVALID"
 // @Failure		403			{object}	handler.ErrorResponse	"403001 CSRF_COOKIE_ABSENT | 403002 CSRF_TOKEN_MISMATCH | 403005 PERMISSION_DENIED (not on either roster)"
 // @Failure		404			{object}	handler.ErrorResponse	"404001 NOT_FOUND (team match, or the player match is not put up)"
-// @Failure		409			{object}	handler.ErrorResponse	"409001 CONFLICT (the team's submission is locked)"
+// @Failure		409			{object}	handler.ErrorResponse	"409001 CONFLICT (the team's submission is locked) | 409003 SCOREKEEPER_NOT_HELD | 409004 SCOREKEEPER_VERSION_STALE"
 // @Security		CSRFToken
 // @Router			/team-matches/{id}/submission/player-matches/{match_order} [put]
 func (h *Handler) SubmitPlayerMatchResult(w http.ResponseWriter, r *http.Request) {
-	id, userID, ok := h.parseTeamMatchRequest(w, r)
+	teamMatchID, userID, ok := h.parseTeamMatchRequest(w, r)
 	if !ok {
 		return
 	}
@@ -298,8 +298,13 @@ func (h *Handler) SubmitPlayerMatchResult(w http.ResponseWriter, r *http.Request
 		return
 	}
 
+	if body.ScorekeeperVersion == nil {
+		h.ReturnWithError(w, r, handler.ErrorWithMessage(handler.CodeValidationFailed, "scorekeeper_version is required", nil))
+		return
+	}
+
 	result := common.CopyFieldsByName[PlayerMatchResult](&body)
-	playerMatch, err := h.service.SubmitPlayerMatchResult(r.Context(), userID, id, matchOrder, result)
+	playerMatch, err := h.service.SubmitPlayerMatchResult(r.Context(), userID, teamMatchID, matchOrder, *body.ScorekeeperVersion, result)
 	if err != nil {
 		h.ReturnWithError(w, r, err)
 		return

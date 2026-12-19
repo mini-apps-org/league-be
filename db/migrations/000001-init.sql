@@ -398,8 +398,8 @@ CREATE TABLE IF NOT EXISTS player_matches_racks (
 
 -- Who may score each player match for each team (match_order 1..5). version is a fencing
 -- token: +1 on every handover, and the scorekeeper's writes send it, so a phone that lost
--- control is rejected. The backend keeps no draft: on RELEASE the draft waits in
--- handoff_draft only until the new scorekeeper's phone fetches it.
+-- control is rejected. The backend scores from no draft: on RELEASE the draft waits in
+-- handoff_draft for the new scorekeeper's phone, and stays there as a snapshot of the handover.
 CREATE TABLE IF NOT EXISTS team_match_scorekeepers (
 	team_match_id        UUID        NOT NULL REFERENCES team_matches (id),
 	team_id              UUID        NOT NULL REFERENCES teams (id),
@@ -425,7 +425,6 @@ CREATE TABLE IF NOT EXISTS team_match_takeover_requests (
 	expires_at              TIMESTAMPTZ NOT NULL,  -- created_at + 20 s
 	resolved_by             TEXT        REFERENCES users (id) ON DELETE SET NULL,
 	resolved_at             TIMESTAMPTZ,
-	-- Mailbox for the draft sent with RELEASE. Cleared (NULL) once the requester fetches it.
 	handoff_draft           JSONB,
 	handoff_schema_version  SMALLINT,
 	handoff_delivered_at    TIMESTAMPTZ,

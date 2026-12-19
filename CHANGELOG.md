@@ -2,6 +2,11 @@
 
 ## [TBD](https://github.com/mini-apps-org/league-be/releases/tag/TBD) - 2026-12-XX
 
+- [#TBD](https://github.com/mini-apps-org/league-be/pull/TBD)
+  - feat(match): add scorekeeper lock and take-over
+
+## [TBD](https://github.com/mini-apps-org/league-be/releases/tag/TBD) - 2026-12-XX
+
 - feat(match): add an `id` primary key to `team_match_submission_player_matches` and its racks — a rack now links to its parent by `id`
 
 - [#PR19](https://github.com/mini-apps-org/league-be/pull/19)

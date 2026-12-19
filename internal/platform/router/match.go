@@ -26,5 +26,10 @@ func (r *Router) registerMatchRoute(api *mux.Router, mw middleware.Middleware, p
 	api.Handle("/team-matches/{id}/put-up-lock/release", guard(config.PermissionFeatureMatches, matchHandler.DeleteTeamMatchPutUpLock)).Methods(http.MethodPut)
 	api.Handle("/team-matches/{id}/player-matches/{match_order}/put-up", guard(config.PermissionFeatureMatches, matchHandler.PutUpPlayerMatch)).Methods(http.MethodPut)
 	api.Handle("/team-matches/{id}/submission/player-matches/{match_order}", guard(config.PermissionFeatureMatches, matchHandler.SubmitPlayerMatchResult)).Methods(http.MethodPut)
+	api.Handle("/team-matches/{id}/scorekeepers", guard(config.PermissionFeatureMatches, matchHandler.ListScorekeepers)).Methods(http.MethodGet)
+	api.Handle("/team-matches/{id}/player-matches/{match_order}/scorekeeper/claim", guard(config.PermissionFeatureMatches, matchHandler.ClaimScorekeeper)).Methods(http.MethodPost)
+	api.Handle("/team-matches/{id}/player-matches/{match_order}/takeover-requests", guard(config.PermissionFeatureMatches, matchHandler.CreateTakeoverRequest)).Methods(http.MethodPost)
+	api.Handle("/team-matches/{id}/takeover-requests/{request_id}", guard(config.PermissionFeatureMatches, matchHandler.GetTakeoverRequest)).Methods(http.MethodGet)
+	api.Handle("/team-matches/{id}/takeover-requests/{request_id}", guard(config.PermissionFeatureMatches, matchHandler.UpdateTakeoverRequest)).Methods(http.MethodPatch)
 	api.Handle("/team-matches/{id}/first-put-up", guard(config.PermissionFeatureMatches, matchHandler.UpdateTeamMatchFirstPutUp)).Methods(http.MethodPut)
 }
