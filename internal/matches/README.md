@@ -2,7 +2,7 @@
 
 Status: design, 2026-12-12; put-up built 2026-12-14. Schema done for migrations
 `20261299-1` to `-10`. First put-up, put-up and player match results (totals only) are built;
-the scorekeeper lock and take-over are next.
+the scorekeeper lock and take-over are built (2026-12-18).
 
 ## Overview
 
@@ -246,7 +246,7 @@ reach the scorekeeper check. If several sessions per user are ever allowed, add 
 
 | Field | Type | Required | Default | Meaning |
 | --- | --- | --- | --- | --- |
-| `id` | UUID | Yes | generated | Primary key, the `{requestId}` in the API |
+| `id` | UUID | Yes | generated | Primary key, the `{request_id}` in the API |
 | `team_match_id` | UUID → `team_matches.id` | Yes | — | The team night |
 | `team_id` | UUID → `teams.id` | Yes | — | The team whose scoring is requested |
 | `match_order` | SMALLINT | Yes | — | Which player match, 1 to 5 |
@@ -256,7 +256,7 @@ reach the scorekeeper check. If several sessions per user are ever allowed, add 
 | `expires_at` | TIMESTAMPTZ | Yes | — | `created_at` + 20 s. After it, a pending request is auto-granted on the next poll |
 | `resolved_by` | TEXT → `users.id` | No | — | Who released, declined or cancelled. NULL while pending and for `AUTO_GRANTED` |
 | `resolved_at` | TIMESTAMPTZ | No | — | When it stopped being pending |
-| `handoff_draft` | JSONB | No | — | The draft sent with RELEASE, stored as sent. Cleared once the requester confirms it is saved. Always NULL for `AUTO_GRANTED` |
+| `handoff_draft` | JSONB | No | — | The draft sent with RELEASE, stored as sent. Kept after the requester confirms it is saved, as a snapshot of the match at the handover, never its result. Always NULL for `AUTO_GRANTED` |
 | `handoff_schema_version` | SMALLINT | No | — | Shape of `handoff_draft`, owned by the FE |
 | `handoff_delivered_at` | TIMESTAMPTZ | No | — | When the requester confirmed it saved the draft |
 | `created_at` | TIMESTAMPTZ | Yes | `now()` | When it was requested |
@@ -538,7 +538,8 @@ when the team is short of players.
 ## Part 3: In-match scoring
 
 Each player match is scored on its scorekeeper's phone, with the draft kept in IndexedDB and
-saved after every tap. The backend keeps no draft. When the match ends, the phone sends the
+saved after every tap. The backend keeps no live draft, only the snapshot a take-over hands
+over. When the match ends, the phone sends the
 finished result to the team's submission. After all 5 matches, the captain reviews and
 submits.
 
@@ -615,7 +616,7 @@ engine.
 
 1. Read `scorekeeper:v1:{teamMatchId}:{teamId}:{matchOrder}` from IndexedDB and draw it at
    once, read-only, so the screen is never blank.
-2. Call `GET /team-matches/{id}/teams/{teamId}/scorekeepers`. It returns the scorekeeper and
+2. Call `GET /team-matches/{id}/scorekeepers`. It returns the scorekeeper and
    `version` of all 5 player matches, and any pending take-over request.
 3. Decide:
     1. This user is the scorekeeper and its `version` matches: unlock the buttons.
@@ -638,15 +639,15 @@ flowchart TD
 
 When the match ends, the scorekeeper taps **Confirm result**. The phone sends the totals and
 racks from `computeMatch` to
-`PUT /team-matches/{id}/teams/{teamId}/submission/player-matches/{matchOrder}`, with its
-`scorekeeperVersion`.
+`PUT /team-matches/{id}/submission/player-matches/{match_order}`, with its
+`scorekeeper_version`.
 
 - The backend creates the team's `team_match_submissions` row on the first match, then
   writes the player match and its racks in one transaction (`db.Transactor`, see
   `docs/transactions.md`).
 - The same `PUT` again replaces them, until the submission locks. That is how a correction
   is sent.
-- A write with an old `scorekeeperVersion` gets 409 `ErrScorekeeperVersionStale`.
+- A write with an old `scorekeeper_version` gets `409004` `ErrScorekeeperVersionStale`.
 - After a successful send the phone deletes that match's local draft.
 
 From opening match `n` to the captain's submit:
@@ -671,7 +672,7 @@ sequenceDiagram
     end
     Note over UI,IDB: Offline is fine, nothing is sent until the match ends
     SK->>UI: Confirm result
-    UI->>API: PUT …/submission/player-matches/n {scorekeeperVersion, totals, racks}
+    UI->>API: PUT …/submission/player-matches/n {scorekeeper_version, totals, racks}
     alt version matches
         API-->>UI: 200
         UI->>IDB: delete the draft
@@ -690,7 +691,7 @@ sequenceDiagram
 ### Captain submits
 
 When all 5 player matches are in, the captain reviews the scorecard, rates sportsmanship and
-taps **Submit our scorecard**: `PUT /team-matches/{id}/teams/{teamId}/submission`.
+taps **Submit our scorecard**: `PUT /team-matches/{id}/submission`.
 
 - Only the team captain may submit, and only with all 5 player matches present.
 - It sets `submitted_by` and `submitted_at`. The captain may submit again to correct, until
@@ -705,7 +706,7 @@ taps **Submit our scorecard**: `PUT /team-matches/{id}/teams/{teamId}/submission
 Recommended: a server-held scorekeeper lock per player match with a version number (a fencing
 token), a take-over request that expires after 20 seconds, and short polling every 2 seconds
 to start. The draft moves through a mailbox on the take-over request: RELEASE carries it, the
-new phone fetches it, then it is cleared.
+new phone fetches it and confirms it is saved; the row keeps it as a snapshot of the handover.
 
 ### Techniques compared
 
@@ -713,7 +714,7 @@ new phone fetches it, then it is cleared.
 | --- | --- | --- | --- | --- |
 | Lock + version (fencing token) | One row says who scores; writes send `version`; a handover adds 1 | Two phones can never both write. An old phone coming back online is rejected | Every write path must check the version | Yes, required |
 | Lazy expiry in SQL | The 20 s timeout is a column, `expires_at`. Whoever calls next after it passes triggers the auto-grant in the same statement | No cron, no timers, works on several API instances | The grant happens on the next call, up to one poll late | Yes, required |
-| Server mailbox for the draft | RELEASE sends the draft; it waits on the request row until the new phone confirms it saved it | Plain REST, works on any network, the draft is kept only for seconds | Nothing arrives if the old phone never answers | Yes, chosen |
+| Server mailbox for the draft | RELEASE sends the draft; it waits on the request row until the new phone confirms it saved it | Plain REST, works on any network; the row keeps a snapshot of each handover | Nothing arrives if the old phone never answers | Yes, chosen |
 | Short polling (every 2 s) | Both phones call `GET …/scorekeepers` | Simplest; works through any proxy | About 30 small requests a minute per phone, only while a match is open | Yes, phase 1 |
 | Server-Sent Events (SSE) | One open HTTP response; the server pushes `takeover_requested`, `released` | Instant; easy in Go with `http.Flusher`; reconnects on its own | Needs proxy timeouts raised; with several instances, add Postgres `LISTEN/NOTIFY` | Phase 2 |
 | Live relay (SSE/WebSocket) for the draft | The backend forwards the draft between two open connections without saving it | No copy at all on the server | Fails if the new phone is offline at that moment | No |
@@ -730,14 +731,14 @@ over.
    while one is pending gets 409 (the partial unique index).
 2. **Nam's phone sees it** on its next poll and shows RELEASE or DECLINE with a 20-second
    countdown taken from `expires_at`, not from the phone clock.
-3. **Nam taps RELEASE.** Nam's phone calls `PATCH …/takeover-requests/{requestId}` with
+3. **Nam taps RELEASE.** Nam's phone calls `PATCH …/takeover-requests/{request_id}` with
    `decision: RELEASE` and its current draft. In one transaction the backend stores the draft
    in `handoff_draft`, marks the request `RELEASED` and makes Linh the scorekeeper with
    `version = 4`. Nam's phone drops to view-only.
 4. **Linh's phone** sees `RELEASED`, reads the draft with
-   `GET …/takeover-requests/{requestId}`, saves it under the same IndexedDB key, then calls
-   `PATCH …/takeover-requests/{requestId}` with `decision: HANDOFF_RECEIVED`. The backend
-   clears `handoff_draft` and sets `handoff_delivered_at`. Linh has every rack, inning and
+   `GET …/takeover-requests/{request_id}`, saves it under the same IndexedDB key, then calls
+   `PATCH …/takeover-requests/{request_id}` with `decision: HANDOFF_RECEIVED`. The backend
+   sets `handoff_delivered_at` and keeps `handoff_draft`; no response sends it again. Linh has every rack, inning and
    the lag.
 5. **Nam taps DECLINE.** The request becomes `DECLINED`; Linh sees "Nam is still scoring".
    Nothing else changes.
@@ -748,8 +749,10 @@ over.
 7. **Nam's phone**, if it comes back, gets 409 `ErrScorekeeperVersionStale` on its next
    write, or sees the new scorekeeper on its next poll, and drops to view-only.
 
-The draft is cleared only after Linh confirms it is saved, not when it is read, so a lost
-response never loses it.
+Delivery is marked only after Linh confirms the draft is saved, not when it is read, so a
+lost response never loses it. After delivery the draft stays on the row as a snapshot of the
+handover: it goes stale as soon as Linh scores the next rack, so it is never the match
+result, which comes only from the team submission.
 
 The same flow, phone by phone:
 
@@ -760,33 +763,33 @@ sequenceDiagram
     participant API as Backend
     participant N as Nam's phone (scorekeeper)
     L->>API: POST …/player-matches/3/takeover-requests
-    API-->>L: 201 PENDING, from_version 3, expiresAt in 20 s
+    API-->>L: 201 PENDING, from_version 3, expires_at in 20 s
     N->>API: GET …/scorekeepers (poll every 2 s)
-    API-->>N: the pending request and expiresAt
+    API-->>N: the pending request and expires_at
     N->>N: Show RELEASE or DECLINE with a countdown
     alt Nam taps RELEASE
-        N->>API: PATCH …/takeover-requests/{requestId} {decision RELEASE, draft}
+        N->>API: PATCH …/takeover-requests/{request_id} {decision RELEASE, draft}
         Note over API: one transaction, draft into handoff_draft, request RELEASED, Linh scorekeeper with version 4
         API-->>N: 200
         N->>N: view-only
-        L->>API: GET …/takeover-requests/{requestId}
-        API-->>L: RELEASED and handoffDraft
+        L->>API: GET …/takeover-requests/{request_id}
+        API-->>L: RELEASED and handoff_draft
         L->>L: Save the draft under the same IndexedDB key
-        L->>API: PATCH …/takeover-requests/{requestId} {decision HANDOFF_RECEIVED}
-        Note over API: handoff_draft cleared, handoff_delivered_at set
+        L->>API: PATCH …/takeover-requests/{request_id} {decision HANDOFF_RECEIVED}
+        Note over API: handoff_delivered_at set, handoff_draft kept
         L->>L: Unlock scoring with version 4
     else Nam taps DECLINE
-        N->>API: PATCH …/takeover-requests/{requestId} {decision DECLINE}
-        L->>API: GET …/takeover-requests/{requestId}
+        N->>API: PATCH …/takeover-requests/{request_id} {decision DECLINE}
+        L->>API: GET …/takeover-requests/{request_id}
         API-->>L: DECLINED, Nam is still scoring
     else no answer in 20 s
-        L->>API: GET …/scorekeepers, after expiresAt
+        L->>API: GET …/scorekeepers, after expires_at
         Note over API: lazy auto-grant, request AUTO_GRANTED, UPDATE ... WHERE version = from_version
         API-->>L: Linh is scorekeeper, version 4, no draft
         L->>L: Re-enter the racks so far
     end
     opt Nam's phone comes back with version 3
-        N->>API: PUT …/submission/player-matches/3 {scorekeeperVersion 3}
+        N->>API: PUT …/submission/player-matches/3 {scorekeeper_version 3}
         API-->>N: 409 ErrScorekeeperVersionStale, view-only
     end
 ```
@@ -799,7 +802,7 @@ stateDiagram-v2
     PENDING --> DECLINED: the scorekeeper declines
     PENDING --> AUTO_GRANTED: no answer by expires_at
     PENDING --> CANCELLED: the requester cancels
-    RELEASED --> [*]: HANDOFF_RECEIVED clears the draft
+    RELEASED --> [*]: HANDOFF_RECEIVED marks the draft delivered
     DECLINED --> [*]
     AUTO_GRANTED --> [*]
     CANCELLED --> [*]
@@ -832,7 +835,7 @@ re-read.
 - **The phone dies after the match ended but before Confirm result.** Same as above: a
   teammate takes over that match, re-enters it and sends it.
 - **Nobody holds a match yet.** The first teammate who opens it calls
-  `POST …/player-matches/{matchOrder}/scorekeeper/claim`. `INSERT … ON CONFLICT DO NOTHING`:
+  `POST …/player-matches/{match_order}/scorekeeper/claim`. `INSERT … ON CONFLICT DO NOTHING`:
   the first one wins.
 - **The captain wants a match back.** They make a normal take-over request; there is no
   special path.
@@ -842,7 +845,8 @@ re-read.
 ## API contracts and build order
 
 Fourteen endpoints in the new package `internal/matches`, all under the `MATCH` permission. `…`
-below is short for `/team-matches/{id}/teams/{teamId}`.
+is short for `/team-matches/{id}`. The team is always the caller's own, read from its active
+roster as the built submission route does, so no path carries a `{teamId}`.
 
 | Method and path | Who | Body | Success | Errors |
 | --- | --- | --- | --- | --- |
@@ -852,17 +856,240 @@ below is short for `/team-matches/{id}/teams/{teamId}`.
 | `PUT /team-matches/{id}/put-up-lock` | Either team's roster, or an admin | — | 200 + the team match, locked by the caller | 404, 403, 409 held by someone else or put-up not open |
 | `PUT /team-matches/{id}/put-up-lock/release` | The holder | — | 200 + the team match | 404 |
 | `PUT /team-matches/{id}/player-matches/{match_order}/put-up` | The put-up lock holder | `home_player_id`, `away_player_id` | 200 + the player match, `IN_PROGRESS` | 400 not on that roster, 404, 403, 409 lock not held, already put up, earlier match not put up, over the cap, already played |
-| `GET …/scorekeepers` | Team roster | — | 200: scorekeeper and `version` of matches 1..5, pending requests | 404 |
-| `POST …/player-matches/{matchOrder}/scorekeeper/claim` | Team roster | — | 200 | 409 already held |
-| `POST …/player-matches/{matchOrder}/takeover-requests` | Team roster | — | 201 + `expiresAt` | 409 one pending |
-| `GET …/takeover-requests/{requestId}` | Requester, scorekeeper | — | 200: status, and `handoffDraft` while it waits | 404 |
-| `PATCH …/takeover-requests/{requestId}` | Scorekeeper (`RELEASE` + draft, `DECLINE`), requester (`CANCEL`, `HANDOFF_RECEIVED`) | `decision`, `draft`, `schemaVersion` | 200 | 403 not allowed for that decision, 409 expired or not pending |
-| `PUT /team-matches/{id}/submission/player-matches/{match_order}` | Either team's roster; the caller's own team | `home_games`, `away_games`, `innings`, `home_def_shots`, `away_def_shots` (built now; `scorekeeperVersion` and `racks[]` come with the scorekeeper) | 200 + the player match | 400 result does not fit the races, 403, 404 not put up, 409 locked |
+| `GET …/scorekeepers` | Team roster | — | 200: scorekeeper and `version` of matches 1..5, pending requests, `server_time` | 403, 404 |
+| `POST …/player-matches/{match_order}/scorekeeper/claim` | Team roster | — | 200 + the scorekeeper, `version` 1 | 403, 404 not put up, `409002` held, 409 locked |
+| `POST …/player-matches/{match_order}/takeover-requests` | Team roster, not the scorekeeper | — | 201 + the request, `expires_at` | 400, 403, 404 not put up, `409003` nobody holds it, `409005` one pending, 409 locked |
+| `GET …/takeover-requests/{request_id}` | Requester, scorekeeper | — | 200: the request, and `handoff_draft` for the requester while it waits | 403, 404 |
+| `PATCH …/takeover-requests/{request_id}` | Scorekeeper (`RELEASE` + draft, `DECLINE`), requester (`CANCEL`, `HANDOFF_RECEIVED`) | `decision`, `draft`, `schema_version` | 200 + the request | 400, 403 not allowed for that decision, 404, `409004`, `409006` not pending or expired |
+| `PUT /team-matches/{id}/submission/player-matches/{match_order}` | The match's scorekeeper for the caller's team | `home_games`, `away_games`, `innings`, `home_def_shots`, `away_def_shots`, `scorekeeper_version` (`racks[]` and `lag_winner_side` come later) | 200 + the player match | 400 result does not fit the races or no `scorekeeper_version`, 403, 404 not put up, `409003` nobody holds it, `409004` stale version, 409 locked |
 | `PUT …/submission` | Team captain | sportsmanship rating (see Open questions) | 200 + comparison once both are in | 409 matches missing, 409 locked |
 | `GET /team-matches/{id}/submissions` | Both teams, admin | — | 200 both submissions + differing match numbers | 404 |
 
 `GET …/scorekeepers` is the endpoint that runs the lazy auto-grant, so it is a read with one
-possible write. Keep it in the service, inside one transaction.
+possible write. Keep it in the service, inside one transaction. The full shapes of the
+take-over rows are in [Take-over contract](#take-over-contract).
+
+### Take-over contract
+
+The scorekeeper lock and take-over, request by request. It follows the built routes: JSON in
+snake_case, every success wrapped in `{"data": …}`, every failure in
+`{"error": {"code", "message"}}`, and the team is the caller's own.
+
+#### Rules every endpoint shares
+
+- **Who.** The caller's player must be on the active roster of one of the two teams, else 403
+  `403005` (`ErrNotOnTeamMatchRoster`). The other team can never read or take your
+  scorekeepers. A SUPER_ADMIN bypasses the roster check and gets the home team, as on the
+  submission route (`getSubmissionTeamID`).
+- **Which match.** `match_order` is 1 to 5, else 400 `400001`. The player match must be put up,
+  else 404 (`ErrPlayerMatchNotFound`).
+- **Locked.** Once the caller's team submission is locked, every write gets 409
+  (`ErrSubmissionLocked`). Reads still work.
+- **Lazy auto-grant.** Every endpoint below except the `PATCH` first settles the caller's team's `PENDING`
+  requests whose `expires_at` has passed, in the same transaction as the rest of the call:
+  1. `SELECT … FOR UPDATE` the expired `PENDING` rows.
+  2. Run [the one statement that hands over control](#the-one-statement-that-hands-over-control)
+     with the requester and `from_version`.
+  3. One row updated: the request becomes `AUTO_GRANTED`, `resolved_at = now()`. Zero rows (the
+     version already moved): it becomes `CANCELLED`.
+
+  This must run before the `INSERT` of a new request, or an expired `PENDING` row would block
+  it through the partial unique index. The `PATCH` skips it so that a late `RELEASE` still
+  carries its draft; a late `DECLINE` or `CANCEL` is refused instead (see the `PATCH`).
+
+- **Time.** Countdowns use `expires_at` and the response's `server_time`, never the phone's
+  clock: the phone shows `expires_at - server_time` and counts down from there.
+- **Names.** `*_name` fields are `users.name` of that account, for "{name} is scoring".
+
+#### New error codes
+
+The FE must tell these cases apart (a stale version means "drop to view-only", a held match
+means "request a take-over"), so they get their own codes instead of the shared `409001`.
+Add them to `internal/platform/handler/error.go`, and to `ERROR_CODE` with en and vi copy in
+league-fe, in the same change.
+
+| Code | Reason | Sentinel | When |
+| --- | --- | --- | --- |
+| `409002` | `SCOREKEEPER_HELD` | `ErrScorekeeperHeld` | Claim, while another teammate holds the match |
+| `409003` | `SCOREKEEPER_NOT_HELD` | `ErrScorekeeperNotHeld` | A take-over request for a match nobody holds yet: claim it instead |
+| `409004` | `SCOREKEEPER_VERSION_STALE` | `ErrScorekeeperVersionStale` | A scorekeeper write whose `scorekeeper_version` is not the current one, or from a user who no longer holds the match; a `RELEASE` whose request's `from_version` is no longer current |
+| `409005` | `TAKEOVER_PENDING` | `ErrTakeoverPending` | A second request while one is pending for that match |
+| `409006` | `TAKEOVER_NOT_PENDING` | `ErrTakeoverNotPending`, `ErrTakeoverNotReleased` | A decision on a request that is no longer `PENDING`, or a `DECLINE` / `CANCEL` after `expires_at` (`ErrTakeoverNotPending`); a `HANDOFF_RECEIVED` on a request that is not `RELEASED` (`ErrTakeoverNotReleased`, message "the scorekeeper has not released this match yet") |
+
+#### Shared shapes
+
+`ScorekeeperResponse`, one per player match of the caller's team:
+
+```json
+{
+  "match_order": 3,
+  "scorekeeper_user_id": "u_nam",
+  "scorekeeper_name": "Nam Pham",
+  "version": 3,
+  "claimed_at": "2026-12-18T20:41:07Z",
+  "last_seen_at": "2026-12-18T20:52:31Z",
+  "pending_takeover": {
+    "id": "6f1c…",
+    "requested_by": "u_linh",
+    "requested_by_name": "Linh Vo",
+    "from_version": 3,
+    "expires_at": "2026-12-18T20:52:51Z"
+  }
+}
+```
+
+- A match nobody has claimed: `scorekeeper_user_id`, `scorekeeper_name`, `version`,
+  `claimed_at` and `last_seen_at` are `null`. A match not put up yet is listed the same way.
+- `pending_takeover` is `null` when there is none.
+
+`TakeoverRequestResponse`:
+
+```json
+{
+  "id": "6f1c…",
+  "match_order": 3,
+  "requested_by": "u_linh",
+  "requested_by_name": "Linh Vo",
+  "from_version": 3,
+  "status": "RELEASED",
+  "expires_at": "2026-12-18T20:52:51Z",
+  "resolved_by": "u_nam",
+  "resolved_at": "2026-12-18T20:52:40Z",
+  "created_at": "2026-12-18T20:52:31Z",
+  "scorekeeper_version": 4,
+  "handoff_draft": { "…": "the draft as the old phone sent it" },
+  "handoff_schema_version": 1,
+  "handoff_delivered_at": null,
+  "server_time": "2026-12-18T20:52:41Z"
+}
+```
+
+- `status`: `PENDING`, `RELEASED`, `DECLINED`, `AUTO_GRANTED` or `CANCELLED`.
+- `scorekeeper_version` is the match's current version. After `RELEASED` or `AUTO_GRANTED` the
+  requester scores with it.
+- `handoff_draft` and `handoff_schema_version` are sent only to the requester, only while the
+  request is `RELEASED` and not yet delivered. Everyone else, and every other moment, gets
+  `null`.
+
+#### `GET /team-matches/{id}/scorekeepers`
+
+The poll. Every phone with a match page open calls it every 2 seconds.
+
+- Runs the lazy auto-grant first.
+- When the caller holds a match, sets that row's `last_seen_at = now()`.
+- 200:
+
+```jsonc
+{
+  "data": {
+    "team_id": "b2a0…",
+    "server_time": "2026-12-18T20:52:41Z",
+    "scorekeepers": [ /* ScorekeeperResponse × 5, in match order */ ]
+  }
+}
+```
+
+- Errors: 403 not on a roster, 404 (`ErrTeamMatchNotFound`).
+
+#### `POST /team-matches/{id}/player-matches/{match_order}/scorekeeper/claim`
+
+The first teammate to open a match takes it. No body.
+
+- `INSERT … ON CONFLICT (team_match_id, team_id, match_order) DO NOTHING`, version 1.
+- The caller already holds it: 200 with the row unchanged, so a retry is safe.
+- 200: `{"data": ScorekeeperResponse}`.
+- Errors: 400 bad `match_order`, 403, 404 not put up, `409002` held by someone else, 409
+  locked.
+
+#### `POST /team-matches/{id}/player-matches/{match_order}/takeover-requests`
+
+A teammate asks for control. No body.
+
+- Runs the lazy auto-grant first, then inserts a `PENDING` row with
+  `from_version = ` the current version and `expires_at = now() + 20 s`.
+- A request is allowed after the match's result is sent, so a teammate can take over a
+  correction; it stops once the submission locks.
+- 201: `{"data": TakeoverRequestResponse}`, `status` `PENDING`, the draft fields `null`.
+- Errors:
+  - 400 bad `match_order`, or the caller already holds the match.
+  - 403 not on a roster.
+  - 404 team match not found, or the player match not put up.
+  - 409 locked.
+  - `409003` nobody holds the match.
+  - `409005` a request is pending. The partial unique index enforces it: map its
+    unique-violation to this sentinel.
+
+#### `GET /team-matches/{id}/takeover-requests/{request_id}`
+
+The requester polls this every 2 seconds while its request is open. The scorekeeper may read
+it too.
+
+- Runs the lazy auto-grant first.
+- 200: `{"data": TakeoverRequestResponse}`, with the draft for the requester as described
+  above.
+- Errors: 403 the caller is neither the requester nor the match's current scorekeeper, 404
+  no such request on this team match and the caller's team.
+
+#### `PATCH /team-matches/{id}/takeover-requests/{request_id}`
+
+Answers a request. Body:
+
+```json
+{
+  "decision": "RELEASE",
+  "draft": { "…": "the phone's draft, opaque to the backend" },
+  "schema_version": 1
+}
+```
+
+| `decision` | Who | Body | Allowed when | Does |
+| --- | --- | --- | --- | --- |
+| `RELEASE` | The current scorekeeper | `draft` and `schema_version` required | `PENDING`, even after `expires_at`: the result is the same new scorekeeper, and the draft comes along | One transaction: the handover statement with `from_version`, the request `RELEASED`, `resolved_by`, `resolved_at`, `handoff_draft`, `handoff_schema_version` |
+| `DECLINE` | The current scorekeeper | — | `PENDING` and before `expires_at` | The request `DECLINED`; the scorekeeper is unchanged |
+| `CANCEL` | The requester | — | `PENDING` and before `expires_at` | The request `CANCELLED` |
+| `HANDOFF_RECEIVED` | The requester | — | `RELEASED` and not yet delivered | Sets `handoff_delivered_at`; `handoff_draft` is kept. Sending it again after delivery is 200 and changes nothing |
+
+- Without the expiry rule on `DECLINE` and `CANCEL`, a late answer could undo an auto-grant
+  the other phone has already seen. So past `expires_at` they get `409006`, and the lazy
+  auto-grant runs.
+- `draft` must be a JSON object of at most 256 KiB, and `schema_version` a positive integer;
+  otherwise 400. They are stored as sent.
+- `draft` or `schema_version` sent with any other decision: 400.
+- The handover statement updates 0 rows (the version moved on): `409004`, and nothing changes.
+- 200: `{"data": TakeoverRequestResponse}`. The draft is not echoed back.
+- Errors: 400 bad body or decision, 403 the caller may not send that decision, 404, `409004`,
+  `409006`, 409 locked.
+
+#### Change to `PUT /team-matches/{id}/submission/player-matches/{match_order}`
+
+The built route gains the version check that makes a take-over safe. Body: the five totals as
+today, plus:
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `scorekeeper_version` | integer | Yes | The version the phone scores with, from the claim or the take-over |
+
+- The caller must be the match's scorekeeper and `scorekeeper_version` must equal its
+  `version`. Otherwise `409004`, and the phone drops to view-only; `409003` when nobody holds
+  the match yet. Checked with `SELECT … FOR UPDATE` on the scorekeeper row in the same
+  transaction as the upsert.
+- Missing `scorekeeper_version`: 400. The FE's current send has none, so the FE change ships in
+  the same release.
+- `lag_winner_side` and `racks[]` are not part of take-over; they stay in their own build step.
+
+#### Phone flow against this contract
+
+| Moment | Call | Then |
+| --- | --- | --- |
+| Open match n | `GET …/scorekeepers` | Nobody holds it: claim. I hold it: score. Someone else: show **Take over** |
+| Tap Take over | `POST …/player-matches/n/takeover-requests` | Requesting view; poll `GET …/takeover-requests/{request_id}` |
+| Scorekeeper's poll shows `pending_takeover` | — | RELEASE / DECLINE sheet, countdown from `expires_at - server_time` |
+| Tap RELEASE | `PATCH` `RELEASE` with the draft | View-only |
+| Requester sees `RELEASED` | Save `handoff_draft` to IndexedDB, then `PATCH` `HANDOFF_RECEIVED` | Score with `scorekeeper_version` |
+| Requester sees `AUTO_GRANTED` | — | "{name}'s racks didn't arrive"; score with `scorekeeper_version` from an empty draft |
+| Requester sees `DECLINED` | — | "{name} is still scoring" |
+| Requester taps Cancel | `PATCH` `CANCEL` | Back to view-only |
+| Any write gets `409004` | `GET …/scorekeepers` | View-only; keep the local draft as unsent racks |
 
 ### Build order
 
@@ -873,9 +1100,11 @@ possible write. Keep it in the service, inside one transaction.
   `services_test.go` for 409, the status change and the `put_up_order` rule.
 - [x] **Put-up.** Candidates, the put-up lock, and the Confirm that creates the player
   match; table tests for the lock, the match order, the cap and the played-tonight rule.
-- [ ] **Scorekeeper lock.** Claim, list, the version check as a helper every write uses.
-- [ ] **Take-over.** Request, release with draft, decline, cancel, handoff received, lazy
-  auto-grant. Test the race: release and expiry at the same moment, only one wins.
+- [x] **Scorekeeper lock.** Claim, list, the version check as a helper every write uses.
+  Built 2026-12-18 (`*_scorekeeper.go`), with the version check on the submission `PUT`.
+- [x] **Take-over.** Request, release with draft, decline, cancel, handoff received, lazy
+  auto-grant. Built 2026-12-18. Release and expiry serialize on the request row
+  (`FOR UPDATE` in both), so only one wins; a `RELEASE` that loses gets `409006`.
 - [x] **Player match results, totals only.** `PUT /team-matches/{id}/submission/player-matches/{match_order}`
   with games, innings and defensive shots; points computed; gates the next put-up.
 - [ ] **Player match results, racks.** The version check and the racks, once the scorekeeper

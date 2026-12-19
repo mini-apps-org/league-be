@@ -39,6 +39,12 @@ const (
 
 	// 409
 	CodeConflict ErrorCode = 409001
+	// The scorekeeper lock and take-over of a player match (internal/matches, Part 4).
+	CodeScorekeeperHeld         ErrorCode = 409002
+	CodeScorekeeperNotHeld      ErrorCode = 409003
+	CodeScorekeeperVersionStale ErrorCode = 409004
+	CodeTakeoverPending         ErrorCode = 409005
+	CodeTakeoverNotPending      ErrorCode = 409006
 
 	// 5xx
 	CodeInternal ErrorCode = 500001
@@ -65,7 +71,12 @@ var errorDetails = map[ErrorCode]errorDetail{
 
 	CodeNotFound: {"NOT_FOUND", "That item no longer exists."},
 
-	CodeConflict: {"CONFLICT", "That change conflicts with something that already exists."},
+	CodeConflict:                {"CONFLICT", "That change conflicts with something that already exists."},
+	CodeScorekeeperHeld:         {"SCOREKEEPER_HELD", "A teammate is already scoring this match."},
+	CodeScorekeeperNotHeld:      {"SCOREKEEPER_NOT_HELD", "Nobody is scoring this match yet."},
+	CodeScorekeeperVersionStale: {"SCOREKEEPER_VERSION_STALE", "Another phone took over scoring this match."},
+	CodeTakeoverPending:         {"TAKEOVER_PENDING", "A teammate has already asked to take over this match."},
+	CodeTakeoverNotPending:      {"TAKEOVER_NOT_PENDING", "That take-over request has already ended."},
 
 	CodeInternal: {"INTERNAL", "Something went wrong. Please try again."},
 }

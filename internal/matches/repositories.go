@@ -81,6 +81,21 @@ type Repository interface {
 	ListPutUpRosterPlayersByTeamID(ctx context.Context, teamMatchID, teamID string) ([]PutUpRosterPlayer, error)
 	GetPutUpSkillLevelUsedByTeamID(ctx context.Context, teamMatchID, teamID string) (int, error)
 	UpdateTeamMatchFirstPutUp(ctx context.Context, id string, params UpdateTeamMatchFirstPutUpServiceParams) error
+
+	ListScorekeepersByTeamID(ctx context.Context, teamMatchID, teamID string) ([]Scorekeeper, error)
+	UpdateScorekeepersLastSeenAt(ctx context.Context, teamMatchID, teamID, userID string) error
+	CreateScorekeeper(ctx context.Context, key ScorekeeperKey, userID string) error
+	// LockScorekeeper reads the scorekeeper FOR UPDATE; call it inside a transaction.
+	LockScorekeeper(ctx context.Context, key ScorekeeperKey) (*Scorekeeper, error)
+	UpdateScorekeeperHandover(ctx context.Context, key ScorekeeperKey, toUserID string, fromVersion int32) error
+	UpdateExpiredTakeoverRequests(ctx context.Context, teamMatchID, teamID string) error
+	CreateTakeoverRequest(ctx context.Context, key ScorekeeperKey, userID string, fromVersion int32) (string, error)
+	GetTakeoverRequestByID(ctx context.Context, teamMatchID, teamID, id string) (*TakeoverRequest, error)
+	// LockTakeoverRequestByID reads the request FOR UPDATE; call it inside a transaction.
+	LockTakeoverRequestByID(ctx context.Context, teamMatchID, teamID, id string) (*TakeoverRequest, error)
+	UpdateTakeoverRequestResolution(ctx context.Context, id string, params ResolveTakeoverRequestServiceParams) error
+	UpdateTakeoverRequestDelivered(ctx context.Context, id string) error
+	IsSubmissionLocked(ctx context.Context, teamMatchID, teamID string) (bool, error)
 }
 
 type repository struct {

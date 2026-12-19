@@ -146,6 +146,8 @@ type SubmitPlayerMatchResultRequest struct {
 	Innings      int `json:"innings" example:"14"`
 	HomeDefShots int `json:"home_def_shots" example:"1"`
 	AwayDefShots int `json:"away_def_shots" example:"0"`
+	// The version the phone scores with, from the claim or the take-over. Required.
+	ScorekeeperVersion *int `json:"scorekeeper_version" example:"1"`
 }
 
 // scorePlayerMatchResult checks a result against the races put up for the match and gives

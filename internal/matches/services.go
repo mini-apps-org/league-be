@@ -30,7 +30,13 @@ type Service interface {
 	UpdateTeamMatchPutUpLock(ctx context.Context, userID, id string) (*TeamMatchDetail, error)
 	DeleteTeamMatchPutUpLock(ctx context.Context, userID, id string) (*TeamMatchDetail, error)
 	PutUpPlayerMatch(ctx context.Context, userID, teamMatchID string, params PutUpPlayerMatchServiceParams) (*PlayerMatch, error)
-	SubmitPlayerMatchResult(ctx context.Context, userID, teamMatchID string, matchOrder int, result PlayerMatchResult) (*PlayerMatch, error)
+	SubmitPlayerMatchResult(ctx context.Context, userID, teamMatchID string, matchOrder, scorekeeperVersion int, result PlayerMatchResult) (*PlayerMatch, error)
+
+	ListScorekeepers(ctx context.Context, userID, teamMatchID string) (*ScorekeeperList, error)
+	ClaimScorekeeper(ctx context.Context, userID, teamMatchID string, matchOrder int) (*Scorekeeper, error)
+	CreateTakeoverRequest(ctx context.Context, userID, teamMatchID string, matchOrder int) (*TakeoverRequest, error)
+	GetTakeoverRequest(ctx context.Context, userID, teamMatchID, requestID string) (*TakeoverRequest, error)
+	UpdateTakeoverRequest(ctx context.Context, userID, teamMatchID string, params UpdateTakeoverRequestServiceParams) (*TakeoverRequest, error)
 }
 
 type service struct {
@@ -353,9 +359,10 @@ func putUpPickError(players []PutUpRosterPlayer, skillLevelUsed, skillLevelCap i
 
 // SubmitPlayerMatchResult sends the caller's team's result of Match matchOrder to that team's
 // submission. Each team scores on its own phone and sends its own version; sending again
-// replaces it until the submission locks. The next match's put-up opens once either team's
-// result is in. A SUPER_ADMIN bypasses the roster check (see getSubmissionTeamID).
-func (s *service) SubmitPlayerMatchResult(ctx context.Context, userID, teamMatchID string, matchOrder int, result PlayerMatchResult) (*PlayerMatch, error) {
+// replaces it until the submission locks. Only the match's scorekeeper may send it, with the
+// version it holds (see checkScorekeeperVersion). The next match's put-up opens once either
+// team's result is in. A SUPER_ADMIN bypasses the roster check (see getSubmissionTeamID).
+func (s *service) SubmitPlayerMatchResult(ctx context.Context, userID, teamMatchID string, matchOrder, scorekeeperVersion int, result PlayerMatchResult) (*PlayerMatch, error) {
 	if matchOrder < 1 || matchOrder > playerMatchesPerTeamMatch {
 		return nil, handler.ErrorWithMessage(handler.CodeValidationFailed,
 			fmt.Sprintf("match_order must be between 1 and %d", playerMatchesPerTeamMatch), nil)
@@ -379,12 +386,21 @@ func (s *service) SubmitPlayerMatchResult(ctx context.Context, userID, teamMatch
 		return nil, handler.MapFeatureError(err, matchErrorMappings)
 	}
 
-	err = s.repo.UpsertSubmissionPlayerMatch(ctx, teamMatchID, SubmitPlayerMatchResultServiceParams{
-		TeamID:     teamID,
-		MatchOrder: matchOrder,
-		Result:     result,
-		Points:     points,
-		EnteredBy:  userID,
+	err = s.transactor.RunInTransaction(ctx, func(txCtx context.Context) error {
+		scorekeeper, err := s.repo.LockScorekeeper(txCtx, ScorekeeperKey{TeamMatchID: teamMatchID, TeamID: teamID, MatchOrder: matchOrder})
+		if err != nil {
+			return err
+		}
+		if err := checkScorekeeperVersion(*scorekeeper, userID, scorekeeperVersion); err != nil {
+			return err
+		}
+		return s.repo.UpsertSubmissionPlayerMatch(txCtx, teamMatchID, SubmitPlayerMatchResultServiceParams{
+			TeamID:     teamID,
+			MatchOrder: matchOrder,
+			Result:     result,
+			Points:     points,
+			EnteredBy:  userID,
+		})
 	})
 	if err != nil {
 		return nil, handler.MapFeatureError(err, matchErrorMappings)
