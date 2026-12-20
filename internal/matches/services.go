@@ -266,7 +266,7 @@ func (s *service) PutUpPlayerMatch(ctx context.Context, userID, teamMatchID stri
 			}
 		}
 
-		params.FirstPutUp = teamMatch.PutUpOrder()[params.MatchOrder-1]
+		params.FirstPutUpSide = teamMatch.PutUpOrder()[params.MatchOrder-1]
 		if err := s.repo.CreatePlayerMatch(txCtx, teamMatchID, params); err != nil {
 			return err
 		}

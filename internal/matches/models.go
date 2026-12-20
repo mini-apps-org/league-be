@@ -87,7 +87,7 @@ type PlayerMatch struct {
 	ID             string            `db:"id"`
 	TeamMatchID    string            `db:"team_match_id"`
 	MatchOrder     int16             `db:"match_order"`
-	FirstPutUp     MatchSide         `db:"first_put_up"`
+	FirstPutUpSide MatchSide         `db:"first_put_up_side"`
 	Status         PlayerMatchStatus `db:"status"`
 	HomePlayerID   *string           `db:"home_player_id"`
 	HomePlayerName *string           `db:"home_player_name"`
@@ -98,20 +98,20 @@ type PlayerMatch struct {
 	AwaySkillLevel *int16            `db:"away_skill_level"`
 	AwayRace       *int16            `db:"away_race"`
 	// Whether each team has sent its result for this match to its submission.
-	HomeTeamSubmitted bool      `db:"home_team_submitted"`
-	AwayTeamSubmitted bool      `db:"away_team_submitted"`
-	UpdatedAt         time.Time `db:"updated_at"`
+	IsHomeResultSubmitted bool      `db:"is_home_result_submitted"`
+	IsAwayResultSubmitted bool      `db:"is_away_result_submitted"`
+	UpdatedAt             time.Time `db:"updated_at"`
 }
 
 // TODO vincent: Will bring back after clear the business
 // isSubmittedByBothTeams is whether both teams have sent their result for this match.
 // func (m PlayerMatch) isSubmittedByBothTeams() bool {
-// 	return m.HomeTeamSubmitted && m.AwayTeamSubmitted
+// 	return m.IsHomeResultSubmitted && m.IsAwayResultSubmitted
 // }
 
 // isSubmittedByEitherTeam is whether at least one team has sent its result for this match.
 func (m PlayerMatch) isSubmittedByEitherTeam() bool {
-	return m.HomeTeamSubmitted || m.AwayTeamSubmitted
+	return m.IsHomeResultSubmitted || m.IsAwayResultSubmitted
 }
 
 // PlayerMatchResult is one team's finished result of one player match, as its scorekeeper
@@ -119,7 +119,9 @@ func (m PlayerMatch) isSubmittedByEitherTeam() bool {
 type PlayerMatchResult struct {
 	HomeGames    int
 	AwayGames    int
-	Innings      int
+	TotalInnings int
+	HomeInnings  int
+	AwayInnings  int
 	HomeDefShots int
 	AwayDefShots int
 }
@@ -143,7 +145,9 @@ type SubmitPlayerMatchResultServiceParams struct {
 type SubmitPlayerMatchResultRequest struct {
 	HomeGames    int `json:"home_games" example:"2"`
 	AwayGames    int `json:"away_games" example:"5"`
-	Innings      int `json:"innings" example:"14"`
+	TotalInnings int `json:"total_innings" example:"14"`
+	HomeInnings  int `json:"home_innings" example:"8"`
+	AwayInnings  int `json:"away_innings" example:"7"`
 	HomeDefShots int `json:"home_def_shots" example:"1"`
 	AwayDefShots int `json:"away_def_shots" example:"0"`
 	// The version the phone scores with, from the claim or the take-over. Required.
@@ -161,7 +165,8 @@ func scorePlayerMatchResult(playerMatch PlayerMatch, result PlayerMatchResult) (
 	homeRace, awayRace := int(*playerMatch.HomeRace), int(*playerMatch.AwayRace)
 
 	switch {
-	case result.HomeGames < 0 || result.AwayGames < 0 || result.Innings < 0 ||
+	case result.HomeGames < 0 || result.AwayGames < 0 || result.TotalInnings < 0 ||
+		result.HomeInnings < 0 || result.AwayInnings < 0 ||
 		result.HomeDefShots < 0 || result.AwayDefShots < 0:
 		return PlayerMatchPoints{}, errInvalidPlayerMatchResult("games, innings and defensive shots must not be negative")
 	case result.HomeGames > homeRace || result.AwayGames > awayRace:
@@ -202,10 +207,10 @@ type TeamMatchDetail struct {
 // PutUpPlayerMatchServiceParams creates one player match from the put-up Confirm: both
 // players at once, picked on the phone that holds the put-up lease.
 type PutUpPlayerMatchServiceParams struct {
-	MatchOrder   int
-	FirstPutUp   MatchSide // set by the service from the put-up order
-	HomePlayerID string
-	AwayPlayerID string
+	MatchOrder     int
+	FirstPutUpSide MatchSide // set by the service from the put-up order
+	HomePlayerID   string
+	AwayPlayerID   string
 }
 
 type PutUpPlayerMatchRequest struct {
@@ -274,7 +279,7 @@ type TeamMatchResponse struct {
 type PlayerMatchResponse struct {
 	ID             string  `json:"id" format:"uuid"`
 	MatchOrder     int     `json:"match_order" example:"1"`
-	FirstPutUp     string  `json:"first_put_up" example:"HOME" enums:"HOME,AWAY"`
+	FirstPutUpSide string  `json:"first_put_up_side" example:"HOME" enums:"HOME,AWAY"`
 	Status         string  `json:"status" example:"IN_PROGRESS" enums:"IN_PROGRESS,PUBLISHED"`
 	HomePlayerID   *string `json:"home_player_id" format:"uuid"`
 	HomePlayerName *string `json:"home_player_name" example:"Pablo Gonzalez Moreno"`
@@ -285,28 +290,28 @@ type PlayerMatchResponse struct {
 	AwaySkillLevel *int16  `json:"away_skill_level" example:"6"`
 	AwayRace       *int16  `json:"away_race" example:"5"`
 	// Whether each team has sent its result for this match.
-	HomeTeamSubmitted bool      `json:"home_team_submitted"`
-	AwayTeamSubmitted bool      `json:"away_team_submitted"`
-	UpdatedAt         time.Time `json:"updated_at"`
+	IsHomeResultSubmitted bool      `json:"is_home_result_submitted"`
+	IsAwayResultSubmitted bool      `json:"is_away_result_submitted"`
+	UpdatedAt             time.Time `json:"updated_at"`
 }
 
 func newPlayerMatchResponse(playerMatch PlayerMatch) PlayerMatchResponse {
 	return PlayerMatchResponse{
-		ID:                playerMatch.ID,
-		MatchOrder:        int(playerMatch.MatchOrder),
-		FirstPutUp:        string(playerMatch.FirstPutUp),
-		Status:            string(playerMatch.Status),
-		HomePlayerID:      playerMatch.HomePlayerID,
-		HomePlayerName:    playerMatch.HomePlayerName,
-		HomeSkillLevel:    playerMatch.HomeSkillLevel,
-		HomeRace:          playerMatch.HomeRace,
-		AwayPlayerID:      playerMatch.AwayPlayerID,
-		AwayPlayerName:    playerMatch.AwayPlayerName,
-		AwaySkillLevel:    playerMatch.AwaySkillLevel,
-		AwayRace:          playerMatch.AwayRace,
-		HomeTeamSubmitted: playerMatch.HomeTeamSubmitted,
-		AwayTeamSubmitted: playerMatch.AwayTeamSubmitted,
-		UpdatedAt:         playerMatch.UpdatedAt,
+		ID:                    playerMatch.ID,
+		MatchOrder:            int(playerMatch.MatchOrder),
+		FirstPutUpSide:        string(playerMatch.FirstPutUpSide),
+		Status:                string(playerMatch.Status),
+		HomePlayerID:          playerMatch.HomePlayerID,
+		HomePlayerName:        playerMatch.HomePlayerName,
+		HomeSkillLevel:        playerMatch.HomeSkillLevel,
+		HomeRace:              playerMatch.HomeRace,
+		AwayPlayerID:          playerMatch.AwayPlayerID,
+		AwayPlayerName:        playerMatch.AwayPlayerName,
+		AwaySkillLevel:        playerMatch.AwaySkillLevel,
+		AwayRace:              playerMatch.AwayRace,
+		IsHomeResultSubmitted: playerMatch.IsHomeResultSubmitted,
+		IsAwayResultSubmitted: playerMatch.IsAwayResultSubmitted,
+		UpdatedAt:             playerMatch.UpdatedAt,
 	}
 }
 

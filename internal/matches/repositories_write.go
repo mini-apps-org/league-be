@@ -51,7 +51,7 @@ WHERE id = $1
 // makes a second Confirm of the same match fail.
 func (r *repository) CreatePlayerMatch(ctx context.Context, teamMatchID string, params PutUpPlayerMatchServiceParams) error {
 	const query = `
-INSERT INTO player_matches (team_match_id, match_order, first_put_up, status,
+INSERT INTO player_matches (team_match_id, match_order, first_put_up_side, status,
                             home_player_id, home_skill_level, home_race,
                             away_player_id, away_skill_level, away_race)
 SELECT $1, $2, $3, 'IN_PROGRESS',
@@ -63,11 +63,11 @@ JOIN race_chart          ON race_chart.skill_level_a = home_player.skill_level
                         AND race_chart.skill_level_b = away_player.skill_level
 WHERE home_player.id = $4`
 	args := []any{
-		teamMatchID,         // $1 team_match_id
-		params.MatchOrder,   // $2 match_order
-		params.FirstPutUp,   // $3 first_put_up
-		params.HomePlayerID, // $4 home_player_id
-		params.AwayPlayerID, // $5 away_player_id
+		teamMatchID,           // $1 team_match_id
+		params.MatchOrder,     // $2 match_order
+		params.FirstPutUpSide, // $3 first_put_up_side
+		params.HomePlayerID,   // $4 home_player_id
+		params.AwayPlayerID,   // $5 away_player_id
 	}
 
 	tag, err := r.conn(ctx).Exec(ctx, query, args...)
@@ -145,20 +145,22 @@ WITH submission AS (
 INSERT INTO team_match_submission_player_matches (
     team_match_submission_id, match_order, outcome,
     home_player_id, away_player_id, home_skill_level, away_skill_level, home_race, away_race,
-    home_games, away_games, innings, home_def_shots, away_def_shots,
+    home_games, away_games, total_innings, home_innings, away_innings, home_def_shots, away_def_shots,
     home_points, away_points, entered_by)
 SELECT submission.id, player_matches.match_order, 'PLAYED',
        player_matches.home_player_id, player_matches.away_player_id,
        player_matches.home_skill_level, player_matches.away_skill_level,
        player_matches.home_race, player_matches.away_race,
-       $4, $5, $6, $7, $8, $9, $10, $11
+       $4, $5, $6, $7, $8, $9, $10, $11, $12, $13
 FROM submission
 JOIN player_matches ON player_matches.team_match_id = $1 AND player_matches.match_order = $3
 WHERE NOT submission.is_locked
 ON CONFLICT (team_match_submission_id, match_order) DO UPDATE SET
     home_games     = EXCLUDED.home_games,
     away_games     = EXCLUDED.away_games,
-    innings        = EXCLUDED.innings,
+    total_innings  = EXCLUDED.total_innings,
+    home_innings   = EXCLUDED.home_innings,
+    away_innings   = EXCLUDED.away_innings,
     home_def_shots = EXCLUDED.home_def_shots,
     away_def_shots = EXCLUDED.away_def_shots,
     home_points    = EXCLUDED.home_points,
@@ -171,12 +173,14 @@ ON CONFLICT (team_match_submission_id, match_order) DO UPDATE SET
 		params.MatchOrder,          // $3 match_order
 		params.Result.HomeGames,    // $4 home_games
 		params.Result.AwayGames,    // $5 away_games
-		params.Result.Innings,      // $6 innings
-		params.Result.HomeDefShots, // $7 home_def_shots
-		params.Result.AwayDefShots, // $8 away_def_shots
-		params.Points.HomePoints,   // $9 home_points
-		params.Points.AwayPoints,   // $10 away_points
-		params.EnteredBy,           // $11 entered_by
+		params.Result.TotalInnings, // $6 total_innings
+		params.Result.HomeInnings,  // $7 home_innings
+		params.Result.AwayInnings,  // $8 away_innings
+		params.Result.HomeDefShots, // $9 home_def_shots
+		params.Result.AwayDefShots, // $10 away_def_shots
+		params.Points.HomePoints,   // $11 home_points
+		params.Points.AwayPoints,   // $12 away_points
+		params.EnteredBy,           // $13 entered_by
 	}
 
 	tag, err := r.conn(ctx).Exec(ctx, query, args...)

@@ -202,10 +202,11 @@ status).
 | Field | Type | Required | Default | Meaning |
 | --- | --- | --- | --- | --- |
 | `status` | TEXT | Yes | `IN_PROGRESS` | `IN_PROGRESS` (created by the put-up Confirm) or `PUBLISHED`. Validated by the API, like `team_matches.status` |
-| `first_put_up` | TEXT | Yes | — | Side that puts up first in this player match: `HOME` or `AWAY`, taken from `put_up_order` when the row is created |
+| `first_put_up_side` | TEXT | Yes | — | Side that puts up first in this player match: `HOME` or `AWAY`, taken from `put_up_order` when the row is created |
 
 Migration 8 drops the `status IN ('pending', 'complete')` check, turns `'complete'` into
-`PUBLISHED` and `'pending'` into `IN_PROGRESS`, and upper-cases `first_put_up`.
+`PUBLISHED` and `'pending'` into `IN_PROGRESS`, and upper-cases `first_put_up`
+(renamed `first_put_up_side` by `20261220-3`).
 
 ### `player_matches_racks`
 
@@ -216,7 +217,9 @@ Migration 8 drops the `status IN ('pending', 'complete')` check, turns `'complet
 | `rack_no` | SMALLINT | Yes | — | 1, 2, 3 … in the order played |
 | `breaker_side` | TEXT | Yes | — | Who broke: `HOME` or `AWAY` |
 | `winner_side` | TEXT | Yes | — | Who won the rack: `HOME` or `AWAY` |
-| `innings` | SMALLINT | Yes | 0 | Innings played in this rack |
+| `total_innings` | SMALLINT | Yes | 0 | Innings played in this rack |
+| `home_innings` | SMALLINT | Yes | 0 | Visits to the table by the home player in this rack |
+| `away_innings` | SMALLINT | Yes | 0 | Visits to the table by the away player in this rack |
 | `home_def_shots` | SMALLINT | Yes | 0 | Defensive shots by the home player in this rack |
 | `away_def_shots` | SMALLINT | Yes | 0 | Defensive shots by the away player in this rack |
 | `created_at` | TIMESTAMPTZ | Yes | `now()` | When the row was written (at publish) |
@@ -296,7 +299,9 @@ The same columns as `player_matches`, holding one team's version of one finished
 | `away_race` | SMALLINT | No | — | Racks the away player needed to win |
 | `home_games` | SMALLINT | Yes | 0 | Racks won by the home player |
 | `away_games` | SMALLINT | Yes | 0 | Racks won by the away player |
-| `innings` | SMALLINT | No | — | Total innings in the match. NULL for a forfeit |
+| `total_innings` | SMALLINT | No | — | Total innings in the match. NULL for a forfeit |
+| `home_innings` | SMALLINT | Yes | 0 | Visits to the table by the home player in the match |
+| `away_innings` | SMALLINT | Yes | 0 | Visits to the table by the away player in the match |
 | `home_def_shots` | SMALLINT | Yes | 0 | Defensive shots by the home player in the match |
 | `away_def_shots` | SMALLINT | Yes | 0 | Defensive shots by the away player in the match |
 | `home_points` | SMALLINT | Yes | 0 | Match points the home team earned from this match |
@@ -318,7 +323,9 @@ The same columns as `player_matches_racks`, holding one team's version.
 | `rack_no` | SMALLINT | Yes | — | 1, 2, 3 … in the order played |
 | `breaker_side` | TEXT | Yes | — | Who broke: `HOME` or `AWAY` |
 | `winner_side` | TEXT | Yes | — | Who won the rack: `HOME` or `AWAY` |
-| `innings` | SMALLINT | Yes | 0 | Innings played in this rack |
+| `total_innings` | SMALLINT | Yes | 0 | Innings played in this rack |
+| `home_innings` | SMALLINT | Yes | 0 | Visits to the table by the home player in this rack |
+| `away_innings` | SMALLINT | Yes | 0 | Visits to the table by the away player in this rack |
 | `home_def_shots` | SMALLINT | Yes | 0 | Defensive shots by the home player in this rack |
 | `away_def_shots` | SMALLINT | Yes | 0 | Defensive shots by the away player in this rack |
 
@@ -488,7 +495,7 @@ sequenceDiagram
   - Each pick is on its team's active roster (400), keeps the team within the division's
     `skill_level_cap` (409), and has not played tonight unless the team is short of players
     (409). These are the candidates' rules, below.
-  - Inserts the row, `first_put_up` from `put_up_order`, skill levels from `players`, races
+  - Inserts the row, `first_put_up_side` from `put_up_order`, skill levels from `players`, races
     from `race_chart`; the unique `(team_match_id, match_order)` key backs up the order check.
   - Releases the lock.
 - Returns the player match with both players' names, skill levels and races.
@@ -850,7 +857,7 @@ roster as the built submission route does, so no path carries a `{teamId}`.
 
 | Method and path | Who | Body | Success | Errors |
 | --- | --- | --- | --- | --- |
-| `GET /team-matches/{id}` | Anyone with `match.read` | — | 200: the night, `first_put_up_side`, `put_up_order`, the put-up lock, `player_matches` (each with `home_team_submitted` / `away_team_submitted`) and `viewer_side` | 404 |
+| `GET /team-matches/{id}` | Anyone with `match.read` | — | 200: the night, `first_put_up_side`, `put_up_order`, the put-up lock, `player_matches` (each with `is_home_result_submitted` / `is_away_result_submitted`) and `viewer_side` | 404 |
 | `PUT /team-matches/{id}/first-put-up` | Either team's roster, or an admin | `first_put_up_side` | 200 + `put_up_order` | 404, 403 not on a roster, 409 already saved |
 | `GET /team-matches/{id}/put-up-candidates` | Either team's roster, or a SUPER_ADMIN; `?team_id=` picks the team | — | 200: `is_short_of_players` and the active roster, each player with `played_match_orders` | 400 bad `team_id`, 404, 403 not on a roster |
 | `PUT /team-matches/{id}/put-up-lock` | Either team's roster, or an admin | — | 200 + the team match, locked by the caller | 404, 403, 409 held by someone else or put-up not open |
@@ -861,7 +868,7 @@ roster as the built submission route does, so no path carries a `{teamId}`.
 | `POST …/player-matches/{match_order}/takeover-requests` | Team roster, not the scorekeeper | — | 201 + the request, `expires_at` | 400, 403, 404 not put up, `409003` nobody holds it, `409005` one pending, 409 locked |
 | `GET …/takeover-requests/{request_id}` | Requester, scorekeeper | — | 200: the request, and `handoff_draft` for the requester while it waits | 403, 404 |
 | `PATCH …/takeover-requests/{request_id}` | Scorekeeper (`RELEASE` + draft, `DECLINE`), requester (`CANCEL`, `HANDOFF_RECEIVED`) | `decision`, `draft`, `schema_version` | 200 + the request | 400, 403 not allowed for that decision, 404, `409004`, `409006` not pending or expired |
-| `PUT /team-matches/{id}/submission/player-matches/{match_order}` | The match's scorekeeper for the caller's team | `home_games`, `away_games`, `innings`, `home_def_shots`, `away_def_shots`, `scorekeeper_version` (`racks[]` and `lag_winner_side` come later) | 200 + the player match | 400 result does not fit the races or no `scorekeeper_version`, 403, 404 not put up, `409003` nobody holds it, `409004` stale version, 409 locked |
+| `PUT /team-matches/{id}/submission/player-matches/{match_order}` | The match's scorekeeper for the caller's team | `home_games`, `away_games`, `total_innings`, `home_innings`, `away_innings`, `home_def_shots`, `away_def_shots`, `scorekeeper_version` (`racks[]` and `lag_winner_side` come later) | 200 + the player match | 400 result does not fit the races or no `scorekeeper_version`, 403, 404 not put up, `409003` nobody holds it, `409004` stale version, 409 locked |
 | `PUT …/submission` | Team captain | sportsmanship rating (see Open questions) | 200 + comparison once both are in | 409 matches missing, 409 locked |
 | `GET /team-matches/{id}/submissions` | Both teams, admin | — | 200 both submissions + differing match numbers | 404 |
 
