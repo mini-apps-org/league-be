@@ -86,11 +86,11 @@ func (f *fakeRepository) CreatePlayerMatch(_ context.Context, _ string, params P
 	f.calls = append(f.calls, "CreatePlayerMatch")
 	f.created = &params
 	f.playerMatches = append(f.playerMatches, PlayerMatch{
-		MatchOrder:   int16(params.MatchOrder),
-		FirstPutUp:   params.FirstPutUp,
-		Status:       PlayerMatchStatusInProgress,
-		HomePlayerID: &params.HomePlayerID,
-		AwayPlayerID: &params.AwayPlayerID,
+		MatchOrder:     int16(params.MatchOrder),
+		FirstPutUpSide: params.FirstPutUpSide,
+		Status:         PlayerMatchStatusInProgress,
+		HomePlayerID:   &params.HomePlayerID,
+		AwayPlayerID:   &params.AwayPlayerID,
 	})
 	return nil
 }
@@ -197,12 +197,12 @@ func putUpPlayerMatches(orders ...int16) []PlayerMatch {
 	playerMatches := make([]PlayerMatch, 0, len(orders))
 	for _, order := range orders {
 		playerMatches = append(playerMatches, PlayerMatch{
-			MatchOrder:        order,
-			Status:            PlayerMatchStatusInProgress,
-			HomeRace:          common.Pointer[int16](3),
-			AwayRace:          common.Pointer[int16](5),
-			HomeTeamSubmitted: true,
-			AwayTeamSubmitted: true,
+			MatchOrder:            order,
+			Status:                PlayerMatchStatusInProgress,
+			HomeRace:              common.Pointer[int16](3),
+			AwayRace:              common.Pointer[int16](5),
+			IsHomeResultSubmitted: true,
+			IsAwayResultSubmitted: true,
 		})
 	}
 	return playerMatches
@@ -536,15 +536,15 @@ func TestCheckPutUpMatchOrder(t *testing.T) {
 	}
 	t.Run("one team's result of the earlier match is enough", func(t *testing.T) {
 		playerMatches := putUpPlayerMatches(1)
-		playerMatches[0].AwayTeamSubmitted = false
+		playerMatches[0].IsAwayResultSubmitted = false
 		if err := checkPutUpMatchOrder(playerMatches, 2); err != nil {
 			t.Fatalf("err = %v, want nil", err)
 		}
 	})
 	t.Run("the earlier match still waits for any team's result", func(t *testing.T) {
 		playerMatches := putUpPlayerMatches(1)
-		playerMatches[0].HomeTeamSubmitted = false
-		playerMatches[0].AwayTeamSubmitted = false
+		playerMatches[0].IsHomeResultSubmitted = false
+		playerMatches[0].IsAwayResultSubmitted = false
 		if err := checkPutUpMatchOrder(playerMatches, 2); !errors.Is(err, ErrPreviousResultsMissing) {
 			t.Fatalf("err = %v, want ErrPreviousResultsMissing", err)
 		}
@@ -576,7 +576,7 @@ func TestPutUpPlayerMatch(t *testing.T) {
 		if err != nil {
 			t.Fatalf("err = %v", err)
 		}
-		if repo.created == nil || repo.created.FirstPutUp != MatchSideAway {
+		if repo.created == nil || repo.created.FirstPutUpSide != MatchSideAway {
 			t.Fatalf("created = %+v, want Match 2 with AWAY putting up first", repo.created)
 		}
 		if playerMatch.MatchOrder != 2 || playerMatch.Status != PlayerMatchStatusInProgress {
@@ -700,7 +700,9 @@ func TestScorePlayerMatchResult(t *testing.T) {
 		{"nobody reached the race", PlayerMatchResult{HomeGames: 2, AwayGames: 4}, PlayerMatchPoints{}, "exactly one player must reach their race"},
 		{"both reached the race", PlayerMatchResult{HomeGames: 3, AwayGames: 5}, PlayerMatchPoints{}, "exactly one player must reach their race"},
 		{"past a race", PlayerMatchResult{HomeGames: 4, AwayGames: 1}, PlayerMatchPoints{}, "must not pass the races"},
-		{"negative innings", PlayerMatchResult{HomeGames: 3, Innings: -1}, PlayerMatchPoints{}, "must not be negative"},
+		{"negative innings", PlayerMatchResult{HomeGames: 3, TotalInnings: -1}, PlayerMatchPoints{}, "must not be negative"},
+		{"negative home innings", PlayerMatchResult{HomeGames: 3, HomeInnings: -1}, PlayerMatchPoints{}, "must not be negative"},
+		{"negative away innings", PlayerMatchResult{HomeGames: 3, AwayInnings: -1}, PlayerMatchPoints{}, "must not be negative"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -722,7 +724,7 @@ func heldScorekeeper(userID string, version int32) *Scorekeeper {
 }
 
 func TestSubmitPlayerMatchResult(t *testing.T) {
-	homeWin := PlayerMatchResult{HomeGames: 3, AwayGames: 2, Innings: 12}
+	homeWin := PlayerMatchResult{HomeGames: 3, AwayGames: 2, TotalInnings: 12, HomeInnings: 7, AwayInnings: 6}
 
 	t.Run("a player sends their team's result with its points", func(t *testing.T) {
 		repo := &fakeRepository{teamMatch: openPutUpTeamMatch(""), rosterTeamID: "away-team", playerMatches: putUpPlayerMatches(1), scorekeeper: heldScorekeeper(testUserID, 2)}

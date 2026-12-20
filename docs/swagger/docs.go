@@ -4411,10 +4411,7 @@ const docTemplate = `{
                     "type": "integer",
                     "example": 6
                 },
-                "away_team_submitted": {
-                    "type": "boolean"
-                },
-                "first_put_up": {
+                "first_put_up_side": {
                     "type": "string",
                     "enum": [
                         "HOME",
@@ -4438,13 +4435,16 @@ const docTemplate = `{
                     "type": "integer",
                     "example": 4
                 },
-                "home_team_submitted": {
-                    "description": "Whether each team has sent its result for this match.",
-                    "type": "boolean"
-                },
                 "id": {
                     "type": "string",
                     "format": "uuid"
+                },
+                "is_away_result_submitted": {
+                    "type": "boolean"
+                },
+                "is_home_result_submitted": {
+                    "description": "Whether each team has sent its result for this match.",
+                    "type": "boolean"
                 },
                 "match_order": {
                     "type": "integer",
@@ -4581,6 +4581,10 @@ const docTemplate = `{
                     "type": "integer",
                     "example": 5
                 },
+                "away_innings": {
+                    "type": "integer",
+                    "example": 7
+                },
                 "home_def_shots": {
                     "type": "integer",
                     "example": 1
@@ -4589,14 +4593,18 @@ const docTemplate = `{
                     "type": "integer",
                     "example": 2
                 },
-                "innings": {
+                "home_innings": {
                     "type": "integer",
-                    "example": 14
+                    "example": 8
                 },
                 "scorekeeper_version": {
                     "description": "The version the phone scores with, from the claim or the take-over. Required.",
                     "type": "integer",
                     "example": 1
+                },
+                "total_innings": {
+                    "type": "integer",
+                    "example": 14
                 }
             }
         },

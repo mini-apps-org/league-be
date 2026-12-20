@@ -31,13 +31,13 @@ const teamMatchTables = `team_matches
 
 // playerMatchColumns is read FROM playerMatchTables.
 const playerMatchColumns = `player_matches.id, player_matches.team_match_id, player_matches.match_order,
-	player_matches.first_put_up, player_matches.status,
+	player_matches.first_put_up_side, player_matches.status,
 	player_matches.home_player_id, home_player.full_name AS home_player_name,
 	player_matches.home_skill_level, player_matches.home_race,
 	player_matches.away_player_id, away_player.full_name AS away_player_name,
 	player_matches.away_skill_level, player_matches.away_race,
-	EXISTS (` + submittedPlayerMatchQuery + ` AND team_match_submissions.team_id = player_match_night.home_team_id) AS home_team_submitted,
-	EXISTS (` + submittedPlayerMatchQuery + ` AND team_match_submissions.team_id = player_match_night.away_team_id) AS away_team_submitted,
+	EXISTS (` + submittedPlayerMatchQuery + ` AND team_match_submissions.team_id = player_match_night.home_team_id) AS is_home_result_submitted,
+	EXISTS (` + submittedPlayerMatchQuery + ` AND team_match_submissions.team_id = player_match_night.away_team_id) AS is_away_result_submitted,
 	player_matches.updated_at`
 
 // submittedPlayerMatchQuery finds a team's submitted result of the player match in scope;

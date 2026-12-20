@@ -1,11 +1,19 @@
 # Changelog
 
-## [TBD](https://github.com/mini-apps-org/league-be/releases/tag/TBD) - 2026-12-XX
+## [TBD](https://github.com/mini-apps-org/league-be/releases/tag/TBD) - 2026-12-20
 
-- [#TBD](https://github.com/mini-apps-org/league-be/pull/TBD)
+- [#PR21](https://github.com/mini-apps-org/league-be/pull/21)
+  - feat(match): add `home_innings` / `away_innings` to player matches, racks and their submissions
+  - feat(match): `PUT submission/player-matches/{match_order}` takes `total_innings`, `home_innings`, `away_innings` instead of `innings`
+  - refactor(match): rename `innings` to `total_innings`, and `player_matches.first_put_up` to `first_put_up_side`
+  - refactor(match): rename `home_team_submitted` / `away_team_submitted` to `is_home_result_submitted` / `is_away_result_submitted` in the player match response
+
+## [TBD](https://github.com/mini-apps-org/league-be/releases/tag/TBD) - 2026-12-19
+
+- [#PR20](https://github.com/mini-apps-org/league-be/pull/20)
   - feat(match): add scorekeeper lock and take-over
 
-## [TBD](https://github.com/mini-apps-org/league-be/releases/tag/TBD) - 2026-12-XX
+## [TBD](https://github.com/mini-apps-org/league-be/releases/tag/TBD) - 2026-12-17
 
 - feat(match): add an `id` primary key to `team_match_submission_player_matches` and its racks — a rack now links to its parent by `id`
 
