@@ -2,10 +2,6 @@
 -- for the agreed result and for each team's submitted copy (the submission tables mirror
 -- player_matches and player_matches_racks column for column).
 --
--- "20261220" sorts before the 20261299 files that create player_matches_racks (-2) and the
--- submission tables (-5). On a database older than those, ALTER TABLE IF EXISTS skips the
--- missing table, and the next `make migrate` (which re-runs every file) adds the columns.
---
 -- Re-runnable: ADD COLUMN IF NOT EXISTS changes nothing on a second run, or on a database
 -- just built from 000001-init.sql.
 

@@ -3,10 +3,6 @@
 -- and a rack points at its submission player match by that id instead of
 -- (team_match_submission_id, match_order).
 --
--- "-10-" sorts before "-2-", so on a database older than 20261299-5 this file runs before the
--- tables exist. It then does nothing, and the next `make migrate` (which re-runs every file)
--- converts the tables 20261299-5 created.
---
 -- 000001-init.sql has the new shape for a fresh database; this brings an existing one up to
 -- date, and changes nothing on a database just built from init or on a second run.
 

@@ -5,9 +5,8 @@
 --   PUBLISHED    the League Operator copied the agreed result in
 --
 -- Values are validated by the API, like team_matches.status, so the old CHECK goes.
--- first_put_up moves to HOME / AWAY like every other side column. 20261220-3 renames it to
--- first_put_up_side, and runs first on every `make migrate`, so this upper-cases whichever
--- name the table has.
+-- first_put_up moves to HOME / AWAY like every other side column. 20261220-3 later renames it
+-- to first_put_up_side, so this upper-cases whichever name the table has.
 --
 -- Safe to run twice: the UPDATEs match nothing the second time.
 

@@ -1,7 +1,7 @@
 # Scorekeeper feature design
 
 Status: design, 2026-12-12; put-up built 2026-12-14. Schema done for migrations
-`20261299-1` to `-10`. First put-up, put-up and player match results (totals only) are built;
+`20261213-1` to `20261217-3`. First put-up, put-up and player match results (totals only) are built;
 the scorekeeper lock and take-over are built (2026-12-18).
 
 ## Overview
@@ -109,19 +109,18 @@ Pocket Crew and Eight Ball Bandits never share a draft, a scorekeeper or a submi
 Each file is wrapped in `BEGIN; … COMMIT;`, safe to run twice, and matched by the same change
 in `000001-init.sql`. No foreign key uses `ON DELETE CASCADE`.
 
-1. `db/migrations/2026/20261299-1-rename-individual-matches-to-player-matches.sql` —
+1. `db/migrations/2026/20261213-1-rename-individual-matches-to-player-matches.sql` —
    renames the table, then every constraint and index still prefixed `individual_matches_`.
-2. `db/migrations/2026/20261299-2-add-player-matches-racks.sql`
-3. `db/migrations/2026/20261299-3-add-first-put-up-side-for-team-matches.sql`
-4. `db/migrations/2026/20261299-4-add-scorekeepers-and-takeover-requests.sql`
-5. `db/migrations/2026/20261299-5-add-team-submissions.sql`
-6. `db/migrations/2026/20261299-6-grant-match-permissions-for-scorekeeping.sql`
-7. `db/migrations/2026/20261299-7-change-status-values-for-team-matches.sql`
-8. `db/migrations/2026/20261299-8-change-status-values-for-player-matches.sql`
-9. `db/migrations/2026/20261299-9-add-put-up-lock-for-team-matches.sql`
-10. `db/migrations/2026/20261299-10-add-ids-for-submission-player-matches-and-racks.sql` —
-    gives both submission tables an `id` primary key. It sorts right after `-1`, so on a
-    database older than `-5` it does nothing the first time and applies on the next run.
+2. `db/migrations/2026/20261213-2-add-player-matches-racks.sql`
+3. `db/migrations/2026/20261213-3-add-first-put-up-side-for-team-matches.sql`
+4. `db/migrations/2026/20261213-4-add-scorekeepers-and-takeover-requests.sql`
+5. `db/migrations/2026/20261213-5-add-team-submissions.sql`
+6. `db/migrations/2026/20261213-6-grant-match-permissions-for-scorekeeping.sql`
+7. `db/migrations/2026/20261213-7-change-status-values-for-team-matches.sql`
+8. `db/migrations/2026/20261217-1-change-status-values-for-player-matches.sql`
+9. `db/migrations/2026/20261217-2-add-put-up-lock-for-team-matches.sql`
+10. `db/migrations/2026/20261217-3-add-ids-for-submission-player-matches-and-racks.sql` —
+    gives both submission tables an `id` primary key.
 
 Code changed with the schema:
 
@@ -1100,7 +1099,7 @@ today, plus:
 
 ### Build order
 
-- [x] **Schema.** Done: migrations `20261299-1` to `-9` and `000001-init.sql`. Test init
+- [x] **Schema.** Done: migrations `20261213-1` to `20261217-2` and `000001-init.sql`. Test init
   alone, and the old init plus the migrations twice.
 - [x] **First put-up.** `GET /team-matches/{id}` and `PUT …/first-put-up` in
   `internal/matches` and `internal/platform/router/match.go`; table tests in
