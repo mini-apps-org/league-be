@@ -87,6 +87,19 @@ func TestCanResetPlayerMatch(t *testing.T) {
 	}
 }
 
+func TestResetPlayerMatch(t *testing.T) {
+	// One team's result is enough to block a reset: resetting would leave that result behind.
+	t.Run("refused once one team has sent its result", func(t *testing.T) {
+		playerMatches := putUpPlayerMatches(1)
+		playerMatches[0].IsAwayResultSubmitted = false
+		repo := &fakeRepository{teamMatch: openPutUpTeamMatch(""), rosterTeamID: "home-team", playerMatches: playerMatches}
+		svc := NewService(repo, grantedPermissions{"match.update"}, fakeTransactor{}, testLogger)
+
+		_, err := svc.ResetPlayerMatch(context.Background(), testUserID, testTeamMatchID, 1)
+		wantAPIError(t, err, handler.CodePlayerMatchHasResult, "")
+	})
+}
+
 func TestForfeitPlayerMatch(t *testing.T) {
 	t.Run("a team that still has a fresh player cannot forfeit", func(t *testing.T) {
 		repo := &fakeRepository{

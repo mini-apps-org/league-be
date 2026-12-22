@@ -62,9 +62,7 @@ func (s *service) ResetPlayerMatch(ctx context.Context, userID, teamMatchID stri
 		if err != nil {
 			return err
 		}
-		// TODO vincent: this logic haven't been decided yet
-		// if playerMatch.isSubmittedByEitherTeam() {
-		if playerMatch.isSubmittedByBothTeams() {
+		if playerMatch.isSubmittedByEitherTeam() {
 			return ErrPlayerMatchHasResult
 		}
 

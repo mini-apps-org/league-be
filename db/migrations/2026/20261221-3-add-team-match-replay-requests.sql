@@ -2,11 +2,10 @@
 -- on team_matches that each new request overwrote. Asking a second player no longer erases the
 -- first one's answer, a decline is a row, and who agreed to replay which match stays on record.
 -- The player match does not exist until Confirm, so the row hangs off the team match and the
--- match order. Drops the team_matches columns 20261221-2 and 20261221-3 added for the single
--- slot.
+-- match order.
 --
--- Re-runnable: CREATE … IF NOT EXISTS and DROP COLUMN IF EXISTS change nothing on a second run,
--- or on a database just built from 000001-init.sql.
+-- Re-runnable: CREATE … IF NOT EXISTS changes nothing on a second run, or on a database just
+-- built from 000001-init.sql.
 
 BEGIN;
 

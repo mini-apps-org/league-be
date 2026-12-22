@@ -1130,8 +1130,7 @@ Added 2026-12-21 for the scorekeeping screens (walkthrough steps 9–11).
 
 Migrations: `20261221-1-add-outcome-for-player-matches-and-racks.sql`,
 `20261221-2-add-last-reset-and-replay-request-for-team-matches.sql`,
-`20261221-3-add-replay-declined-player-ids-for-team-matches.sql`,
-`20261221-4-add-team-match-replay-requests.sql` (replaces the replay columns of -2 and -3).
+`20261221-3-add-team-match-replay-requests.sql`.
 
 ### Build order
 

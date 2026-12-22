@@ -1,7 +1,6 @@
 package matches
 
 import (
-	"fmt"
 	"net/http"
 
 	"github.com/google/uuid"
@@ -158,7 +157,6 @@ func (h *Handler) UpsertReplayRequest(w http.ResponseWriter, r *http.Request) {
 		Status:     status,
 	})
 	if err != nil {
-		fmt.Println(err.Error(), "err")
 		h.ReturnWithError(w, r, err)
 		return
 	}

@@ -25,6 +25,7 @@ var constraintErrors = map[string]error{
 	"player_matches_away_player_id_fkey":                       ErrPlayerHasHistory,
 	"team_match_submission_player_matches_home_player_id_fkey": ErrPlayerHasHistory,
 	"team_match_submission_player_matches_away_player_id_fkey": ErrPlayerHasHistory,
+	"team_match_replay_requests_player_id_fkey":                ErrPlayerHasHistory,
 	"players_stats_player_id_fkey":                             ErrPlayerHasHistory,
 	"teams_captain_player_id_fkey":                             ErrPlayerHasHistory,
 }
