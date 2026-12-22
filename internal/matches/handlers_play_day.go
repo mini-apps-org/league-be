@@ -1,7 +1,10 @@
 package matches
 
 import (
+	"fmt"
 	"net/http"
+
+	"github.com/google/uuid"
 
 	"github.com/nguyentanvinh/league-be/internal/platform/handler"
 )
@@ -55,6 +58,61 @@ func (h *Handler) ResetPlayerMatch(w http.ResponseWriter, r *http.Request) {
 
 	detail, err := h.service.ResetPlayerMatch(r.Context(), userID, teamMatchID, matchOrder)
 	if err != nil {
+		h.ReturnWithError(w, r, err)
+		return
+	}
+
+	h.ReturnWithJSON(w, http.StatusOK, handler.SuccessResponse[TeamMatchResponse]{Data: newTeamMatchResponse(*detail)})
+}
+
+// @Summary		Record a replay player's answer
+// @Description	When a team is short of players, the put-up phone picks a player who already played this play day and records, there and then, whether they agree to play Match `match_order` too (`is_agreed` true) or decline (false). The answer is upserted: one row per player per match in `replay_requests`, so answers for other players stay and answering again for the same player replaces theirs. Confirm accepts a player who already played only with an agreement for that match. The caller holds the put-up lock; the player must still fit under the skill level cap.
+// @Tags			team-matches
+// @Accept			json
+// @Produce		json
+// @Param			id			path		string								true	"team match id (uuid)"
+// @Param			match_order	path		int									true	"1 to 5"
+// @Param			body		body		matches.UpsertReplayRequestRequest	true	"the player and their answer"
+// @Success		200			{object}	handler.SuccessResponse[matches.TeamMatchResponse]
+// @Failure		400			{object}	handler.ErrorResponse	"400001 VALIDATION_FAILED"
+// @Failure		401			{object}	handler.ErrorResponse	"401001 SESSION_COOKIE_ABSENT | 401002 SESSION_INVALID"
+// @Failure		403			{object}	handler.ErrorResponse	"403001 CSRF_COOKIE_ABSENT | 403002 CSRF_TOKEN_MISMATCH | 403005 PERMISSION_DENIED"
+// @Failure		404			{object}	handler.ErrorResponse	"404001 NOT_FOUND"
+// @Failure		409			{object}	handler.ErrorResponse	"409001 CONFLICT (not needed: has not played or the team is not short; put-up not open) | 409008 PUT_UP_LOCK_NOT_HELD | 409010 SKILL_LEVEL_CAP_EXCEEDED"
+// @Security		CSRFToken
+// @Router			/team-matches/{id}/player-matches/{match_order}/replay-request [put]
+func (h *Handler) UpsertReplayRequest(w http.ResponseWriter, r *http.Request) {
+	teamMatchID, userID, matchOrder, ok := h.parsePlayerMatchRequest(w, r)
+	if !ok {
+		return
+	}
+
+	var body UpsertReplayRequestRequest
+	if err := h.DecodeJSON(w, r, &body); err != nil {
+		h.ReturnWithError(w, r, handler.InvalidJSONBodyError(err))
+		return
+	}
+	playerID, err := uuid.Parse(body.PlayerID)
+	if err != nil {
+		h.ReturnWithError(w, r, handler.ErrorWithMessage(handler.CodeValidationFailed, "player_id must be a uuid", err))
+		return
+	}
+	if body.IsAgreed == nil {
+		h.ReturnWithError(w, r, handler.ErrorWithMessage(handler.CodeValidationFailed, "is_agreed is required", nil))
+		return
+	}
+
+	status := ReplayRequestStatusDeclined
+	if *body.IsAgreed {
+		status = ReplayRequestStatusAgreed
+	}
+	detail, err := h.service.UpsertReplayRequest(r.Context(), userID, teamMatchID, UpsertReplayRequestServiceParams{
+		MatchOrder: matchOrder,
+		PlayerID:   playerID.String(),
+		Status:     status,
+	})
+	if err != nil {
+		fmt.Println(err.Error(), "err")
 		h.ReturnWithError(w, r, err)
 		return
 	}

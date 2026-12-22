@@ -176,3 +176,75 @@ WHERE id = $1`
 	}
 	return nil
 }
+
+// UpsertReplayRequestServiceParams records whether PlayerID agrees to play Match MatchOrder as
+// a replay player. RequestedBy is set by the service.
+type UpsertReplayRequestServiceParams struct {
+	MatchOrder  int
+	PlayerID    string
+	Status      ReplayRequestStatus
+	RequestedBy string
+}
+
+// ListReplayRequestsByTeamMatchID is every replay answer of the play day with the player asked, in
+// match order then oldest first.
+func (r *repository) ListReplayRequestsByTeamMatchID(ctx context.Context, teamMatchID string) ([]ReplayRequest, error) {
+	const query = `
+SELECT team_match_replay_requests.id, team_match_replay_requests.match_order,
+       team_match_replay_requests.player_id, players.full_name AS player_name,
+       team_match_replay_requests.status, team_match_replay_requests.updated_at
+FROM team_match_replay_requests
+JOIN players ON players.id = team_match_replay_requests.player_id
+WHERE team_match_replay_requests.team_match_id = $1
+ORDER BY team_match_replay_requests.match_order, team_match_replay_requests.created_at`
+	args := []any{
+		teamMatchID, // $1 team_match_id
+	}
+
+	requests, err := repo.QueryAll[ReplayRequest](ctx, r.conn(ctx), query, args...)
+	if err != nil {
+		return nil, fmt.Errorf("matches: list replay requests of team match %s: %w", teamMatchID, err)
+	}
+	return requests, nil
+}
+
+// UpsertReplayRequest records the player's answer for the match; answering again for the same
+// player and match replaces it. Answers for other players or other matches are left alone.
+func (r *repository) UpsertReplayRequest(ctx context.Context, teamMatchID string, params UpsertReplayRequestServiceParams) error {
+	const query = `
+INSERT INTO team_match_replay_requests (team_match_id, match_order, player_id, status, requested_by, answered_at)
+VALUES ($1, $2, $3, $4, $5, now())
+ON CONFLICT (team_match_id, match_order, player_id) DO UPDATE SET
+    status       = EXCLUDED.status,
+    requested_by = EXCLUDED.requested_by,
+    answered_at  = now(),
+    updated_at   = now()`
+	args := []any{
+		teamMatchID,        // $1 team_match_id
+		params.MatchOrder,  // $2 match_order
+		params.PlayerID,    // $3 player_id
+		params.Status,      // $4 status
+		params.RequestedBy, // $5 requested_by
+	}
+	if _, err := r.conn(ctx).Exec(ctx, query, args...); err != nil {
+		return fmt.Errorf("matches: upsert replay request of player %s for match %d in team match %s: %w",
+			params.PlayerID, params.MatchOrder, teamMatchID, err)
+	}
+	return nil
+}
+
+// DeleteReplayRequestsByMatchOrder removes the requests of a match that is reset: it is put up
+// again from scratch.
+func (r *repository) DeleteReplayRequestsByMatchOrder(ctx context.Context, teamMatchID string, matchOrder int) error {
+	const query = `
+DELETE FROM team_match_replay_requests
+WHERE team_match_id = $1 AND match_order = $2`
+	args := []any{
+		teamMatchID, // $1 team_match_id
+		matchOrder,  // $2 match_order
+	}
+	if _, err := r.conn(ctx).Exec(ctx, query, args...); err != nil {
+		return fmt.Errorf("matches: delete replay requests of match %d in team match %s: %w", matchOrder, teamMatchID, err)
+	}
+	return nil
+}

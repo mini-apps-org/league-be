@@ -49,6 +49,7 @@ type fakeRepository struct {
 	created        *PutUpPlayerMatchServiceParams
 	scorekeeper    *Scorekeeper // what LockScorekeeper returns; nil means nobody holds the match
 	racks          []RackResult // what ReplaceSubmissionRacks got
+	replayRequests []ReplayRequest
 }
 
 func (f *fakeRepository) LockScorekeeper(context.Context, ScorekeeperKey) (*Scorekeeper, error) {
@@ -113,6 +114,10 @@ func (f *fakeRepository) UpsertSubmissionPlayerMatch(_ context.Context, _ string
 
 func (f *fakeRepository) ListSubmissionPointsByTeamID(context.Context, string, string) (map[int]PlayerMatchPoints, error) {
 	return nil, nil
+}
+
+func (f *fakeRepository) ListReplayRequestsByTeamMatchID(context.Context, string) ([]ReplayRequest, error) {
+	return f.replayRequests, nil
 }
 
 func (f *fakeRepository) ReplaceSubmissionRacks(_ context.Context, _ string, racks []RackResult) error {

@@ -1,6 +1,8 @@
 package matches
 
 import (
+	"context"
+	"slices"
 	"testing"
 
 	"github.com/nguyentanvinh/league-be/internal/common"
@@ -59,4 +61,73 @@ func TestCanResetPlayerMatch(t *testing.T) {
 			t.Errorf("canResetPlayerMatch(match %d) = %v, want %v", tt.matchOrder, got, tt.want)
 		}
 	}
+}
+
+func TestPutUpPlayerMatchReplayPlayer(t *testing.T) {
+	// Both teams' only player played Match 1, so each team is short of players.
+	repo := func(requests []ReplayRequest) *fakeRepository {
+		return &fakeRepository{
+			teamMatch:      openPutUpTeamMatch(testUserID),
+			isOnRoster:     true,
+			rosterPlayers:  []PutUpRosterPlayer{rosterPlayer("a", 5, 1)},
+			playerMatches:  putUpPlayerMatches(1),
+			replayRequests: requests,
+		}
+	}
+	params := PutUpPlayerMatchServiceParams{MatchOrder: 2, HomePlayerID: "a", AwayPlayerID: "a"}
+
+	t.Run("refused while the player has not agreed", func(t *testing.T) {
+		pending := []ReplayRequest{{ID: "r1", MatchOrder: 2, PlayerID: "a", Status: ReplayRequestStatusDeclined}}
+		svc := NewService(repo(pending), grantedPermissions{"match.update"}, fakeTransactor{}, testLogger)
+
+		_, err := svc.PutUpPlayerMatch(context.Background(), testUserID, testTeamMatchID, params)
+		wantAPIError(t, err, handler.CodeReplayNotAgreed, "")
+	})
+
+	t.Run("an agreement for another match does not count", func(t *testing.T) {
+		otherMatch := []ReplayRequest{{ID: "r1", MatchOrder: 3, PlayerID: "a", Status: ReplayRequestStatusAgreed}}
+		svc := NewService(repo(otherMatch), grantedPermissions{"match.update"}, fakeTransactor{}, testLogger)
+
+		_, err := svc.PutUpPlayerMatch(context.Background(), testUserID, testTeamMatchID, params)
+		wantAPIError(t, err, handler.CodeReplayNotAgreed, "")
+	})
+
+	t.Run("accepted once they agreed for this match", func(t *testing.T) {
+		agreed := []ReplayRequest{{ID: "r1", MatchOrder: 2, PlayerID: "a", Status: ReplayRequestStatusAgreed}}
+		fake := repo(agreed)
+		svc := NewService(fake, grantedPermissions{"match.update"}, fakeTransactor{}, testLogger)
+
+		if _, err := svc.PutUpPlayerMatch(context.Background(), testUserID, testTeamMatchID, params); err != nil {
+			t.Fatalf("err = %v", err)
+		}
+		if fake.created == nil {
+			t.Fatal("the player match was not created")
+		}
+	})
+}
+
+func TestReplayRequestsPerPlayer(t *testing.T) {
+	requests := []ReplayRequest{
+		{ID: "r1", MatchOrder: 5, PlayerID: "a", Status: ReplayRequestStatusDeclined},
+		{ID: "r2", MatchOrder: 5, PlayerID: "b", Status: ReplayRequestStatusAgreed},
+		{ID: "r3", MatchOrder: 4, PlayerID: "c", Status: ReplayRequestStatusDeclined},
+	}
+
+	// b's answer did not erase a's decline, and Match 4's decline stays with Match 4.
+	if got := declinedReplayPlayerIDs(requests, 5); !slices.Equal(got, []string{"a"}) {
+		t.Fatalf("declined for Match 5 = %v, want [a]", got)
+	}
+	if !isReplayAgreed(requests, 5, "b") || isReplayAgreed(requests, 4, "b") {
+		t.Fatal("b agreed to Match 5 only")
+	}
+}
+
+func TestUpsertReplayRequest(t *testing.T) {
+	repo := &fakeRepository{teamMatch: openPutUpTeamMatch(testUserID), isOnRoster: true}
+	svc := NewService(repo, grantedPermissions{"match.update"}, fakeTransactor{}, testLogger)
+
+	_, err := svc.UpsertReplayRequest(context.Background(), testUserID, testTeamMatchID, UpsertReplayRequestServiceParams{
+		MatchOrder: 2, PlayerID: "a", Status: ReplayRequestStatus("PENDING"),
+	})
+	wantAPIError(t, err, handler.CodeValidationFailed, "AGREED or DECLINED")
 }

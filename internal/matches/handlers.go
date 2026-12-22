@@ -203,7 +203,7 @@ func (h *Handler) DeleteTeamMatchPutUpLock(w http.ResponseWriter, r *http.Reques
 // @Failure		401			{object}	handler.ErrorResponse	"401001 SESSION_COOKIE_ABSENT | 401002 SESSION_INVALID"
 // @Failure		403			{object}	handler.ErrorResponse	"403001 CSRF_COOKIE_ABSENT | 403002 CSRF_TOKEN_MISMATCH | 403005 PERMISSION_DENIED (not on either roster)"
 // @Failure		404			{object}	handler.ErrorResponse	"404001 NOT_FOUND"
-// @Failure		409			{object}	handler.ErrorResponse	"409001 CONFLICT (already put up, earlier match not put up, put-up not open) | 409008 PUT_UP_LOCK_NOT_HELD | 409009 PREVIOUS_RESULTS_MISSING | 409010 SKILL_LEVEL_CAP_EXCEEDED | 409011 PLAYER_ALREADY_PLAYED"
+// @Failure		409			{object}	handler.ErrorResponse	"409001 CONFLICT (already put up, earlier match not put up, put-up not open) | 409008 PUT_UP_LOCK_NOT_HELD | 409009 PREVIOUS_RESULTS_MISSING | 409010 SKILL_LEVEL_CAP_EXCEEDED | 409011 PLAYER_ALREADY_PLAYED | 409015 REPLAY_NOT_AGREED"
 // @Security		CSRFToken
 // @Router			/team-matches/{id}/player-matches/{match_order}/put-up [put]
 func (h *Handler) PutUpPlayerMatch(w http.ResponseWriter, r *http.Request) {

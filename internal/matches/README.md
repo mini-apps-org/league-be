@@ -856,12 +856,12 @@ roster as the built submission route does, so no path carries a `{teamId}`.
 
 | Method and path | Who | Body | Success | Errors |
 | --- | --- | --- | --- | --- |
-| `GET /team-matches/{id}` | Anyone with `match.read` | — | 200: the play day, `first_put_up_side`, `put_up_order`, the put-up lock, `player_matches` (each with `outcome`, `is_home_result_submitted` / `is_away_result_submitted` and `viewer_team_points`), `viewer_side` and `last_reset` | 404 |
+| `GET /team-matches/{id}` | Anyone with `match.read` | — | 200: the play day, `first_put_up_side`, `put_up_order`, the put-up lock, `player_matches` (each with `outcome`, `is_home_result_submitted` / `is_away_result_submitted` and `viewer_team_points`), `viewer_side`, `last_reset` and `replay_requests` | 404 |
 | `PUT /team-matches/{id}/first-put-up` | Either team's roster, or an admin | `first_put_up_side` | 200 + `put_up_order` | 404, 403 not on a roster, 409 already saved |
 | `GET /team-matches/{id}/put-up-candidates` | Either team's roster, or a SUPER_ADMIN; `?team_id=` picks the team | — | 200: `is_short_of_players`, `skill_level_used`, `skill_level_cap` and the active roster, each player with `played_match_orders` | 400 bad `team_id`, 404, 403 not on a roster |
 | `PUT /team-matches/{id}/put-up-lock` | Either team's roster, or an admin | — | 200 + the team match, locked by the caller | 404, 403, `409007` held by someone else, 409 put-up not open |
 | `PUT /team-matches/{id}/put-up-lock/release` | The holder | — | 200 + the team match | 404 |
-| `PUT /team-matches/{id}/player-matches/{match_order}/put-up` | The put-up lock holder | `home_player_id`, `away_player_id` | 200 + the player match, `IN_PROGRESS` | 400 not on that roster, 404, 403, `409008` lock not held, `409009` earlier results missing, `409010` over the cap, `409011` already played, 409 already put up or earlier match not put up |
+| `PUT /team-matches/{id}/player-matches/{match_order}/put-up` | The put-up lock holder | `home_player_id`, `away_player_id` | 200 + the player match, `IN_PROGRESS` | 400 not on that roster, 404, 403, `409008` lock not held, `409009` earlier results missing, `409010` over the cap, `409011` already played, `409015` replay player has not agreed, 409 already put up or earlier match not put up |
 | `GET …/scorekeepers` | Team roster | — | 200: scorekeeper and `version` of matches 1..5, pending requests, `server_time` | 403, 404 |
 | `POST …/player-matches/{match_order}/scorekeeper/claim` | Team roster | — | 200 + the scorekeeper, `version` 1 | 403, 404 not put up, `409002` held, 409 locked |
 | `POST …/player-matches/{match_order}/takeover-requests` | Team roster, not the scorekeeper | — | 201 + the request, `expires_at` | 400, 403, 404 not put up, `409003` nobody holds it, `409005` one pending, 409 locked |
@@ -869,7 +869,8 @@ roster as the built submission route does, so no path carries a `{teamId}`.
 | `PATCH …/takeover-requests/{request_id}` | Scorekeeper (`RELEASE` + draft, `DECLINE`), requester (`CANCEL`, `HANDOFF_RECEIVED`) | `decision`, `draft`, `schema_version` | 200 + the request | 400, 403 not allowed for that decision, 404, `409004`, `409006` not pending or expired |
 | `PUT /team-matches/{id}/submission/player-matches/{match_order}` | The match's scorekeeper for the caller's team | `home_games`, `away_games`, `total_innings`, `home_innings`, `away_innings`, `home_def_shots`, `away_def_shots`, `scorekeeper_version`, optional `lag_winner_side` and `racks[]` | 200 + the player match | 400 result does not fit the races, racks do not add up to the games, or no `scorekeeper_version`, 403, 404 not put up, `409003` nobody holds it, `409004` stale version, `409012` locked |
 | `GET /team-matches/{id}/submission/player-matches/{match_order}` | Team roster | — | 200: the team's sent version with `lag_winner_side` and `racks[]` | 403, 404 not sent |
-| `PUT …/player-matches/{match_order}/reset` | The team's scorekeeper of the match (anyone on the team while unclaimed) | — | 200 + the team match, the match gone, `last_reset` set | 403, 404, `409014` a team has sent its result |
+| `PUT …/player-matches/{match_order}/reset` | The team's scorekeeper of the match (anyone on the team while unclaimed) | — | 200 + the team match, the match and its replay requests gone, `last_reset` set | 403, 404, `409014` a team has sent its result |
+| `PUT …/player-matches/{match_order}/replay-request` | The put-up lock holder | `player_id`, `is_agreed` | 200 + the team match, the player's answer upserted in `replay_requests` (`AGREED`/`DECLINED`) | 400 not on a roster, 403, 404, `409008`, `409010`, 409 player has not played or team not short |
 | `PUT …/submission` | Team captain | sportsmanship rating (see Open questions) | 200 + comparison once both are in | 409 matches missing, 409 locked |
 | `GET /team-matches/{id}/submissions` | Both teams, admin | — | 200 both submissions + differing match numbers | 404 |
 
@@ -1099,7 +1100,7 @@ today, plus:
 | Requester taps Cancel | `PATCH` `CANCEL` | Back to view-only |
 | Any write gets `409004` | `GET …/scorekeepers` | View-only; keep the local draft as unsent racks |
 
-### Reset
+### Reset and replay player
 
 Added 2026-12-21 for the scorekeeping screens (walkthrough steps 9–11).
 
@@ -1108,6 +1109,17 @@ Added 2026-12-21 for the scorekeeping screens (walkthrough steps 9–11).
   requests) before either team has sent a result; both players go back to the pool and the
   match is put up again. `team_matches.last_reset_*` records which match and which team, so
   the other phone can say "{team} reset Match N" and drop its draft.
+- **Replay player.** `team_match_replay_requests`: one row per player per match (the player
+  match does not exist until Confirm, so the row hangs off the team match and the match order).
+  The put-up phone picks a player who already played (team short, within the cap), asks them in
+  person, and records the answer in one call: `PUT …/player-matches/{order}/replay-request`
+  with `is_agreed`, upserted as `AGREED` or `DECLINED`. Answering for another player keeps the
+  earlier rows; answering again for the same player replaces theirs. There is no request left
+  waiting and no screen on the player's phone. Confirm accepts a player who already played only
+  with an `AGREED` row for that match (`409015`). Rows stay as the record of who replayed; a
+  reset of the match deletes its rows. Open: whether a player may replay more than once a play day
+  (nothing stops it today).
+
 Migrations: `20261221-1-add-outcome-for-player-matches-and-racks.sql`,
 `20261221-2-add-last-reset-and-replay-request-for-team-matches.sql`,
 `20261221-3-add-replay-declined-player-ids-for-team-matches.sql`,

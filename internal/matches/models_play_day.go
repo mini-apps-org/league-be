@@ -183,8 +183,82 @@ func newSubmissionPlayerMatchResponse(submission SubmissionPlayerMatch) Submissi
 	return response
 }
 
+// ReplayRequestStatus is where one replay request is. The schema doesn't check it.
+type ReplayRequestStatus string
+
+// The put-up phone records the answer when it asks, so a request is never left waiting.
+const (
+	ReplayRequestStatusAgreed   ReplayRequestStatus = "AGREED"
+	ReplayRequestStatusDeclined ReplayRequestStatus = "DECLINED"
+)
+
+// ReplayRequest is a player who already played this play day, asked to play Match MatchOrder too,
+// and their answer.
+type ReplayRequest struct {
+	ID         string              `db:"id"`
+	MatchOrder int16               `db:"match_order"`
+	PlayerID   string              `db:"player_id"`
+	PlayerName string              `db:"player_name"`
+	Status     ReplayRequestStatus `db:"status"`
+	UpdatedAt  time.Time           `db:"updated_at"`
+}
+
+// findReplayRequest is the request asking playerID to play Match matchOrder, or nil.
+func findReplayRequest(requests []ReplayRequest, matchOrder int, playerID string) *ReplayRequest {
+	index := slices.IndexFunc(requests, func(request ReplayRequest) bool {
+		return int(request.MatchOrder) == matchOrder && request.PlayerID == playerID
+	})
+	if index < 0 {
+		return nil
+	}
+	return &requests[index]
+}
+
+// isReplayAgreed is whether the player agreed to play Match matchOrder as a replay player.
+func isReplayAgreed(requests []ReplayRequest, matchOrder int, playerID string) bool {
+	request := findReplayRequest(requests, matchOrder, playerID)
+	return request != nil && request.Status == ReplayRequestStatusAgreed
+}
+
+// declinedReplayPlayerIDs are the players who declined to replay Match matchOrder.
+func declinedReplayPlayerIDs(requests []ReplayRequest, matchOrder int) []string {
+	declined := []string{}
+	for _, request := range requests {
+		if int(request.MatchOrder) == matchOrder && request.Status == ReplayRequestStatusDeclined {
+			declined = append(declined, request.PlayerID)
+		}
+	}
+	return declined
+}
+
+type ReplayRequestResponse struct {
+	ID         string    `json:"id" format:"uuid"`
+	PlayerID   string    `json:"player_id" format:"uuid"`
+	PlayerName string    `json:"player_name" example:"Nguyen Van Tuan"`
+	MatchOrder int       `json:"match_order" example:"5"`
+	Status     string    `json:"status" example:"AGREED" enums:"AGREED,DECLINED"`
+	UpdatedAt  time.Time `json:"updated_at"`
+}
+
+func newReplayRequestResponse(request ReplayRequest) ReplayRequestResponse {
+	return ReplayRequestResponse{
+		ID:         request.ID,
+		PlayerID:   request.PlayerID,
+		PlayerName: request.PlayerName,
+		MatchOrder: int(request.MatchOrder),
+		Status:     string(request.Status),
+		UpdatedAt:  request.UpdatedAt,
+	}
+}
+
 type LastResetResponse struct {
 	MatchOrder int       `json:"match_order" example:"1"`
 	Side       *string   `json:"side" enums:"HOME,AWAY"` // the team that reset it
 	ResetAt    time.Time `json:"reset_at"`
+}
+
+type UpsertReplayRequestRequest struct {
+	PlayerID string `json:"player_id" format:"uuid"`
+	// true when the player agrees to play twice, false when they decline. Required.
+	IsAgreed *bool `json:"is_agreed" example:"true"`
 }

@@ -33,6 +33,8 @@ var (
 	ErrSubmissionPlayerMatchNotFound = errors.New("matches: team has not sent this player match")
 	ErrPlayerMatchHasResult          = errors.New("matches: a team has sent this player match's result")
 	ErrResetNotAllowed               = errors.New("matches: only the match's scorekeeper can reset it")
+	ErrReplayNotAgreed               = errors.New("matches: replay player has not agreed")
+	ErrReplayNotNeeded               = errors.New("matches: player has not played, or the team is not short of players")
 )
 
 // matchErrorMappings serves each sentinel the repository returns.
@@ -59,5 +61,7 @@ var matchErrorMappings = []handler.ErrorMapping{
 	{Sentinel: ErrSubmissionPlayerMatchNotFound, Code: handler.CodeNotFound, Message: "your team has not sent this match's result"},
 	{Sentinel: ErrPlayerMatchHasResult, Code: handler.CodePlayerMatchHasResult},
 	{Sentinel: ErrResetNotAllowed, Code: handler.CodePermissionDenied, Message: "only the scorekeeper of this match can reset it"},
+	{Sentinel: ErrReplayNotAgreed, Code: handler.CodeReplayNotAgreed},
+	{Sentinel: ErrReplayNotNeeded, Code: handler.CodeConflict, Message: "only a player who already played, on a team short of players, can be asked to replay"},
 	{Sentinel: ErrFirstPutUpAlreadySet, Code: handler.CodeConflict, Message: "the first put-up is already saved, or the team match is no longer SCHEDULED"},
 }

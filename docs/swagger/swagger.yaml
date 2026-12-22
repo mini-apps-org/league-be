@@ -231,6 +231,7 @@ definitions:
     - 409011
     - 409012
     - 409014
+    - 409015
     - 500001
     format: int64
     type: integer
@@ -256,6 +257,7 @@ definitions:
     - CodePlayerAlreadyPlayed
     - CodeSubmissionLocked
     - CodePlayerMatchHasResult
+    - CodeReplayNotAgreed
     - CodeInternal
   github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse:
     properties:
@@ -754,6 +756,29 @@ definitions:
         format: uuid
         type: string
     type: object
+  matches.ReplayRequestResponse:
+    properties:
+      id:
+        format: uuid
+        type: string
+      match_order:
+        example: 5
+        type: integer
+      player_id:
+        format: uuid
+        type: string
+      player_name:
+        example: Nguyen Van Tuan
+        type: string
+      status:
+        enum:
+        - AGREED
+        - DECLINED
+        example: AGREED
+        type: string
+      updated_at:
+        type: string
+    type: object
   matches.ScorekeeperListResponse:
     properties:
       scorekeepers:
@@ -1068,6 +1093,12 @@ definitions:
         items:
           type: string
         type: array
+      replay_requests:
+        description: Players who already played, asked to play a match again, with
+          their answers, by match.
+        items:
+          $ref: '#/definitions/matches.ReplayRequestResponse'
+        type: array
       scheduled_at:
         type: string
       status:
@@ -1120,6 +1151,17 @@ definitions:
         - HOME
         - AWAY
         example: HOME
+        type: string
+    type: object
+  matches.UpsertReplayRequestRequest:
+    properties:
+      is_agreed:
+        description: true when the player agrees to play twice, false when they decline.
+          Required.
+        example: true
+        type: boolean
+      player_id:
+        format: uuid
         type: string
     type: object
   permissions.PermissionResponse:
@@ -3078,12 +3120,76 @@ paths:
         "409":
           description: 409001 CONFLICT (already put up, earlier match not put up,
             put-up not open) | 409008 PUT_UP_LOCK_NOT_HELD | 409009 PREVIOUS_RESULTS_MISSING
-            | 409010 SKILL_LEVEL_CAP_EXCEEDED | 409011 PLAYER_ALREADY_PLAYED
+            | 409010 SKILL_LEVEL_CAP_EXCEEDED | 409011 PLAYER_ALREADY_PLAYED | 409015
+            REPLAY_NOT_AGREED
           schema:
             $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
       security:
       - CSRFToken: []
       summary: Put up a player match
+      tags:
+      - team-matches
+  /team-matches/{id}/player-matches/{match_order}/replay-request:
+    put:
+      consumes:
+      - application/json
+      description: 'When a team is short of players, the put-up phone picks a player
+        who already played this play day and records, there and then, whether they
+        agree to play Match `match_order` too (`is_agreed` true) or decline (false).
+        The answer is upserted: one row per player per match in `replay_requests`,
+        so answers for other players stay and answering again for the same player
+        replaces theirs. Confirm accepts a player who already played only with an
+        agreement for that match. The caller holds the put-up lock; the player must
+        still fit under the skill level cap.'
+      parameters:
+      - description: team match id (uuid)
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: 1 to 5
+        in: path
+        name: match_order
+        required: true
+        type: integer
+      - description: the player and their answer
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/matches.UpsertReplayRequestRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-matches_TeamMatchResponse'
+        "400":
+          description: 400001 VALIDATION_FAILED
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "401":
+          description: 401001 SESSION_COOKIE_ABSENT | 401002 SESSION_INVALID
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "403":
+          description: 403001 CSRF_COOKIE_ABSENT | 403002 CSRF_TOKEN_MISMATCH | 403005
+            PERMISSION_DENIED
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "404":
+          description: 404001 NOT_FOUND
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "409":
+          description: '409001 CONFLICT (not needed: has not played or the team is
+            not short; put-up not open) | 409008 PUT_UP_LOCK_NOT_HELD | 409010 SKILL_LEVEL_CAP_EXCEEDED'
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+      security:
+      - CSRFToken: []
+      summary: Record a replay player's answer
       tags:
       - team-matches
   /team-matches/{id}/player-matches/{match_order}/reset:

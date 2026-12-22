@@ -1915,7 +1915,90 @@ const docTemplate = `{
                         }
                     },
                     "409": {
-                        "description": "409001 CONFLICT (already put up, earlier match not put up, put-up not open) | 409008 PUT_UP_LOCK_NOT_HELD | 409009 PREVIOUS_RESULTS_MISSING | 409010 SKILL_LEVEL_CAP_EXCEEDED | 409011 PLAYER_ALREADY_PLAYED",
+                        "description": "409001 CONFLICT (already put up, earlier match not put up, put-up not open) | 409008 PUT_UP_LOCK_NOT_HELD | 409009 PREVIOUS_RESULTS_MISSING | 409010 SKILL_LEVEL_CAP_EXCEEDED | 409011 PLAYER_ALREADY_PLAYED | 409015 REPLAY_NOT_AGREED",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/team-matches/{id}/player-matches/{match_order}/replay-request": {
+            "put": {
+                "security": [
+                    {
+                        "CSRFToken": []
+                    }
+                ],
+                "description": "When a team is short of players, the put-up phone picks a player who already played this play day and records, there and then, whether they agree to play Match ` + "`" + `match_order` + "`" + ` too (` + "`" + `is_agreed` + "`" + ` true) or decline (false). The answer is upserted: one row per player per match in ` + "`" + `replay_requests` + "`" + `, so answers for other players stay and answering again for the same player replaces theirs. Confirm accepts a player who already played only with an agreement for that match. The caller holds the put-up lock; the player must still fit under the skill level cap.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "team-matches"
+                ],
+                "summary": "Record a replay player's answer",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "team match id (uuid)",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "1 to 5",
+                        "name": "match_order",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "the player and their answer",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/matches.UpsertReplayRequestRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-matches_TeamMatchResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "400001 VALIDATION_FAILED",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "401001 SESSION_COOKIE_ABSENT | 401002 SESSION_INVALID",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "403001 CSRF_COOKIE_ABSENT | 403002 CSRF_TOKEN_MISMATCH | 403005 PERMISSION_DENIED",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "404001 NOT_FOUND",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "409001 CONFLICT (not needed: has not played or the team is not short; put-up not open) | 409008 PUT_UP_LOCK_NOT_HELD | 409010 SKILL_LEVEL_CAP_EXCEEDED",
                         "schema": {
                             "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
                         }
@@ -3927,6 +4010,7 @@ const docTemplate = `{
                 409011,
                 409012,
                 409014,
+                409015,
                 500001
             ],
             "x-enum-varnames": [
@@ -3951,6 +4035,7 @@ const docTemplate = `{
                 "CodePlayerAlreadyPlayed",
                 "CodeSubmissionLocked",
                 "CodePlayerMatchHasResult",
+                "CodeReplayNotAgreed",
                 "CodeInternal"
             ]
         },
@@ -4742,6 +4827,38 @@ const docTemplate = `{
                 }
             }
         },
+        "matches.ReplayRequestResponse": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "string",
+                    "format": "uuid"
+                },
+                "match_order": {
+                    "type": "integer",
+                    "example": 5
+                },
+                "player_id": {
+                    "type": "string",
+                    "format": "uuid"
+                },
+                "player_name": {
+                    "type": "string",
+                    "example": "Nguyen Van Tuan"
+                },
+                "status": {
+                    "type": "string",
+                    "enum": [
+                        "AGREED",
+                        "DECLINED"
+                    ],
+                    "example": "AGREED"
+                },
+                "updated_at": {
+                    "type": "string"
+                }
+            }
+        },
         "matches.ScorekeeperListResponse": {
             "type": "object",
             "properties": {
@@ -5167,6 +5284,13 @@ const docTemplate = `{
                         "HOME"
                     ]
                 },
+                "replay_requests": {
+                    "description": "Players who already played, asked to play a match again, with their answers, by match.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/matches.ReplayRequestResponse"
+                    }
+                },
                 "scheduled_at": {
                     "type": "string"
                 },
@@ -5235,6 +5359,20 @@ const docTemplate = `{
                         "AWAY"
                     ],
                     "example": "HOME"
+                }
+            }
+        },
+        "matches.UpsertReplayRequestRequest": {
+            "type": "object",
+            "properties": {
+                "is_agreed": {
+                    "description": "true when the player agrees to play twice, false when they decline. Required.",
+                    "type": "boolean",
+                    "example": true
+                },
+                "player_id": {
+                    "type": "string",
+                    "format": "uuid"
                 }
             }
         },

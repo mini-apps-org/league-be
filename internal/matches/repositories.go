@@ -84,6 +84,9 @@ type Repository interface {
 	GetSubmissionPlayerMatch(ctx context.Context, teamMatchID, teamID string, matchOrder int) (*SubmissionPlayerMatch, error)
 	ListSubmissionPointsByTeamID(ctx context.Context, teamMatchID, teamID string) (map[int]PlayerMatchPoints, error)
 	ResetPlayerMatchByMatchOrder(ctx context.Context, teamMatchID string, matchOrder int, resetByTeamID string) error
+	ListReplayRequestsByTeamMatchID(ctx context.Context, teamMatchID string) ([]ReplayRequest, error)
+	UpsertReplayRequest(ctx context.Context, teamMatchID string, params UpsertReplayRequestServiceParams) error
+	DeleteReplayRequestsByMatchOrder(ctx context.Context, teamMatchID string, matchOrder int) error
 	HasRosterUserByTeamMatchID(ctx context.Context, teamMatchID, userID string) (bool, error)
 	GetRosterTeamIDByTeamMatchID(ctx context.Context, teamMatchID, userID string, bypassRoster bool) (string, error)
 	GetUserByID(ctx context.Context, userID string) (*User, error)

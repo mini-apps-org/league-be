@@ -237,6 +237,8 @@ type TeamMatchDetail struct {
 	TeamMatch
 	PlayerMatches []PlayerMatch
 	ViewerSide    *MatchSide // nil when the caller is on neither roster
+	// The play day's replay answers, by match order.
+	ReplayRequests []ReplayRequest
 }
 
 // PutUpPlayerMatchServiceParams creates one player match from the put-up Confirm: both
@@ -309,8 +311,10 @@ type TeamMatchResponse struct {
 	ViewerSide *string `json:"viewer_side" enums:"HOME,AWAY"`
 	// The last player match reset back to put-up; null when none was.
 	LastReset *LastResetResponse `json:"last_reset"`
-	CreatedAt time.Time          `json:"created_at"`
-	UpdatedAt time.Time          `json:"updated_at"`
+	// Players who already played, asked to play a match again, with their answers, by match.
+	ReplayRequests []ReplayRequestResponse `json:"replay_requests"`
+	CreatedAt      time.Time               `json:"created_at"`
+	UpdatedAt      time.Time               `json:"updated_at"`
 }
 
 type PlayerMatchResponse struct {
@@ -390,6 +394,7 @@ func newTeamMatchResponse(detail TeamMatchDetail) TeamMatchResponse {
 		PutUpLockedByName: teamMatch.PutUpLockedByName,
 		PutUpLockedUntil:  teamMatch.PutUpLockedUntil,
 		PlayerMatches:     make([]PlayerMatchResponse, 0, len(detail.PlayerMatches)),
+		ReplayRequests:    make([]ReplayRequestResponse, 0, len(detail.ReplayRequests)),
 		CreatedAt:         teamMatch.CreatedAt,
 		UpdatedAt:         teamMatch.UpdatedAt,
 	}
@@ -410,6 +415,9 @@ func newTeamMatchResponse(detail TeamMatchDetail) TeamMatchResponse {
 			Side:       teamMatch.getSideByTeam(teamMatch.LastResetTeamID),
 			ResetAt:    *teamMatch.LastResetAt,
 		}
+	}
+	for _, request := range detail.ReplayRequests {
+		response.ReplayRequests = append(response.ReplayRequests, newReplayRequestResponse(request))
 	}
 
 	if order := teamMatch.PutUpOrder(); order != nil {

@@ -53,6 +53,7 @@ const (
 	CodePlayerAlreadyPlayed    ErrorCode = 409011
 	CodeSubmissionLocked       ErrorCode = 409012
 	CodePlayerMatchHasResult   ErrorCode = 409014
+	CodeReplayNotAgreed        ErrorCode = 409015
 
 	// 5xx
 	CodeInternal ErrorCode = 500001
@@ -92,6 +93,7 @@ var errorDetails = map[ErrorCode]errorDetail{
 	CodePlayerAlreadyPlayed:     {"PLAYER_ALREADY_PLAYED", "That player already played this play day, and the team still has a player who has not."},
 	CodeSubmissionLocked:        {"SUBMISSION_LOCKED", "Your team's results are locked and can no longer change."},
 	CodePlayerMatchHasResult:    {"PLAYER_MATCH_HAS_RESULT", "A result for this match has already been sent, so it can't be reset."},
+	CodeReplayNotAgreed:         {"REPLAY_NOT_AGREED", "A player who already played must agree before playing again."},
 
 	CodeInternal: {"INTERNAL", "Something went wrong. Please try again."},
 }

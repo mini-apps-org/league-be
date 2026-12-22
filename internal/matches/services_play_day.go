@@ -76,7 +76,10 @@ func (s *service) ResetPlayerMatch(ctx context.Context, userID, teamMatchID stri
 			return ErrResetNotAllowed
 		}
 
-		return s.repo.ResetPlayerMatchByMatchOrder(txCtx, teamMatchID, matchOrder, teamID)
+		if err := s.repo.ResetPlayerMatchByMatchOrder(txCtx, teamMatchID, matchOrder, teamID); err != nil {
+			return err
+		}
+		return s.repo.DeleteReplayRequestsByMatchOrder(txCtx, teamMatchID, matchOrder)
 	})
 	if err != nil {
 		return nil, handler.MapFeatureError(err, matchErrorMappings)
@@ -96,4 +99,83 @@ func canResetPlayerMatch(scorekeepers []Scorekeeper, matchOrder int, userID stri
 	}
 	holder := scorekeepers[index].ScorekeeperUserID
 	return holder == nil || *holder == userID
+}
+
+// UpsertReplayRequest records, from the put-up phone, whether a player who already played
+// agrees to play Match params.MatchOrder too. Only the put-up lock holder records it, only for
+// the match being put up, and only for a player whose team is short of players and who still
+// fits under the skill level cap. Each player has one answer per match: answering for another
+// player keeps the earlier answers, answering again for the same player replaces theirs.
+// Confirm accepts a player who already played only with an agreement for that match.
+func (s *service) UpsertReplayRequest(ctx context.Context, userID, teamMatchID string, params UpsertReplayRequestServiceParams) (*TeamMatchDetail, error) {
+	if err := checkMatchOrder(params.MatchOrder); err != nil {
+		return nil, err
+	}
+	if params.Status != ReplayRequestStatusAgreed && params.Status != ReplayRequestStatusDeclined {
+		return nil, handler.ErrorWithMessage(handler.CodeValidationFailed, "status must be AGREED or DECLINED", nil)
+	}
+	if _, err := s.getOpenPutUpTeamMatch(ctx, userID, teamMatchID); err != nil {
+		return nil, err
+	}
+
+	err := s.transactor.RunInTransaction(ctx, func(txCtx context.Context) error {
+		teamMatch, err := s.repo.LockTeamMatchByID(txCtx, teamMatchID)
+		if err != nil {
+			return err
+		}
+		if !teamMatch.isPutUpLockedBy(userID) {
+			return ErrPutUpLockNotHeld
+		}
+		playerMatches, err := s.repo.ListPlayerMatchesByTeamMatchID(txCtx, teamMatchID)
+		if err != nil {
+			return err
+		}
+
+		if err := checkPutUpMatchOrder(playerMatches, params.MatchOrder); err != nil {
+			return err
+		}
+		if err := s.checkReplayPlayer(txCtx, *teamMatch, params.PlayerID); err != nil {
+			return err
+		}
+
+		params.RequestedBy = userID
+		return s.repo.UpsertReplayRequest(txCtx, teamMatchID, params)
+	})
+	if err != nil {
+		return nil, handler.MapFeatureError(err, matchErrorMappings)
+	}
+
+	return s.GetTeamMatchByID(ctx, userID, teamMatchID)
+}
+
+// checkReplayPlayer allows playerID as a replay player: on either team's active roster, already
+// played this play day, the team short of players, and within the cap.
+func (s *service) checkReplayPlayer(ctx context.Context, teamMatch TeamMatch, playerID string) error {
+	for _, teamID := range []string{teamMatch.HomeTeamID, teamMatch.AwayTeamID} {
+		players, err := s.repo.ListPutUpRosterPlayersByTeamID(ctx, teamMatch.ID, teamID)
+		if err != nil {
+			return err
+		}
+		index := slices.IndexFunc(players, func(player PutUpRosterPlayer) bool {
+			return player.PlayerID == playerID
+		})
+		if index < 0 {
+			continue
+		}
+
+		skillLevelUsed, err := s.repo.GetPutUpSkillLevelUsedByTeamID(ctx, teamMatch.ID, teamID)
+		if err != nil {
+			return err
+		}
+		player := players[index]
+		if !player.hasPlayed() || !newPutUpCandidates(players, skillLevelUsed, int(teamMatch.SkillLevelCap)).IsShortOfPlayers {
+			return ErrReplayNotNeeded
+		}
+		if skillLevelUsed+int(player.SkillLevel) > int(teamMatch.SkillLevelCap) {
+			return handler.ErrorWithMessage(handler.CodeSkillLevelCapExceeded,
+				fmt.Sprintf("player_id would take the team past the skill level cap of %d", teamMatch.SkillLevelCap), nil)
+		}
+		return nil
+	}
+	return handler.ErrorWithMessage(handler.CodeValidationFailed, "player_id must be a player on either team's active roster", nil)
 }

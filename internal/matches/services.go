@@ -40,6 +40,7 @@ type Service interface {
 
 	GetSubmissionPlayerMatch(ctx context.Context, userID, teamMatchID string, matchOrder int) (*SubmissionPlayerMatch, error)
 	ResetPlayerMatch(ctx context.Context, userID, teamMatchID string, matchOrder int) (*TeamMatchDetail, error)
+	UpsertReplayRequest(ctx context.Context, userID, teamMatchID string, params UpsertReplayRequestServiceParams) (*TeamMatchDetail, error)
 }
 
 type service struct {
@@ -87,9 +88,15 @@ func (s *service) GetTeamMatchByID(ctx context.Context, userID, id string) (*Tea
 		}
 	}
 
+	replayRequests, err := s.repo.ListReplayRequestsByTeamMatchID(ctx, teamMatch.ID)
+	if err != nil {
+		return nil, err
+	}
+
 	detail := &TeamMatchDetail{
-		TeamMatch:     *teamMatch,
-		PlayerMatches: playerMatches,
+		TeamMatch:      *teamMatch,
+		PlayerMatches:  playerMatches,
+		ReplayRequests: replayRequests,
 	}
 	switch viewerTeamID {
 	case teamMatch.HomeTeamID:
@@ -342,7 +349,8 @@ type putUpPick struct {
 
 // checkPutUpPick applies the put-up rules to one pick, on the same roster and skill levels the
 // candidates list shows: the player is on the team's active roster, stays within the
-// division's cap, and has not played this play day unless the team is short of players.
+// division's cap, and has not played this play day unless the team is short of players. A player
+// who already played must also have agreed to replay this match.
 func (s *service) checkPutUpPick(ctx context.Context, teamMatch TeamMatch, pick putUpPick) error {
 	players, err := s.repo.ListPutUpRosterPlayersByTeamID(ctx, teamMatch.ID, pick.teamID)
 	if err != nil {
@@ -352,7 +360,24 @@ func (s *service) checkPutUpPick(ctx context.Context, teamMatch TeamMatch, pick 
 	if err != nil {
 		return err
 	}
-	return putUpPickError(players, skillLevelUsed, int(teamMatch.SkillLevelCap), pick.field, pick.playerID)
+	if err := putUpPickError(players, skillLevelUsed, int(teamMatch.SkillLevelCap), pick.field, pick.playerID); err != nil {
+		return err
+	}
+
+	hasPlayed := slices.ContainsFunc(players, func(player PutUpRosterPlayer) bool {
+		return player.PlayerID == pick.playerID && player.hasPlayed()
+	})
+	if !hasPlayed {
+		return nil
+	}
+	replayRequests, err := s.repo.ListReplayRequestsByTeamMatchID(ctx, teamMatch.ID)
+	if err != nil {
+		return err
+	}
+	if !isReplayAgreed(replayRequests, pick.matchOrder, pick.playerID) {
+		return ErrReplayNotAgreed
+	}
+	return nil
 }
 
 // putUpPickError is why playerID may not be put up next for a team with these players and

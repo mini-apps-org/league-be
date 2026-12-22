@@ -384,6 +384,26 @@ CREATE INDEX IF NOT EXISTS player_matches_home_player_id_idx
 CREATE INDEX IF NOT EXISTS player_matches_away_player_id_idx
 	ON player_matches (away_player_id);
 
+-- A player who already played tonight, asked to play Match match_order too because the team is
+-- short of players, and their answer. One row per player per match; the player match itself
+-- does not exist until the put-up Confirm.
+CREATE TABLE IF NOT EXISTS team_match_replay_requests (
+	id             UUID        PRIMARY KEY DEFAULT uuid_generate_v4(),
+	team_match_id  UUID        NOT NULL REFERENCES team_matches (id),
+	match_order    SMALLINT    NOT NULL CHECK (match_order BETWEEN 1 AND 5),
+	player_id      UUID        NOT NULL REFERENCES players (id),
+	-- PENDING, AGREED or DECLINED, validated by the API.
+	status         TEXT        NOT NULL DEFAULT 'PENDING',
+	requested_by   TEXT        REFERENCES users (id) ON DELETE SET NULL,
+	answered_at    TIMESTAMPTZ,
+	created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+	updated_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+
+	-- Asking the same player again for the same match reopens their row.
+	CONSTRAINT team_match_replay_requests_match_order_player_id_key
+		UNIQUE (team_match_id, match_order, player_id)
+);
+
 -- The official racks of one player match, copied from the verified team submission.
 CREATE TABLE IF NOT EXISTS player_matches_racks (
 	id               UUID        PRIMARY KEY DEFAULT uuid_generate_v4(),
