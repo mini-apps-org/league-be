@@ -16,6 +16,23 @@ const (
 	PlayerMatchOutcomeForfeitAway PlayerMatchOutcome = "FORFEIT_AWAY" // the away team forfeited
 )
 
+// forfeitOutcome is the outcome of a match the side forfeits.
+func forfeitOutcome(side MatchSide) PlayerMatchOutcome {
+	if side == MatchSideHome {
+		return PlayerMatchOutcomeForfeitHome
+	}
+	return PlayerMatchOutcomeForfeitAway
+}
+
+// forfeitPoints is what each team earns from a forfeited match: 2 to the team that fielded a
+// player, 0 to the one that could not.
+func forfeitPoints(forfeitingSide MatchSide) PlayerMatchPoints {
+	if forfeitingSide == MatchSideHome {
+		return PlayerMatchPoints{HomePoints: 0, AwayPoints: 2}
+	}
+	return PlayerMatchPoints{HomePoints: 2, AwayPoints: 0}
+}
+
 // rackOutcomes are the ways a rack ends, as the scorekeeper on the phone records them. The
 // first three are won by the player shooting, the last three lost by them.
 var rackOutcomes = []string{"MAKE_8", "BREAK_AND_RUN", "EIGHT_ON_BREAK", "EARLY_8", "SCRATCH_ON_8", "WRONG_POCKET_8"}
@@ -183,6 +200,20 @@ func newSubmissionPlayerMatchResponse(submission SubmissionPlayerMatch) Submissi
 	return response
 }
 
+// canForfeit is whether a team with these players can't field anyone for the match being put
+// up: no player who has not played fits under the cap, and every player who already played and
+// fits has declined to replay it. Nobody can be made to play twice, but a team may not forfeit
+// while someone who would agree has not been asked.
+func canForfeit(players []PutUpRosterPlayer, skillLevelUsed, skillLevelCap int, declinedPlayerIDs []string) bool {
+	if !newPutUpCandidates(players, skillLevelUsed, skillLevelCap).IsShortOfPlayers {
+		return false
+	}
+	return !slices.ContainsFunc(players, func(player PutUpRosterPlayer) bool {
+		fits := skillLevelUsed+int(player.SkillLevel) <= skillLevelCap
+		return player.hasPlayed() && fits && !slices.Contains(declinedPlayerIDs, player.PlayerID)
+	})
+}
+
 // ReplayRequestStatus is where one replay request is. The schema doesn't check it.
 type ReplayRequestStatus string
 
@@ -261,4 +292,19 @@ type UpsertReplayRequestRequest struct {
 	PlayerID string `json:"player_id" format:"uuid"`
 	// true when the player agrees to play twice, false when they decline. Required.
 	IsAgreed *bool `json:"is_agreed" example:"true"`
+}
+
+// ForfeitPlayerMatchServiceParams logs Match MatchOrder as forfeited by ForfeitingSide at
+// put-up, with the other side's put-up player credited with the win.
+type ForfeitPlayerMatchServiceParams struct {
+	MatchOrder     int
+	ForfeitingSide MatchSide
+	WinnerPlayerID string
+	FirstPutUpSide MatchSide // set by the service from the put-up order
+}
+
+type ForfeitPlayerMatchRequest struct {
+	ForfeitingSide string `json:"forfeiting_side" example:"AWAY" enums:"HOME,AWAY"`
+	// The other side's put-up player, credited with the win.
+	WinnerPlayerID string `json:"winner_player_id" format:"uuid"`
 }

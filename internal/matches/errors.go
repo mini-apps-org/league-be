@@ -31,6 +31,7 @@ var (
 	ErrTakeoverRequestNotFound = errors.New("matches: take-over request not found")
 
 	ErrSubmissionPlayerMatchNotFound = errors.New("matches: team has not sent this player match")
+	ErrForfeitNotAllowed             = errors.New("matches: team still has a player who has not played")
 	ErrPlayerMatchHasResult          = errors.New("matches: a team has sent this player match's result")
 	ErrResetNotAllowed               = errors.New("matches: only the match's scorekeeper can reset it")
 	ErrReplayNotAgreed               = errors.New("matches: replay player has not agreed")
@@ -59,6 +60,7 @@ var matchErrorMappings = []handler.ErrorMapping{
 	{Sentinel: ErrTakeoverNotReleased, Code: handler.CodeTakeoverNotPending, Message: "the scorekeeper has not released this match yet"},
 	{Sentinel: ErrTakeoverRequestNotFound, Code: handler.CodeNotFound, Message: "take-over request not found"},
 	{Sentinel: ErrSubmissionPlayerMatchNotFound, Code: handler.CodeNotFound, Message: "your team has not sent this match's result"},
+	{Sentinel: ErrForfeitNotAllowed, Code: handler.CodeForfeitNotAllowed},
 	{Sentinel: ErrPlayerMatchHasResult, Code: handler.CodePlayerMatchHasResult},
 	{Sentinel: ErrResetNotAllowed, Code: handler.CodePermissionDenied, Message: "only the scorekeeper of this match can reset it"},
 	{Sentinel: ErrReplayNotAgreed, Code: handler.CodeReplayNotAgreed},

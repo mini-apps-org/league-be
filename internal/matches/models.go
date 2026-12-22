@@ -57,12 +57,12 @@ func (m TeamMatch) getSideByTeam(teamID *string) *string {
 }
 
 // getTeamIDBySide is the team playing the side in this play day.
-// func (m TeamMatch) getTeamIDBySide(side MatchSide) string {
-// 	if side == MatchSideHome {
-// 		return m.HomeTeamID
-// 	}
-// 	return m.AwayTeamID
-// }
+func (m TeamMatch) getTeamIDBySide(side MatchSide) string {
+	if side == MatchSideHome {
+		return m.HomeTeamID
+	}
+	return m.AwayTeamID
+}
 
 // otherMatchSide is the side that is not side.
 func otherMatchSide(side MatchSide) MatchSide {

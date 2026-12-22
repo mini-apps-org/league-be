@@ -101,6 +101,92 @@ func canResetPlayerMatch(scorekeepers []Scorekeeper, matchOrder int, userID stri
 	return holder == nil || *holder == userID
 }
 
+// ForfeitPlayerMatch logs Match params.MatchOrder as forfeited at put-up by a team that cannot
+// field a player: the other side's put-up player is credited with the win, both teams'
+// submissions get the result at once (2 points to the winner, 0 to the forfeiting team) and the
+// play day moves on. The caller holds the put-up lock, as for a Confirm; the forfeiting team must
+// be short of players with every replay player who fits having declined (canForfeit), and the
+// winner's pick passes the put-up rules.
+func (s *service) ForfeitPlayerMatch(ctx context.Context, userID, teamMatchID string, params ForfeitPlayerMatchServiceParams) (*PlayerMatch, error) {
+	if err := checkMatchOrder(params.MatchOrder); err != nil {
+		return nil, err
+	}
+	if !slices.Contains(matchSides, params.ForfeitingSide) {
+		return nil, handler.ErrorWithMessage(handler.CodeValidationFailed, "forfeiting_side must be HOME or AWAY", nil)
+	}
+	if _, err := s.getOpenPutUpTeamMatch(ctx, userID, teamMatchID); err != nil {
+		return nil, err
+	}
+
+	err := s.transactor.RunInTransaction(ctx, func(txCtx context.Context) error {
+		teamMatch, err := s.repo.LockTeamMatchByID(txCtx, teamMatchID)
+		if err != nil {
+			return err
+		}
+		if !teamMatch.isPutUpLockedBy(userID) {
+			return ErrPutUpLockNotHeld
+		}
+		playerMatches, err := s.repo.ListPlayerMatchesByTeamMatchID(txCtx, teamMatchID)
+		if err != nil {
+			return err
+		}
+		if err := checkPutUpMatchOrder(playerMatches, params.MatchOrder); err != nil {
+			return err
+		}
+
+		forfeitingTeamID := teamMatch.getTeamIDBySide(params.ForfeitingSide)
+		players, err := s.repo.ListPutUpRosterPlayersByTeamID(txCtx, teamMatchID, forfeitingTeamID)
+		if err != nil {
+			return err
+		}
+		skillLevelUsed, err := s.repo.GetPutUpSkillLevelUsedByTeamID(txCtx, teamMatchID, forfeitingTeamID)
+		if err != nil {
+			return err
+		}
+		replayRequests, err := s.repo.ListReplayRequestsByTeamMatchID(txCtx, teamMatchID)
+		if err != nil {
+			return err
+		}
+		declined := declinedReplayPlayerIDs(replayRequests, params.MatchOrder)
+		if !canForfeit(players, skillLevelUsed, int(teamMatch.SkillLevelCap), declined) {
+			return ErrForfeitNotAllowed
+		}
+
+		winnerTeamID := teamMatch.getTeamIDBySide(otherMatchSide(params.ForfeitingSide))
+		winnerPick := putUpPick{teamID: winnerTeamID, field: "winner_player_id", playerID: params.WinnerPlayerID, matchOrder: params.MatchOrder}
+		if err := s.checkPutUpPick(txCtx, *teamMatch, winnerPick); err != nil {
+			return err
+		}
+
+		params.FirstPutUpSide = teamMatch.PutUpOrder()[params.MatchOrder-1]
+		if err := s.repo.CreateForfeitPlayerMatch(txCtx, teamMatchID, params); err != nil {
+			return err
+		}
+		for _, teamID := range []string{teamMatch.HomeTeamID, teamMatch.AwayTeamID} {
+			submissionPlayerMatchID, err := s.repo.UpsertSubmissionPlayerMatch(txCtx, teamMatchID, SubmitPlayerMatchResultServiceParams{
+				TeamID:     teamID,
+				MatchOrder: params.MatchOrder,
+				Outcome:    forfeitOutcome(params.ForfeitingSide),
+				Points:     forfeitPoints(params.ForfeitingSide),
+				EnteredBy:  userID,
+			})
+			if err != nil {
+				return err
+			}
+			if err := s.repo.ReplaceSubmissionRacks(txCtx, submissionPlayerMatchID, nil); err != nil {
+				return err
+			}
+		}
+		return s.repo.DeleteTeamMatchPutUpLock(txCtx, teamMatchID, userID)
+	})
+	if err != nil {
+		return nil, handler.MapFeatureError(err, matchErrorMappings)
+	}
+
+	playerMatch, err := s.repo.GetPlayerMatchByMatchOrder(ctx, teamMatchID, params.MatchOrder)
+	return playerMatch, handler.MapFeatureError(err, matchErrorMappings)
+}
+
 // UpsertReplayRequest records, from the put-up phone, whether a player who already played
 // agrees to play Match params.MatchOrder too. Only the put-up lock holder records it, only for
 // the match being put up, and only for a player whose team is short of players and who still

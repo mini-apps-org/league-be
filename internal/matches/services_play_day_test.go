@@ -40,6 +40,30 @@ func TestCheckRackResults(t *testing.T) {
 	}
 }
 
+func TestCanForfeit(t *testing.T) {
+	// SL used 18 of 23: "a" (5) and "b" (4) played and fit, "c" (6) played and does not.
+	players := []PutUpRosterPlayer{rosterPlayer("a", 5, 1), rosterPlayer("b", 4, 2), rosterPlayer("c", 6, 3)}
+	tests := []struct {
+		name     string
+		players  []PutUpRosterPlayer
+		declined []string
+		want     bool
+	}{
+		{"a fresh player fits", append([]PutUpRosterPlayer{rosterPlayer("d", 3)}, players...), []string{"a", "b"}, false},
+		{"replay players not asked yet", players, nil, false},
+		{"one of two replay players declined", players, []string{"a"}, false},
+		{"every replay player who fits declined", players, []string{"a", "b"}, true},
+		{"nobody fits under the cap", []PutUpRosterPlayer{rosterPlayer("c", 6, 3)}, nil, true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := canForfeit(tt.players, 18, 23, tt.declined); got != tt.want {
+				t.Fatalf("canForfeit = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
 func TestCanResetPlayerMatch(t *testing.T) {
 	other := "user-2"
 	scorekeepers := []Scorekeeper{
@@ -61,6 +85,33 @@ func TestCanResetPlayerMatch(t *testing.T) {
 			t.Errorf("canResetPlayerMatch(match %d) = %v, want %v", tt.matchOrder, got, tt.want)
 		}
 	}
+}
+
+func TestForfeitPlayerMatch(t *testing.T) {
+	t.Run("a team that still has a fresh player cannot forfeit", func(t *testing.T) {
+		repo := &fakeRepository{
+			teamMatch:     openPutUpTeamMatch(testUserID),
+			isOnRoster:    true,
+			rosterPlayers: []PutUpRosterPlayer{rosterPlayer("a", 5)},
+			playerMatches: putUpPlayerMatches(1),
+		}
+		svc := NewService(repo, grantedPermissions{"match.update"}, fakeTransactor{}, testLogger)
+
+		_, err := svc.ForfeitPlayerMatch(context.Background(), testUserID, testTeamMatchID, ForfeitPlayerMatchServiceParams{
+			MatchOrder: 2, ForfeitingSide: MatchSideAway, WinnerPlayerID: "a",
+		})
+		wantAPIError(t, err, handler.CodeForfeitNotAllowed, "still has a player")
+	})
+
+	t.Run("refused without the put-up lock", func(t *testing.T) {
+		repo := &fakeRepository{teamMatch: openPutUpTeamMatch("someone-else"), isOnRoster: true}
+		svc := NewService(repo, grantedPermissions{"match.update"}, fakeTransactor{}, testLogger)
+
+		_, err := svc.ForfeitPlayerMatch(context.Background(), testUserID, testTeamMatchID, ForfeitPlayerMatchServiceParams{
+			MatchOrder: 1, ForfeitingSide: MatchSideAway, WinnerPlayerID: "a",
+		})
+		wantAPIError(t, err, handler.CodePutUpLockNotHeld, "")
+	})
 }
 
 func TestPutUpPlayerMatchReplayPlayer(t *testing.T) {

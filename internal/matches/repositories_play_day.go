@@ -7,6 +7,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/nguyentanvinh/league-be/internal/platform/handler"
 	"github.com/nguyentanvinh/league-be/internal/platform/handler/repo"
 )
 
@@ -173,6 +174,41 @@ WHERE id = $1`
 	}
 	if _, err := r.conn(ctx).Exec(ctx, query, args...); err != nil {
 		return fmt.Errorf("matches: note reset of player match %d in team match %s: %w", matchOrder, teamMatchID, err)
+	}
+	return nil
+}
+
+// CreateForfeitPlayerMatch saves Match params.MatchOrder as forfeited at put-up: only the
+// winning side's player, with their skill level, and no races. The unique
+// (team_match_id, match_order) key makes a second save fail.
+func (r *repository) CreateForfeitPlayerMatch(ctx context.Context, teamMatchID string, params ForfeitPlayerMatchServiceParams) error {
+	const query = `
+INSERT INTO player_matches (team_match_id, match_order, first_put_up_side, status, outcome,
+                            home_player_id, home_skill_level, away_player_id, away_skill_level)
+SELECT $1, $2, $3, 'IN_PROGRESS', $4,
+       CASE WHEN $5 = 'AWAY' THEN players.id END, CASE WHEN $5 = 'AWAY' THEN players.skill_level END,
+       CASE WHEN $5 = 'HOME' THEN players.id END, CASE WHEN $5 = 'HOME' THEN players.skill_level END
+FROM players
+WHERE players.id = $6`
+	args := []any{
+		teamMatchID,                           // $1 team_match_id
+		params.MatchOrder,                     // $2 match_order
+		params.FirstPutUpSide,                 // $3 first_put_up_side
+		forfeitOutcome(params.ForfeitingSide), // $4 outcome
+		string(params.ForfeitingSide),         // $5 the side with no player
+		params.WinnerPlayerID,                 // $6 the winning side's player
+	}
+
+	tag, err := r.conn(ctx).Exec(ctx, query, args...)
+	if sentinel := handler.ConstraintError(err, playerMatchConstraintErrors); sentinel != nil {
+		return sentinel
+	}
+	if err != nil {
+		return fmt.Errorf("matches: create forfeit player match %d of team match %s: %w", params.MatchOrder, teamMatchID, err)
+	}
+	if tag.RowsAffected() == 0 {
+		return fmt.Errorf("matches: create forfeit player match %d of team match %s: %w", params.MatchOrder, teamMatchID,
+			errors.New("the winning player is missing"))
 	}
 	return nil
 }

@@ -870,6 +870,7 @@ roster as the built submission route does, so no path carries a `{teamId}`.
 | `PUT /team-matches/{id}/submission/player-matches/{match_order}` | The match's scorekeeper for the caller's team | `home_games`, `away_games`, `total_innings`, `home_innings`, `away_innings`, `home_def_shots`, `away_def_shots`, `scorekeeper_version`, optional `lag_winner_side` and `racks[]` | 200 + the player match | 400 result does not fit the races, racks do not add up to the games, or no `scorekeeper_version`, 403, 404 not put up, `409003` nobody holds it, `409004` stale version, `409012` locked |
 | `GET /team-matches/{id}/submission/player-matches/{match_order}` | Team roster | — | 200: the team's sent version with `lag_winner_side` and `racks[]` | 403, 404 not sent |
 | `PUT …/player-matches/{match_order}/reset` | The team's scorekeeper of the match (anyone on the team while unclaimed) | — | 200 + the team match, the match and its replay requests gone, `last_reset` set | 403, 404, `409014` a team has sent its result |
+| `PUT …/player-matches/{match_order}/forfeit` | The put-up lock holder | `forfeiting_side`, `winner_player_id` | 200 + the player match, `outcome` `FORFEIT_HOME`/`FORFEIT_AWAY`, both submissions written (2–0 points) | 400, 403, 404, `409008`, `409009`, `409010`, `409011`, `409013` the team still has a fresh player or an unasked replay player |
 | `PUT …/player-matches/{match_order}/replay-request` | The put-up lock holder | `player_id`, `is_agreed` | 200 + the team match, the player's answer upserted in `replay_requests` (`AGREED`/`DECLINED`) | 400 not on a roster, 403, 404, `409008`, `409010`, 409 player has not played or team not short |
 | `PUT …/submission` | Team captain | sportsmanship rating (see Open questions) | 200 + comparison once both are in | 409 matches missing, 409 locked |
 | `GET /team-matches/{id}/submissions` | Both teams, admin | — | 200 both submissions + differing match numbers | 404 |
@@ -1100,7 +1101,7 @@ today, plus:
 | Requester taps Cancel | `PATCH` `CANCEL` | Back to view-only |
 | Any write gets `409004` | `GET …/scorekeepers` | View-only; keep the local draft as unsent racks |
 
-### Reset and replay player
+### Reset, forfeit and replay player
 
 Added 2026-12-21 for the scorekeeping screens (walkthrough steps 9–11).
 
@@ -1109,6 +1110,13 @@ Added 2026-12-21 for the scorekeeping screens (walkthrough steps 9–11).
   requests) before either team has sent a result; both players go back to the pool and the
   match is put up again. `team_matches.last_reset_*` records which match and which team, so
   the other phone can say "{team} reset Match N" and drop its draft.
+- **Forfeit.** A team short of players with no one able or willing to replay records a
+  forfeit from the put-up phone. The player match is created with only the winning side's
+  player and `outcome` `FORFEIT_HOME` or `FORFEIT_AWAY` (the side that forfeited), and both
+  teams' submissions get it at once with 2 points to the winner and 0 to the forfeiting team,
+  so the next put-up opens. Refused (`409013`) while the forfeiting team still has a player who
+  has not played within the cap, or a player who already played, fits, and has not declined
+  (a `DECLINED` row in `team_match_replay_requests` for that match).
 - **Replay player.** `team_match_replay_requests`: one row per player per match (the player
   match does not exist until Confirm, so the row hangs off the team match and the match order).
   The put-up phone picks a player who already played (team short, within the cap), asks them in

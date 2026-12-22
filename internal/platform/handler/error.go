@@ -52,6 +52,7 @@ const (
 	CodeSkillLevelCapExceeded  ErrorCode = 409010
 	CodePlayerAlreadyPlayed    ErrorCode = 409011
 	CodeSubmissionLocked       ErrorCode = 409012
+	CodeForfeitNotAllowed      ErrorCode = 409013
 	CodePlayerMatchHasResult   ErrorCode = 409014
 	CodeReplayNotAgreed        ErrorCode = 409015
 
@@ -92,6 +93,7 @@ var errorDetails = map[ErrorCode]errorDetail{
 	CodeSkillLevelCapExceeded:   {"SKILL_LEVEL_CAP_EXCEEDED", "That player would take the team past the skill level cap."},
 	CodePlayerAlreadyPlayed:     {"PLAYER_ALREADY_PLAYED", "That player already played this play day, and the team still has a player who has not."},
 	CodeSubmissionLocked:        {"SUBMISSION_LOCKED", "Your team's results are locked and can no longer change."},
+	CodeForfeitNotAllowed:       {"FORFEIT_NOT_ALLOWED", "The team still has a player who can play this match."},
 	CodePlayerMatchHasResult:    {"PLAYER_MATCH_HAS_RESULT", "A result for this match has already been sent, so it can't be reset."},
 	CodeReplayNotAgreed:         {"REPLAY_NOT_AGREED", "A player who already played must agree before playing again."},
 

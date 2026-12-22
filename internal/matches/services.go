@@ -40,6 +40,7 @@ type Service interface {
 
 	GetSubmissionPlayerMatch(ctx context.Context, userID, teamMatchID string, matchOrder int) (*SubmissionPlayerMatch, error)
 	ResetPlayerMatch(ctx context.Context, userID, teamMatchID string, matchOrder int) (*TeamMatchDetail, error)
+	ForfeitPlayerMatch(ctx context.Context, userID, teamMatchID string, params ForfeitPlayerMatchServiceParams) (*PlayerMatch, error)
 	UpsertReplayRequest(ctx context.Context, userID, teamMatchID string, params UpsertReplayRequestServiceParams) (*TeamMatchDetail, error)
 }
 
@@ -50,6 +51,7 @@ type service struct {
 	logger           *slog.Logger
 }
 
+// TODO vincent: Will refactor this file later
 func NewService(repo Repository, permissionReader PermissionReader, transactor db.Transactor, logger *slog.Logger) Service {
 	return &service{
 		repo:             repo,

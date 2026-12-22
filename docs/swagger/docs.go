@@ -1840,6 +1840,89 @@ const docTemplate = `{
                 }
             }
         },
+        "/team-matches/{id}/player-matches/{match_order}/forfeit": {
+            "put": {
+                "security": [
+                    {
+                        "CSRFToken": []
+                    }
+                ],
+                "description": "A team that cannot field a player forfeits Match ` + "`" + `match_order` + "`" + `: the match is logged at once with ` + "`" + `outcome` + "`" + ` ` + "`" + `FORFEIT_HOME` + "`" + ` or ` + "`" + `FORFEIT_AWAY` + "`" + `, the other side's put-up player is credited with the win, and both teams' submissions get it (2 points to the winning team, 0 to the forfeiting one), so the play day moves on. Like a Confirm, the caller holds the put-up lock and the match is next in order. The forfeiting team must be short of players (` + "`" + `is_short_of_players` + "`" + `), and the winner passes the put-up rules. Releases the lock.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "team-matches"
+                ],
+                "summary": "Forfeit a player match at put-up",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "team match id (uuid)",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "1 to 5",
+                        "name": "match_order",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "who forfeits, and the other side's player",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/matches.ForfeitPlayerMatchRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-matches_PlayerMatchResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "400001 VALIDATION_FAILED",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "401001 SESSION_COOKIE_ABSENT | 401002 SESSION_INVALID",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "403001 CSRF_COOKIE_ABSENT | 403002 CSRF_TOKEN_MISMATCH | 403005 PERMISSION_DENIED",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "404001 NOT_FOUND",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "409001 CONFLICT (already put up, out of order, put-up not open) | 409008 PUT_UP_LOCK_NOT_HELD | 409009 PREVIOUS_RESULTS_MISSING | 409010 SKILL_LEVEL_CAP_EXCEEDED | 409011 PLAYER_ALREADY_PLAYED | 409012 SUBMISSION_LOCKED | 409013 FORFEIT_NOT_ALLOWED | 409015 REPLAY_NOT_AGREED",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/team-matches/{id}/player-matches/{match_order}/put-up": {
             "put": {
                 "security": [
@@ -1930,7 +2013,7 @@ const docTemplate = `{
                         "CSRFToken": []
                     }
                 ],
-                "description": "When a team is short of players, the put-up phone picks a player who already played this play day and records, there and then, whether they agree to play Match ` + "`" + `match_order` + "`" + ` too (` + "`" + `is_agreed` + "`" + ` true) or decline (false). The answer is upserted: one row per player per match in ` + "`" + `replay_requests` + "`" + `, so answers for other players stay and answering again for the same player replaces theirs. Confirm accepts a player who already played only with an agreement for that match. The caller holds the put-up lock; the player must still fit under the skill level cap.",
+                "description": "When a team is short of players, the put-up phone picks a player who already played this play day and records, there and then, whether they agree to play Match ` + "`" + `match_order` + "`" + ` too (` + "`" + `is_agreed` + "`" + ` true) or decline (false). The answer is upserted: one row per player per match in ` + "`" + `replay_requests` + "`" + `, so answers for other players stay and answering again for the same player replaces theirs. Confirm accepts a player who already played only with an agreement for that match; once every replay player who fits under the cap has declined, the team may forfeit. The caller holds the put-up lock; the player must still fit under the skill level cap.",
                 "consumes": [
                     "application/json"
                 ],
@@ -4009,6 +4092,7 @@ const docTemplate = `{
                 409010,
                 409011,
                 409012,
+                409013,
                 409014,
                 409015,
                 500001
@@ -4034,6 +4118,7 @@ const docTemplate = `{
                 "CodeSkillLevelCapExceeded",
                 "CodePlayerAlreadyPlayed",
                 "CodeSubmissionLocked",
+                "CodeForfeitNotAllowed",
                 "CodePlayerMatchHasResult",
                 "CodeReplayNotAgreed",
                 "CodeInternal"
@@ -4610,6 +4695,24 @@ const docTemplate = `{
                             "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.Metadata"
                         }
                     ]
+                }
+            }
+        },
+        "matches.ForfeitPlayerMatchRequest": {
+            "type": "object",
+            "properties": {
+                "forfeiting_side": {
+                    "type": "string",
+                    "enum": [
+                        "HOME",
+                        "AWAY"
+                    ],
+                    "example": "AWAY"
+                },
+                "winner_player_id": {
+                    "description": "The other side's put-up player, credited with the win.",
+                    "type": "string",
+                    "format": "uuid"
                 }
             }
         },
