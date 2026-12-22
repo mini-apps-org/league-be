@@ -18,7 +18,7 @@ var (
 	ErrPutUpLockNotHeld        = errors.New("matches: put-up lock not held")
 	ErrPlayerMatchAlreadyPutUp = errors.New("matches: player match already put up")
 	ErrPutUpOutOfOrder         = errors.New("matches: earlier player match not put up")
-	ErrPreviousResultsMissing  = errors.New("matches: earlier player match not submitted by either team")
+	ErrPreviousResultsMissing  = errors.New("matches: earlier player match not submitted by both teams")
 	ErrPlayerMatchNotPutUp     = errors.New("matches: player match has no races")
 	ErrSubmissionLocked        = errors.New("matches: team submission locked")
 

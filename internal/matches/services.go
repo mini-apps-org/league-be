@@ -297,8 +297,7 @@ func (s *service) getOpenPutUpTeamMatch(ctx context.Context, userID, id string) 
 }
 
 // checkPutUpMatchOrder allows Match matchOrder only when it is not put up yet and every
-// earlier match is put up and has at least one team's result: a night is put up one match at
-// a time.
+// earlier match is put up and has both teams' results: a play day is put up one match at a time.
 func checkPutUpMatchOrder(playerMatches []PlayerMatch, matchOrder int) error {
 	playerMatchByOrder := make(map[int]PlayerMatch, len(playerMatches))
 	for _, playerMatch := range playerMatches {
@@ -312,7 +311,7 @@ func checkPutUpMatchOrder(playerMatches []PlayerMatch, matchOrder int) error {
 		if !ok {
 			return ErrPutUpOutOfOrder
 		}
-		if !playerMatch.isSubmittedByEitherTeam() {
+		if !playerMatch.isSubmittedByBothTeams() {
 			return ErrPreviousResultsMissing
 		}
 	}
