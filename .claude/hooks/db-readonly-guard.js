@@ -18,7 +18,7 @@
  */
 
 // Build a case-insensitive regex from pieces (keeps long patterns readable).
-const rx = (parts, flags = "i") => new RegExp(parts.join(""), flags);
+const rx = (parts, flags = 'i') => new RegExp(parts.join(''), flags);
 
 // ------------------------------------------------------------------ config --
 // CLI clients that talk to a database.
@@ -43,6 +43,10 @@ const WRITE_TOOLS = rx([
   String.raw`migrate|dbmate|atlas)\s+\S*(?:migrat|up|down|push|apply|reset|`,
   String.raw`seed|drop|update|run)\S*|`,
   String.raw`supabase\s+db\s+(?:push|reset)|`,
+  // league-be's Makefile runs the migrations and the seed through psql -f, so the command
+  // itself never names psql.
+  String.raw`make\s+(?:\S+\s+)*(?:migrate|seed)\b|`,
+  String.raw`createdb|dropdb|`,
   String.raw`redis-cli\s+(?:.*\s)?(?:flushall|flushdb)`,
   String.raw`)`,
 ]);
@@ -93,6 +97,12 @@ const REDIS_WRITE = rx([
 const SCRIPT_FILE_FLAG = /\s-f\s/;
 const SCRIPT_FILE = /(?:\s--file[=\s]|<\s*\S+\.(?:sql|js)\b|\s\S+\.(?:sql|js)\b)/i;
 
+// A pipe into a DB client, allowing `VAR=value` prefixes before it.
+const PIPED_INTO_CLIENT = rx([
+  String.raw`\|\s*(?:\S+=\S+\s+)*(?:psql|mysql|mariadb|sqlite3|duckdb|mongosh|mongo|`,
+  String.raw`sqlcmd|clickhouse-client|cockroach|cqlsh|snowsql)(?=\s|$)`,
+]);
+
 // MCP servers treated as databases (matched against the server part of
 // mcp__<server>__<tool>). Whole name parts only, so `feedback` is not `db`.
 // Add your own server names here.
@@ -118,8 +128,8 @@ const MCP_WRITE_TOOL = rx([
  * like --eval / --command look the same and stripping them would hide SQL.
  */
 function stripSqlNoise(text, lineComments = true) {
-  text = text.replace(/\/\*[\s\S]*?\*\//g, " ");
-  if (lineComments) text = text.replace(/--[^\n]*/g, " ");
+  text = text.replace(/\/\*[\s\S]*?\*\//g, ' ');
+  if (lineComments) text = text.replace(/--[^\n]*/g, ' ');
   text = text.replace(/'(?:[^'\\]|\\.|'')*'/g, "''");
   return text;
 }
@@ -129,8 +139,8 @@ class Denied extends Error {}
 function deny(reason) {
   throw new Denied(
     `Database is READ-ONLY for Claude: ${reason}. ` +
-      "Only SELECT/SHOW/DESCRIBE/EXPLAIN-style reads are allowed. " +
-      "Ask the user to run write operations themselves."
+      'Only SELECT/SHOW/DESCRIBE/EXPLAIN-style reads are allowed. ' +
+      'Ask the user to run write operations themselves.',
   );
 }
 
@@ -159,25 +169,34 @@ function checkBash(command) {
   if (SCRIPT_FILE_FLAG.test(fromClient) || SCRIPT_FILE.test(fromClient)) {
     deny(
       "running a SQL/script file through a DB client can't be verified as " +
-        "read-only; pass the query inline with -c/-e"
+        'read-only; pass the query inline with -c/-e',
     );
   }
 
-  checkText(command, "Bash command", false);
+  // Piping into a client feeds it SQL the command does not show (`pg_dump a | psql b`,
+  // `cat x.sql | psql`).
+  if (PIPED_INTO_CLIENT.test(command)) {
+    deny(
+      "piping into a DB client can't be verified as read-only; " +
+        'pass the query inline with -c/-e',
+    );
+  }
+
+  checkText(command, 'Bash command', false);
 }
 
 function* collectStrings(value) {
-  if (typeof value === "string") yield value;
+  if (typeof value === 'string') yield value;
   else if (Array.isArray(value)) for (const v of value) yield* collectStrings(v);
-  else if (value && typeof value === "object")
+  else if (value && typeof value === 'object')
     for (const v of Object.values(value)) yield* collectStrings(v);
 }
 
 function checkMcp(toolName, toolInput) {
-  const parts = toolName.split("__");
+  const parts = toolName.split('__');
   if (parts.length < 3) return;
   const server = parts[1];
-  const tool = parts.slice(2).join("__");
+  const tool = parts.slice(2).join('__');
   if (!MCP_DB_SERVER.test(server)) return;
   if (MCP_WRITE_TOOL.test(tool)) {
     deny(`MCP tool '${tool}' on server '${server}' performs writes`);
@@ -188,16 +207,16 @@ function checkMcp(toolName, toolInput) {
 }
 
 function evaluate(data) {
-  const toolName = data.tool_name || "";
+  const toolName = data.tool_name || '';
   const toolInput = data.tool_input || {};
-  if (toolName === "Bash") checkBash(toolInput.command || "");
-  else if (toolName.startsWith("mcp__")) checkMcp(toolName, toolInput);
+  if (toolName === 'Bash') checkBash(toolInput.command || '');
+  else if (toolName.startsWith('mcp__')) checkMcp(toolName, toolInput);
 }
 
-let raw = "";
-process.stdin.setEncoding("utf8");
-process.stdin.on("data", (chunk) => (raw += chunk));
-process.stdin.on("end", () => {
+let raw = '';
+process.stdin.setEncoding('utf8');
+process.stdin.on('data', (chunk) => (raw += chunk));
+process.stdin.on('end', () => {
   let data;
   try {
     data = JSON.parse(raw);
@@ -212,11 +231,11 @@ process.stdin.on("end", () => {
     process.stdout.write(
       JSON.stringify({
         hookSpecificOutput: {
-          hookEventName: "PreToolUse",
-          permissionDecision: "deny",
+          hookEventName: 'PreToolUse',
+          permissionDecision: 'deny',
           permissionDecisionReason: err.message,
         },
-      }) + "\n"
+      }) + '\n',
     );
   }
   process.exit(0); // no output = no decision -> normal permission flow
