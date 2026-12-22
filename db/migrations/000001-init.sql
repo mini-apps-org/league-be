@@ -323,6 +323,10 @@ CREATE TABLE IF NOT EXISTS team_matches (
 	-- The put-up lease: who is putting up on their phone, until when. Free once it runs out.
 	put_up_locked_by     TEXT        REFERENCES users (id) ON DELETE SET NULL,
 	put_up_locked_until  TIMESTAMPTZ,
+	-- The last player match reset back to put-up, so the other team's phone can say who did.
+	last_reset_match_order  SMALLINT    CHECK (last_reset_match_order BETWEEN 1 AND 5),
+	last_reset_team_id      UUID        REFERENCES teams (id),
+	last_reset_at           TIMESTAMPTZ,
 	created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
 	updated_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
 
@@ -366,6 +370,8 @@ CREATE TABLE IF NOT EXISTS player_matches (
 	away_points       SMALLINT    NOT NULL DEFAULT 0,
 	-- IN_PROGRESS (created by the put-up Confirm) or PUBLISHED, validated by the API.
 	status            TEXT        NOT NULL DEFAULT 'IN_PROGRESS',
+	-- PLAYED, FORFEIT_HOME or FORFEIT_AWAY (that team forfeited), validated by the API.
+	outcome           TEXT        NOT NULL DEFAULT 'PLAYED',
 	entered_by        TEXT        REFERENCES users (id),
 	updated_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
 
@@ -385,6 +391,8 @@ CREATE TABLE IF NOT EXISTS player_matches_racks (
 	rack_no          SMALLINT    NOT NULL CHECK (rack_no > 0),
 	breaker_side     TEXT        NOT NULL CHECK (breaker_side IN ('HOME', 'AWAY')),
 	winner_side      TEXT        NOT NULL CHECK (winner_side IN ('HOME', 'AWAY')),
+	-- How the rack ended (MAKE_8, BREAK_AND_RUN, …), validated by the API.
+	outcome          TEXT,
 	total_innings    SMALLINT    NOT NULL DEFAULT 0 CHECK (total_innings >= 0),
 	home_innings     SMALLINT    NOT NULL DEFAULT 0 CHECK (home_innings >= 0),
 	away_innings     SMALLINT    NOT NULL DEFAULT 0 CHECK (away_innings >= 0),
@@ -493,6 +501,7 @@ CREATE TABLE IF NOT EXISTS team_match_submission_player_matches_racks (
 	rack_no                                SMALLINT  NOT NULL CHECK (rack_no > 0),
 	breaker_side                           TEXT      NOT NULL CHECK (breaker_side IN ('HOME', 'AWAY')),
 	winner_side                            TEXT      NOT NULL CHECK (winner_side IN ('HOME', 'AWAY')),
+	outcome                                TEXT,
 	total_innings                          SMALLINT  NOT NULL DEFAULT 0 CHECK (total_innings >= 0),
 	home_innings                           SMALLINT  NOT NULL DEFAULT 0 CHECK (home_innings >= 0),
 	away_innings                           SMALLINT  NOT NULL DEFAULT 0 CHECK (away_innings >= 0),

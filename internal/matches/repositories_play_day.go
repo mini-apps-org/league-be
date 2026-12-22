@@ -1,0 +1,178 @@
+package matches
+
+import (
+	"context"
+	"errors"
+	"fmt"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/nguyentanvinh/league-be/internal/platform/handler/repo"
+)
+
+// ReplaceSubmissionRacks swaps the racks of one team's sent player match for racks: sending
+// a result again replaces its racks with it.
+func (r *repository) ReplaceSubmissionRacks(ctx context.Context, submissionPlayerMatchID string, racks []RackResult) error {
+	const deleteQuery = `
+DELETE FROM team_match_submission_player_matches_racks
+WHERE team_match_submission_player_match_id = $1`
+	deleteArgs := []any{
+		submissionPlayerMatchID, // $1 team_match_submission_player_match_id
+	}
+	if _, err := r.conn(ctx).Exec(ctx, deleteQuery, deleteArgs...); err != nil {
+		return fmt.Errorf("matches: delete racks of submission player match %s: %w", submissionPlayerMatchID, err)
+	}
+
+	const insertQuery = `
+INSERT INTO team_match_submission_player_matches_racks (
+    team_match_submission_player_match_id, rack_no, breaker_side, winner_side, outcome,
+    total_innings, home_innings, away_innings, home_def_shots, away_def_shots)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`
+	for _, rack := range racks {
+		args := []any{
+			submissionPlayerMatchID, // $1 team_match_submission_player_match_id
+			rack.RackNo,             // $2 rack_no
+			rack.BreakerSide,        // $3 breaker_side
+			rack.WinnerSide,         // $4 winner_side
+			rack.Outcome,            // $5 outcome
+			rack.TotalInnings,       // $6 total_innings
+			rack.HomeInnings,        // $7 home_innings
+			rack.AwayInnings,        // $8 away_innings
+			rack.HomeDefShots,       // $9 home_def_shots
+			rack.AwayDefShots,       // $10 away_def_shots
+		}
+		if _, err := r.conn(ctx).Exec(ctx, insertQuery, args...); err != nil {
+			return fmt.Errorf("matches: insert rack %d of submission player match %s: %w", rack.RackNo, submissionPlayerMatchID, err)
+		}
+	}
+	return nil
+}
+
+// GetSubmissionPlayerMatch is the team's sent version of Match matchOrder with its racks.
+// ErrSubmissionPlayerMatchNotFound while the team has not sent it.
+func (r *repository) GetSubmissionPlayerMatch(ctx context.Context, teamMatchID, teamID string, matchOrder int) (*SubmissionPlayerMatch, error) {
+	const query = `
+SELECT team_match_submission_player_matches.id, team_match_submission_player_matches.match_order,
+       team_match_submission_player_matches.outcome, team_match_submission_player_matches.lag_winner_side,
+       team_match_submission_player_matches.home_games, team_match_submission_player_matches.away_games,
+       team_match_submission_player_matches.total_innings,
+       team_match_submission_player_matches.home_innings, team_match_submission_player_matches.away_innings,
+       team_match_submission_player_matches.home_def_shots, team_match_submission_player_matches.away_def_shots,
+       team_match_submission_player_matches.home_points, team_match_submission_player_matches.away_points,
+       team_match_submission_player_matches.entered_by, team_match_submission_player_matches.updated_at
+FROM team_match_submissions
+JOIN team_match_submission_player_matches
+  ON team_match_submission_player_matches.team_match_submission_id = team_match_submissions.id
+WHERE team_match_submissions.team_match_id = $1
+  AND team_match_submissions.team_id = $2
+  AND team_match_submission_player_matches.match_order = $3`
+	args := []any{
+		teamMatchID, // $1 team_match_id
+		teamID,      // $2 team_id
+		matchOrder,  // $3 match_order
+	}
+
+	submission, err := repo.QueryOne[SubmissionPlayerMatch](ctx, r.conn(ctx), query, args...)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, ErrSubmissionPlayerMatchNotFound
+	}
+	if err != nil {
+		return nil, fmt.Errorf("matches: get submission player match %d of team %s in team match %s: %w", matchOrder, teamID, teamMatchID, err)
+	}
+
+	const racksQuery = `
+SELECT rack_no, breaker_side, winner_side, outcome, total_innings, home_innings, away_innings,
+       home_def_shots, away_def_shots
+FROM team_match_submission_player_matches_racks
+WHERE team_match_submission_player_match_id = $1
+ORDER BY rack_no`
+	racksArgs := []any{
+		submission.ID, // $1 team_match_submission_player_match_id
+	}
+	racks, err := repo.QueryAll[RackResult](ctx, r.conn(ctx), racksQuery, racksArgs...)
+	if err != nil {
+		return nil, fmt.Errorf("matches: list racks of submission player match %s: %w", submission.ID, err)
+	}
+	submission.Racks = racks
+	return submission, nil
+}
+
+// ListSubmissionPointsByTeamID is the points in each player match the team has sent, by
+// match order.
+func (r *repository) ListSubmissionPointsByTeamID(ctx context.Context, teamMatchID, teamID string) (map[int]PlayerMatchPoints, error) {
+	const query = `
+SELECT team_match_submission_player_matches.match_order,
+       team_match_submission_player_matches.home_points, team_match_submission_player_matches.away_points
+FROM team_match_submissions
+JOIN team_match_submission_player_matches
+  ON team_match_submission_player_matches.team_match_submission_id = team_match_submissions.id
+WHERE team_match_submissions.team_match_id = $1 AND team_match_submissions.team_id = $2`
+	type sentPoints struct {
+		MatchOrder int16 `db:"match_order"`
+		HomePoints int16 `db:"home_points"`
+		AwayPoints int16 `db:"away_points"`
+	}
+
+	args := []any{
+		teamMatchID, // $1 team_match_id
+		teamID,      // $2 team_id
+	}
+	rows, err := repo.QueryAll[sentPoints](ctx, r.conn(ctx), query, args...)
+	if err != nil {
+		return nil, fmt.Errorf("matches: list submission points of team %s in team match %s: %w", teamID, teamMatchID, err)
+	}
+	points := make(map[int]PlayerMatchPoints, len(rows))
+	for _, row := range rows {
+		points[int(row.MatchOrder)] = PlayerMatchPoints{HomePoints: int(row.HomePoints), AwayPoints: int(row.AwayPoints)}
+	}
+	return points, nil
+}
+
+// ResetPlayerMatchByMatchOrder removes Match matchOrder so it can be put up again: its take-over
+// requests, both teams' scorekeepers and the player match itself, then notes the reset on the
+// team match. The caller checks that no team has sent a result, so no submission row points at
+// it. A match that isn't put up is ErrPlayerMatchNotFound.
+func (r *repository) ResetPlayerMatchByMatchOrder(ctx context.Context, teamMatchID string, matchOrder int, resetByTeamID string) error {
+	queries := []struct {
+		what  string
+		query string
+	}{
+		{"take-over requests", `DELETE FROM team_match_takeover_requests WHERE team_match_id = $1 AND match_order = $2`},
+		{"scorekeepers", `DELETE FROM team_match_scorekeepers WHERE team_match_id = $1 AND match_order = $2`},
+	}
+	deleteArgs := []any{
+		teamMatchID, // $1 team_match_id
+		matchOrder,  // $2 match_order
+	}
+	for _, step := range queries {
+		if _, err := r.conn(ctx).Exec(ctx, step.query, deleteArgs...); err != nil {
+			return fmt.Errorf("matches: delete %s of player match %d in team match %s: %w", step.what, matchOrder, teamMatchID, err)
+		}
+	}
+
+	const deletePlayerMatchQuery = `DELETE FROM player_matches WHERE team_match_id = $1 AND match_order = $2`
+	tag, err := r.conn(ctx).Exec(ctx, deletePlayerMatchQuery, deleteArgs...)
+	if err != nil {
+		return fmt.Errorf("matches: delete player match %d in team match %s: %w", matchOrder, teamMatchID, err)
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrPlayerMatchNotFound
+	}
+
+	const query = `
+UPDATE team_matches
+SET last_reset_match_order = $2,
+    last_reset_team_id     = $3,
+    last_reset_at          = now(),
+    updated_at             = now()
+WHERE id = $1`
+	args := []any{
+		teamMatchID,   // $1 team match id
+		matchOrder,    // $2 last_reset_match_order
+		resetByTeamID, // $3 last_reset_team_id
+	}
+	if _, err := r.conn(ctx).Exec(ctx, query, args...); err != nil {
+		return fmt.Errorf("matches: note reset of player match %d in team match %s: %w", matchOrder, teamMatchID, err)
+	}
+	return nil
+}

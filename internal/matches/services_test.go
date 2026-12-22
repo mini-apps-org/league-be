@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -35,7 +36,7 @@ type fakeRepository struct {
 	updateErr  error
 	// rosterTeamID is the caller's team; "" means on neither roster.
 	rosterTeamID string
-	// roleCodes are the caller's role codes GetUserInfo returns.
+	// roleCodes are the caller's role codes GetUserByID returns.
 	roleCodes      []string
 	rosterPlayers  []PutUpRosterPlayer
 	skillLevelUsed int
@@ -47,6 +48,7 @@ type fakeRepository struct {
 	submitted      *SubmitPlayerMatchResultServiceParams
 	created        *PutUpPlayerMatchServiceParams
 	scorekeeper    *Scorekeeper // what LockScorekeeper returns; nil means nobody holds the match
+	racks          []RackResult // what ReplaceSubmissionRacks got
 }
 
 func (f *fakeRepository) LockScorekeeper(context.Context, ScorekeeperKey) (*Scorekeeper, error) {
@@ -100,12 +102,22 @@ func (f *fakeRepository) UpdateTeamMatchPutUpLock(context.Context, string, strin
 	return f.lockErr
 }
 
-func (f *fakeRepository) UpsertSubmissionPlayerMatch(_ context.Context, _ string, params SubmitPlayerMatchResultServiceParams) error {
+func (f *fakeRepository) UpsertSubmissionPlayerMatch(_ context.Context, _ string, params SubmitPlayerMatchResultServiceParams) (string, error) {
 	f.calls = append(f.calls, "UpsertSubmissionPlayerMatch")
 	if f.submitErr != nil {
-		return f.submitErr
+		return "", f.submitErr
 	}
 	f.submitted = &params
+	return "submission-player-match", nil
+}
+
+func (f *fakeRepository) ListSubmissionPointsByTeamID(context.Context, string, string) (map[int]PlayerMatchPoints, error) {
+	return nil, nil
+}
+
+func (f *fakeRepository) ReplaceSubmissionRacks(_ context.Context, _ string, racks []RackResult) error {
+	f.calls = append(f.calls, "ReplaceSubmissionRacks")
+	f.racks = racks
 	return nil
 }
 
@@ -128,14 +140,14 @@ func (f *fakeRepository) HasRosterUserByTeamMatchID(context.Context, string, str
 	return f.isOnRoster, nil
 }
 
-func (f *fakeRepository) GetUserInfo(_ context.Context, userID string) (*User, error) {
-	f.calls = append(f.calls, "GetUserInfo")
+func (f *fakeRepository) GetUserByID(_ context.Context, userID string) (*User, error) {
+	f.calls = append(f.calls, "GetUserByID")
 	return &User{ID: userID, RoleCodes: f.roleCodes}, nil
 }
 
-func (f *fakeRepository) GetRosterTeamIDByTeamMatchID(_ context.Context, _, _ string, byPass bool) (string, error) {
+func (f *fakeRepository) GetRosterTeamIDByTeamMatchID(_ context.Context, _, _ string, bypassRoster bool) (string, error) {
 	f.calls = append(f.calls, "GetRosterTeamIDByTeamMatchID")
-	if byPass {
+	if bypassRoster {
 		return f.teamMatch.HomeTeamID, nil
 	}
 	if f.rosterTeamID == "" {
@@ -179,7 +191,7 @@ func scheduledTeamMatch() *TeamMatch {
 	return &TeamMatch{ID: testTeamMatchID, HomeTeamID: "home-team", AwayTeamID: "away-team", Status: TeamMatchStatusScheduled, SkillLevelCap: 23}
 }
 
-// openPutUpTeamMatch is a night after the coin flip (home first), its put-up lock held by
+// openPutUpTeamMatch is a play day after the coin flip (home first), its put-up lock held by
 // lockedBy, or by nobody when lockedBy is "".
 func openPutUpTeamMatch(lockedBy string) *TeamMatch {
 	teamMatch := scheduledTeamMatch()
@@ -410,7 +422,7 @@ func TestListPutUpCandidates(t *testing.T) {
 		if _, err := svc.ListPutUpCandidates(context.Background(), testUserID, testTeamMatchID, "away-team"); err != nil {
 			t.Fatalf("err = %v", err)
 		}
-		wantCalls := []string{"GetTeamMatchByID", "GetUserInfo", "ListPutUpRosterPlayersByTeamID", "GetPutUpSkillLevelUsedByTeamID"}
+		wantCalls := []string{"GetTeamMatchByID", "GetUserByID", "ListPutUpRosterPlayersByTeamID", "GetPutUpSkillLevelUsedByTeamID"}
 		if !slices.Equal(repo.calls, wantCalls) {
 			t.Fatalf("calls = %v, want %v", repo.calls, wantCalls)
 		}
@@ -423,7 +435,7 @@ func TestListPutUpCandidates(t *testing.T) {
 		if _, err := svc.ListPutUpCandidates(context.Background(), testUserID, testTeamMatchID, "away-team"); err != nil {
 			t.Fatalf("err = %v", err)
 		}
-		wantCalls := []string{"GetTeamMatchByID", "GetUserInfo", "HasRosterUserByTeamMatchID", "ListPutUpRosterPlayersByTeamID", "GetPutUpSkillLevelUsedByTeamID"}
+		wantCalls := []string{"GetTeamMatchByID", "GetUserByID", "HasRosterUserByTeamMatchID", "ListPutUpRosterPlayersByTeamID", "GetPutUpSkillLevelUsedByTeamID"}
 		if !slices.Equal(repo.calls, wantCalls) {
 			t.Fatalf("calls = %v, want %v", repo.calls, wantCalls)
 		}
@@ -437,7 +449,7 @@ func TestListPutUpCandidates(t *testing.T) {
 			t.Fatalf("err = %v", err)
 		}
 		if !slices.Contains(repo.calls, "GetRosterTeamIDByTeamMatchID") {
-			t.Fatalf("calls = %v, want the roster lookup with byPass", repo.calls)
+			t.Fatalf("calls = %v, want the roster lookup with bypassRoster", repo.calls)
 		}
 	})
 
@@ -461,7 +473,7 @@ func TestListPutUpCandidates(t *testing.T) {
 			repo:      &fakeRepository{teamMatch: scheduledTeamMatch()},
 			code:      handler.CodePermissionDenied,
 			want:      "only a player of either team",
-			wantCalls: []string{"GetTeamMatchByID", "GetUserInfo", "GetRosterTeamIDByTeamMatchID"},
+			wantCalls: []string{"GetTeamMatchByID", "GetUserByID", "GetRosterTeamIDByTeamMatchID"},
 		},
 		{
 			name:      "a player on neither roster naming a team",
@@ -469,7 +481,7 @@ func TestListPutUpCandidates(t *testing.T) {
 			teamID:    "away-team",
 			code:      handler.CodePermissionDenied,
 			want:      "only a player of either team",
-			wantCalls: []string{"GetTeamMatchByID", "GetUserInfo", "HasRosterUserByTeamMatchID"},
+			wantCalls: []string{"GetTeamMatchByID", "GetUserByID", "HasRosterUserByTeamMatchID"},
 		},
 		{
 			name:      "a SUPER_ADMIN naming a team not in the team match",
@@ -477,7 +489,7 @@ func TestListPutUpCandidates(t *testing.T) {
 			teamID:    "other-team",
 			code:      handler.CodeValidationFailed,
 			want:      "team_id must be the home or the away team",
-			wantCalls: []string{"GetTeamMatchByID", "GetUserInfo"},
+			wantCalls: []string{"GetTeamMatchByID", "GetUserByID"},
 		},
 	}
 	for _, tt := range tests {
@@ -504,8 +516,8 @@ func TestPutUpPickError(t *testing.T) {
 	}{
 		{"a fresh player within the cap", []PutUpRosterPlayer{rosterPlayer("a", 5)}, 10, "a", 0, ""},
 		{"not on the roster", []PutUpRosterPlayer{rosterPlayer("a", 5)}, 0, "z", handler.CodeValidationFailed, "must be a player on that team's active roster"},
-		{"over the cap", []PutUpRosterPlayer{rosterPlayer("a", 7)}, 17, "a", handler.CodeConflict, "past the skill level cap of 23"},
-		{"played, while a fresh player can go", []PutUpRosterPlayer{rosterPlayer("a", 5, 1), rosterPlayer("b", 3)}, 5, "a", handler.CodeConflict, "already played tonight"},
+		{"over the cap", []PutUpRosterPlayer{rosterPlayer("a", 7)}, 17, "a", handler.CodeSkillLevelCapExceeded, "past the skill level cap of 23"},
+		{"played, while a fresh player can go", []PutUpRosterPlayer{rosterPlayer("a", 5, 1), rosterPlayer("b", 3)}, 5, "a", handler.CodePlayerAlreadyPlayed, "already played this play day"},
 		{"played, and the team is short: plays twice", []PutUpRosterPlayer{rosterPlayer("a", 5, 1), rosterPlayer("b", 9)}, 15, "a", 0, ""},
 	}
 	for _, tt := range tests {
@@ -619,8 +631,8 @@ func TestPutUpPlayerMatch(t *testing.T) {
 			name:   "without the lock",
 			repo:   &fakeRepository{teamMatch: openPutUpTeamMatch("someone-else"), isOnRoster: true},
 			params: validParams(1),
-			code:   handler.CodeConflict,
-			want:   "claim the put-up lock before confirming",
+			code:   handler.CodePutUpLockNotHeld,
+			want:   "put-up lock ran out",
 		},
 		{
 			name:   "a match already put up",
@@ -638,7 +650,7 @@ func TestPutUpPlayerMatch(t *testing.T) {
 				skillLevelUsed: 17,
 			},
 			params: validParams(1),
-			code:   handler.CodeConflict,
+			code:   handler.CodeSkillLevelCapExceeded,
 			want:   "home_player_id would take the team past the skill level cap",
 		},
 	}
@@ -670,7 +682,7 @@ func TestUpdateTeamMatchPutUpLock(t *testing.T) {
 		svc := NewService(repo, grantedPermissions{"match.update"}, fakeTransactor{}, testLogger)
 
 		_, err := svc.UpdateTeamMatchPutUpLock(context.Background(), testUserID, testTeamMatchID)
-		wantAPIError(t, err, handler.CodeConflict, "another phone is putting up")
+		wantAPIError(t, err, handler.CodePutUpLockHeld, "Someone else is putting up")
 	})
 
 	t.Run("not before the coin flip", func(t *testing.T) {
@@ -734,10 +746,10 @@ func TestSubmitPlayerMatchResult(t *testing.T) {
 			t.Fatalf("err = %v", err)
 		}
 		want := SubmitPlayerMatchResultServiceParams{
-			TeamID: "away-team", MatchOrder: 1, Result: homeWin,
+			TeamID: "away-team", MatchOrder: 1, Outcome: PlayerMatchOutcomePlayed, Result: homeWin,
 			Points: PlayerMatchPoints{HomePoints: 2}, EnteredBy: testUserID,
 		}
-		if repo.submitted == nil || *repo.submitted != want {
+		if repo.submitted == nil || !reflect.DeepEqual(*repo.submitted, want) {
 			t.Fatalf("submitted = %+v, want %+v", repo.submitted, want)
 		}
 	})
@@ -764,7 +776,7 @@ func TestSubmitPlayerMatchResult(t *testing.T) {
 		{"match_order out of range", &fakeRepository{teamMatch: openPutUpTeamMatch(""), rosterTeamID: "home-team"}, 0, handler.CodeValidationFailed, "match_order must be between 1 and 5"},
 		{"on neither roster", &fakeRepository{teamMatch: openPutUpTeamMatch(""), playerMatches: putUpPlayerMatches(1)}, 1, handler.CodePermissionDenied, "only a player of either team"},
 		{"not put up yet", &fakeRepository{teamMatch: openPutUpTeamMatch(""), rosterTeamID: "home-team"}, 1, handler.CodeNotFound, "player match not found"},
-		{"submission locked", &fakeRepository{teamMatch: openPutUpTeamMatch(""), rosterTeamID: "home-team", playerMatches: putUpPlayerMatches(1), scorekeeper: heldScorekeeper(testUserID, 1), submitErr: ErrSubmissionLocked}, 1, handler.CodeConflict, "submission is locked"},
+		{"submission locked", &fakeRepository{teamMatch: openPutUpTeamMatch(""), rosterTeamID: "home-team", playerMatches: putUpPlayerMatches(1), scorekeeper: heldScorekeeper(testUserID, 1), submitErr: ErrSubmissionLocked}, 1, handler.CodeSubmissionLocked, "results are locked"},
 		{"nobody scores the match", &fakeRepository{teamMatch: openPutUpTeamMatch(""), rosterTeamID: "home-team", playerMatches: putUpPlayerMatches(1)}, 1, handler.CodeScorekeeperNotHeld, "Nobody is scoring"},
 		{"a teammate took over", &fakeRepository{teamMatch: openPutUpTeamMatch(""), rosterTeamID: "home-team", playerMatches: putUpPlayerMatches(1), scorekeeper: heldScorekeeper("user-2", 2)}, 1, handler.CodeScorekeeperVersionStale, "took over"},
 		{"stale version", &fakeRepository{teamMatch: openPutUpTeamMatch(""), rosterTeamID: "home-team", playerMatches: putUpPlayerMatches(1), scorekeeper: heldScorekeeper(testUserID, 2)}, 1, handler.CodeScorekeeperVersionStale, "took over"},

@@ -53,8 +53,8 @@ SELECT EXISTS (
 
 // GetRosterTeamIDByTeamMatchID is the team of the team match whose active roster holds the
 // account's player. A player is on one active roster per division, so there is at most one.
-// byPass skips the players.user_id check, so the home team comes first, then the away team.
-func (r *repository) GetRosterTeamIDByTeamMatchID(ctx context.Context, teamMatchID, userID string, byPass bool) (string, error) {
+// bypassRoster skips the players.user_id check, so the home team comes first, then the away team.
+func (r *repository) GetRosterTeamIDByTeamMatchID(ctx context.Context, teamMatchID, userID string, bypassRoster bool) (string, error) {
 	const query = `
 SELECT team_rosters.team_id
 FROM team_matches
@@ -66,9 +66,9 @@ WHERE team_matches.id = $1 AND ($3 OR players.user_id = $2)
 ORDER BY team_rosters.team_id = team_matches.home_team_id DESC
 LIMIT 1`
 	args := []any{
-		teamMatchID, // $1 team_matches.id
-		userID,      // $2 players.user_id
-		byPass,      // $3 skip the players.user_id check
+		teamMatchID,  // $1 team_matches.id
+		userID,       // $2 players.user_id
+		bypassRoster, // $3 skip the players.user_id check
 	}
 
 	var teamID string
@@ -82,9 +82,9 @@ LIMIT 1`
 	return teamID, nil
 }
 
-// GetUserInfo is the account with the codes of its roles. A soft-deleted role is left out, as
+// GetUserByID is the account with the codes of its roles. A soft-deleted role is left out, as
 // it grants nothing.
-func (r *repository) GetUserInfo(ctx context.Context, userID string) (*User, error) {
+func (r *repository) GetUserByID(ctx context.Context, userID string) (*User, error) {
 	const query = `
 SELECT
     users.id AS id,
@@ -112,7 +112,7 @@ GROUP BY users.id`
 }
 
 // ListPutUpRosterPlayersByTeamID is the team's active roster in the team match's division,
-// each player with the match orders of that night the team already put them up for.
+// each player with the match orders of that play day the team already put them up for.
 func (r *repository) ListPutUpRosterPlayersByTeamID(ctx context.Context, teamMatchID, teamID string) ([]PutUpRosterPlayer, error) {
 	const query = `
 SELECT

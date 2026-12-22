@@ -31,5 +31,7 @@ func (r *Router) registerMatchRoute(api *mux.Router, mw middleware.Middleware, p
 	api.Handle("/team-matches/{id}/player-matches/{match_order}/takeover-requests", guard(config.PermissionFeatureMatches, matchHandler.CreateTakeoverRequest)).Methods(http.MethodPost)
 	api.Handle("/team-matches/{id}/takeover-requests/{request_id}", guard(config.PermissionFeatureMatches, matchHandler.GetTakeoverRequest)).Methods(http.MethodGet)
 	api.Handle("/team-matches/{id}/takeover-requests/{request_id}", guard(config.PermissionFeatureMatches, matchHandler.UpdateTakeoverRequest)).Methods(http.MethodPatch)
+	api.Handle("/team-matches/{id}/submission/player-matches/{match_order}", guard(config.PermissionFeatureMatches, matchHandler.GetSubmissionPlayerMatch)).Methods(http.MethodGet)
+	api.Handle("/team-matches/{id}/player-matches/{match_order}/reset", guard(config.PermissionFeatureMatches, matchHandler.ResetPlayerMatch)).Methods(http.MethodPut)
 	api.Handle("/team-matches/{id}/first-put-up", guard(config.PermissionFeatureMatches, matchHandler.UpdateTeamMatchFirstPutUp)).Methods(http.MethodPut)
 }

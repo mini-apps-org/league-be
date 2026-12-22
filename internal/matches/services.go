@@ -15,7 +15,7 @@ import (
 )
 
 // matchDeletePermissionCode is held only by admins (SUPER_ADMIN until a League Operator role
-// exists). It lets them save a night's first put-up without being on either roster.
+// exists). It lets them save a play day's first put-up without being on either roster.
 var matchDeletePermissionCode = config.GetPermissionByFeatureAndAction(config.PermissionFeatureMatches, config.PermissionActionDelete)
 
 // PermissionReader is the slice of permissions.Service the match rules need.
@@ -37,6 +37,9 @@ type Service interface {
 	CreateTakeoverRequest(ctx context.Context, userID, teamMatchID string, matchOrder int) (*TakeoverRequest, error)
 	GetTakeoverRequest(ctx context.Context, userID, teamMatchID, requestID string) (*TakeoverRequest, error)
 	UpdateTakeoverRequest(ctx context.Context, userID, teamMatchID string, params UpdateTakeoverRequestServiceParams) (*TakeoverRequest, error)
+
+	GetSubmissionPlayerMatch(ctx context.Context, userID, teamMatchID string, matchOrder int) (*SubmissionPlayerMatch, error)
+	ResetPlayerMatch(ctx context.Context, userID, teamMatchID string, matchOrder int) (*TeamMatchDetail, error)
 }
 
 type service struct {
@@ -55,7 +58,7 @@ func NewService(repo Repository, permissionReader PermissionReader, transactor d
 	}
 }
 
-// GetTeamMatchByID is the night with its player matches, and the caller's side in it.
+// GetTeamMatchByID is the play day with its player matches, and the caller's side in it.
 func (s *service) GetTeamMatchByID(ctx context.Context, userID, id string) (*TeamMatchDetail, error) {
 	teamMatch, err := s.repo.GetTeamMatchByID(ctx, id)
 	if err != nil {
@@ -72,7 +75,22 @@ func (s *service) GetTeamMatchByID(ctx context.Context, userID, id string) (*Tea
 		return nil, err
 	}
 
-	detail := &TeamMatchDetail{TeamMatch: *teamMatch, PlayerMatches: playerMatches}
+	if viewerTeamID != "" {
+		points, err := s.repo.ListSubmissionPointsByTeamID(ctx, teamMatch.ID, viewerTeamID)
+		if err != nil {
+			return nil, err
+		}
+		for index := range playerMatches {
+			if sent, ok := points[int(playerMatches[index].MatchOrder)]; ok {
+				playerMatches[index].ViewerTeamPoints = &sent
+			}
+		}
+	}
+
+	detail := &TeamMatchDetail{
+		TeamMatch:     *teamMatch,
+		PlayerMatches: playerMatches,
+	}
 	switch viewerTeamID {
 	case teamMatch.HomeTeamID:
 		detail.ViewerSide = common.Pointer(MatchSideHome)
@@ -142,18 +160,18 @@ func (s *service) ListPutUpCandidates(ctx context.Context, userID, teamMatchID, 
 // SUPER_ADMIN gets the home team and anyone else the team whose active roster holds their
 // player.
 func (s *service) getPutUpTeamID(ctx context.Context, userID string, teamMatch TeamMatch, requestedTeamID string) (string, error) {
-	user, err := s.repo.GetUserInfo(ctx, userID)
+	user, err := s.repo.GetUserByID(ctx, userID)
 	if err != nil {
 		return "", handler.MapFeatureError(err, matchErrorMappings)
 	}
 
-	byPass := slices.Contains(user.RoleCodes, string(roles.RoleCodeSuperAdmin))
+	bypassRoster := slices.Contains(user.RoleCodes, string(roles.RoleCodeSuperAdmin))
 	if requestedTeamID != "" {
 		if requestedTeamID != teamMatch.HomeTeamID && requestedTeamID != teamMatch.AwayTeamID {
 			return "", handler.ErrorWithMessage(handler.CodeValidationFailed,
 				"team_id must be the home or the away team of the team match", nil)
 		}
-		if byPass {
+		if bypassRoster {
 			return requestedTeamID, nil
 		}
 		isOnRoster, err := s.repo.HasRosterUserByTeamMatchID(ctx, teamMatch.ID, userID)
@@ -166,7 +184,7 @@ func (s *service) getPutUpTeamID(ctx context.Context, userID string, teamMatch T
 		return requestedTeamID, nil
 	}
 
-	teamID, err := s.repo.GetRosterTeamIDByTeamMatchID(ctx, teamMatch.ID, userID, byPass)
+	teamID, err := s.repo.GetRosterTeamIDByTeamMatchID(ctx, teamMatch.ID, userID, bypassRoster)
 	return teamID, handler.MapFeatureError(err, matchErrorMappings)
 }
 
@@ -234,7 +252,7 @@ func (s *service) PutUpPlayerMatch(ctx context.Context, userID, teamMatchID stri
 	}
 
 	err := s.transactor.RunInTransaction(ctx, func(txCtx context.Context) error {
-		// The lock orders every put-up of the night, so the rules below read what the
+		// The lock orders every put-up of the play day, so the rules below read what the
 		// earlier Confirms wrote.
 		teamMatch, err := s.repo.LockTeamMatchByID(txCtx, teamMatchID)
 		if err != nil {
@@ -252,16 +270,12 @@ func (s *service) PutUpPlayerMatch(ctx context.Context, userID, teamMatchID stri
 			return err
 		}
 
-		picks := []struct {
-			field    string
-			teamID   string
-			playerID string
-		}{
-			{"home_player_id", teamMatch.HomeTeamID, params.HomePlayerID},
-			{"away_player_id", teamMatch.AwayTeamID, params.AwayPlayerID},
+		picks := []putUpPick{
+			{teamID: teamMatch.HomeTeamID, field: "home_player_id", playerID: params.HomePlayerID, matchOrder: params.MatchOrder},
+			{teamID: teamMatch.AwayTeamID, field: "away_player_id", playerID: params.AwayPlayerID, matchOrder: params.MatchOrder},
 		}
 		for _, pick := range picks {
-			if err := s.checkPutUpPick(txCtx, *teamMatch, pick.teamID, pick.field, pick.playerID); err != nil {
+			if err := s.checkPutUpPick(txCtx, *teamMatch, pick); err != nil {
 				return err
 			}
 		}
@@ -281,7 +295,7 @@ func (s *service) PutUpPlayerMatch(ctx context.Context, userID, teamMatchID stri
 }
 
 // getOpenPutUpTeamMatch is the team match when the caller may put up for it now: they are a
-// player of either team or an admin, and the night is IN_PROGRESS with its first put-up saved.
+// player of either team or an admin, and the play day is IN_PROGRESS with its first put-up saved.
 func (s *service) getOpenPutUpTeamMatch(ctx context.Context, userID, id string) (*TeamMatch, error) {
 	teamMatch, err := s.repo.GetTeamMatchByID(ctx, id)
 	if err != nil {
@@ -318,19 +332,27 @@ func checkPutUpMatchOrder(playerMatches []PlayerMatch, matchOrder int) error {
 	return nil
 }
 
+// putUpPick is one player picked for Match matchOrder; field names it in error messages.
+type putUpPick struct {
+	teamID     string
+	field      string
+	playerID   string
+	matchOrder int
+}
+
 // checkPutUpPick applies the put-up rules to one pick, on the same roster and skill levels the
 // candidates list shows: the player is on the team's active roster, stays within the
-// division's cap, and has not played tonight unless the team is short of players.
-func (s *service) checkPutUpPick(ctx context.Context, teamMatch TeamMatch, teamID, field, playerID string) error {
-	players, err := s.repo.ListPutUpRosterPlayersByTeamID(ctx, teamMatch.ID, teamID)
+// division's cap, and has not played this play day unless the team is short of players.
+func (s *service) checkPutUpPick(ctx context.Context, teamMatch TeamMatch, pick putUpPick) error {
+	players, err := s.repo.ListPutUpRosterPlayersByTeamID(ctx, teamMatch.ID, pick.teamID)
 	if err != nil {
 		return err
 	}
-	skillLevelUsed, err := s.repo.GetPutUpSkillLevelUsedByTeamID(ctx, teamMatch.ID, teamID)
+	skillLevelUsed, err := s.repo.GetPutUpSkillLevelUsedByTeamID(ctx, teamMatch.ID, pick.teamID)
 	if err != nil {
 		return err
 	}
-	return putUpPickError(players, skillLevelUsed, int(teamMatch.SkillLevelCap), field, playerID)
+	return putUpPickError(players, skillLevelUsed, int(teamMatch.SkillLevelCap), pick.field, pick.playerID)
 }
 
 // putUpPickError is why playerID may not be put up next for a team with these players and
@@ -346,12 +368,12 @@ func putUpPickError(players []PutUpRosterPlayer, skillLevelUsed, skillLevelCap i
 
 	player := players[index]
 	if skillLevelUsed+int(player.SkillLevel) > skillLevelCap {
-		return handler.ErrorWithMessage(handler.CodeConflict,
+		return handler.ErrorWithMessage(handler.CodeSkillLevelCapExceeded,
 			fmt.Sprintf("%s would take the team past the skill level cap of %d", field, skillLevelCap), nil)
 	}
 	if player.hasPlayed() && !newPutUpCandidates(players, skillLevelUsed, skillLevelCap).IsShortOfPlayers {
-		return handler.ErrorWithMessage(handler.CodeConflict,
-			field+" already played tonight, and the team still has a player who has not", nil)
+		return handler.ErrorWithMessage(handler.CodePlayerAlreadyPlayed,
+			field+" already played this play day, and the team still has a player who has not", nil)
 	}
 	return nil
 }
@@ -384,6 +406,9 @@ func (s *service) SubmitPlayerMatchResult(ctx context.Context, userID, teamMatch
 	if err != nil {
 		return nil, handler.MapFeatureError(err, matchErrorMappings)
 	}
+	if err := checkRackResults(result); err != nil {
+		return nil, err
+	}
 
 	err = s.transactor.RunInTransaction(ctx, func(txCtx context.Context) error {
 		scorekeeper, err := s.repo.LockScorekeeper(txCtx, ScorekeeperKey{TeamMatchID: teamMatchID, TeamID: teamID, MatchOrder: matchOrder})
@@ -393,13 +418,18 @@ func (s *service) SubmitPlayerMatchResult(ctx context.Context, userID, teamMatch
 		if err := checkScorekeeperVersion(*scorekeeper, userID, scorekeeperVersion); err != nil {
 			return err
 		}
-		return s.repo.UpsertSubmissionPlayerMatch(txCtx, teamMatchID, SubmitPlayerMatchResultServiceParams{
+		submissionPlayerMatchID, err := s.repo.UpsertSubmissionPlayerMatch(txCtx, teamMatchID, SubmitPlayerMatchResultServiceParams{
 			TeamID:     teamID,
 			MatchOrder: matchOrder,
+			Outcome:    PlayerMatchOutcomePlayed,
 			Result:     result,
 			Points:     points,
 			EnteredBy:  userID,
 		})
+		if err != nil {
+			return err
+		}
+		return s.repo.ReplaceSubmissionRacks(txCtx, submissionPlayerMatchID, result.RackResults)
 	})
 	if err != nil {
 		return nil, handler.MapFeatureError(err, matchErrorMappings)
@@ -412,12 +442,12 @@ func (s *service) SubmitPlayerMatchResult(ctx context.Context, userID, teamMatch
 // getSubmissionTeamID is the team whose submission the caller writes: the team whose active
 // roster holds their player. A SUPER_ADMIN bypasses the roster check and gets the home team.
 func (s *service) getSubmissionTeamID(ctx context.Context, userID string, teamMatch TeamMatch) (string, error) {
-	user, err := s.repo.GetUserInfo(ctx, userID)
+	user, err := s.repo.GetUserByID(ctx, userID)
 	if err != nil {
 		return "", handler.MapFeatureError(err, matchErrorMappings)
 	}
 
-	byPass := slices.Contains(user.RoleCodes, string(roles.RoleCodeSuperAdmin))
-	teamID, err := s.repo.GetRosterTeamIDByTeamMatchID(ctx, teamMatch.ID, userID, byPass)
+	bypassRoster := slices.Contains(user.RoleCodes, string(roles.RoleCodeSuperAdmin))
+	teamID, err := s.repo.GetRosterTeamIDByTeamMatchID(ctx, teamMatch.ID, userID, bypassRoster)
 	return teamID, handler.MapFeatureError(err, matchErrorMappings)
 }
