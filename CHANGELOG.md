@@ -1,5 +1,16 @@
 # Changelog
 
+## [TBD](https://github.com/mini-apps-org/league-be/releases/tag/TBD) - 2026-12-XX
+
+- [#TBD](https://github.com/mini-apps-org/league-be/pull/TBD)
+  - refactor(match): split `services.go` and `services_test.go` by feature
+  - feat(match): add `forfeit` function at put-up
+  - feat(match): add `replay players`
+  - feat(match): play day reset, sent-result read and outcomes
+  - feat(migration): add `id` primary key for `team_match_submission_player_matches`
+  - fix(match): require both teams' results before the next put-up
+  - feat(claude-code): tighten `db-readonly-guard` hook
+
 ## [TBD](https://github.com/mini-apps-org/league-be/releases/tag/TBD) - 2026-12-20
 
 - [#PR21](https://github.com/mini-apps-org/league-be/pull/21)

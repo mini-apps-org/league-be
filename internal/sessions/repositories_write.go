@@ -226,6 +226,8 @@ WITH doomed_sessions AS (
     DELETE FROM team_match_submissions WHERE id IN (SELECT id FROM doomed_team_match_submissions)
 ), removed_team_match_takeover_requests AS (
     DELETE FROM team_match_takeover_requests WHERE team_match_id IN (SELECT id FROM doomed_team_matches)
+), removed_team_match_replay_requests AS (
+    DELETE FROM team_match_replay_requests WHERE team_match_id IN (SELECT id FROM doomed_team_matches)
 ), removed_team_match_scorekeepers AS (
     DELETE FROM team_match_scorekeepers WHERE team_match_id IN (SELECT id FROM doomed_team_matches)
 ), removed_player_matches_racks AS (

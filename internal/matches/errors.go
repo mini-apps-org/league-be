@@ -18,7 +18,7 @@ var (
 	ErrPutUpLockNotHeld        = errors.New("matches: put-up lock not held")
 	ErrPlayerMatchAlreadyPutUp = errors.New("matches: player match already put up")
 	ErrPutUpOutOfOrder         = errors.New("matches: earlier player match not put up")
-	ErrPreviousResultsMissing  = errors.New("matches: earlier player match not submitted by either team")
+	ErrPreviousResultsMissing  = errors.New("matches: earlier player match not submitted by both teams")
 	ErrPlayerMatchNotPutUp     = errors.New("matches: player match has no races")
 	ErrSubmissionLocked        = errors.New("matches: team submission locked")
 
@@ -29,6 +29,13 @@ var (
 	ErrTakeoverNotPending      = errors.New("matches: take-over request no longer pending")
 	ErrTakeoverNotReleased     = errors.New("matches: take-over request not released")
 	ErrTakeoverRequestNotFound = errors.New("matches: take-over request not found")
+
+	ErrSubmissionPlayerMatchNotFound = errors.New("matches: team has not sent this player match")
+	ErrForfeitNotAllowed             = errors.New("matches: team still has a player who has not played")
+	ErrPlayerMatchHasResult          = errors.New("matches: a team has sent this player match's result")
+	ErrResetNotAllowed               = errors.New("matches: only the match's scorekeeper can reset it")
+	ErrReplayNotAgreed               = errors.New("matches: replay player has not agreed")
+	ErrReplayNotNeeded               = errors.New("matches: player has not played, or the team is not short of players")
 )
 
 // matchErrorMappings serves each sentinel the repository returns.
@@ -38,13 +45,13 @@ var matchErrorMappings = []handler.ErrorMapping{
 	{Sentinel: ErrUserNotFound, Code: handler.CodeNotFound, Message: "user not found"},
 	{Sentinel: ErrPlayerMatchNotFound, Code: handler.CodeNotFound, Message: "player match not found"},
 	{Sentinel: ErrPutUpNotOpen, Code: handler.CodeConflict, Message: "put-up opens once the first put-up is saved, while the team match is IN_PROGRESS"},
-	{Sentinel: ErrPutUpLockHeld, Code: handler.CodeConflict, Message: "another phone is putting up; wait until it confirms or its lock runs out"},
-	{Sentinel: ErrPutUpLockNotHeld, Code: handler.CodeConflict, Message: "claim the put-up lock before confirming; yours is missing or has run out"},
+	{Sentinel: ErrPutUpLockHeld, Code: handler.CodePutUpLockHeld},
+	{Sentinel: ErrPutUpLockNotHeld, Code: handler.CodePutUpLockNotHeld},
 	{Sentinel: ErrPlayerMatchAlreadyPutUp, Code: handler.CodeConflict, Message: "this player match is already put up"},
 	{Sentinel: ErrPutUpOutOfOrder, Code: handler.CodeConflict, Message: "put up the earlier player matches first"},
-	{Sentinel: ErrPreviousResultsMissing, Code: handler.CodeConflict, Message: "a team must submit the earlier player matches' results before the next put-up"},
+	{Sentinel: ErrPreviousResultsMissing, Code: handler.CodePreviousResultsMissing},
 	{Sentinel: ErrPlayerMatchNotPutUp, Code: handler.CodeConflict, Message: "this player match has no races to score against"},
-	{Sentinel: ErrSubmissionLocked, Code: handler.CodeConflict, Message: "your team's submission is locked; it can no longer change"},
+	{Sentinel: ErrSubmissionLocked, Code: handler.CodeSubmissionLocked},
 	{Sentinel: ErrScorekeeperHeld, Code: handler.CodeScorekeeperHeld},
 	{Sentinel: ErrScorekeeperNotHeld, Code: handler.CodeScorekeeperNotHeld},
 	{Sentinel: ErrScorekeeperVersionStale, Code: handler.CodeScorekeeperVersionStale},
@@ -52,5 +59,11 @@ var matchErrorMappings = []handler.ErrorMapping{
 	{Sentinel: ErrTakeoverNotPending, Code: handler.CodeTakeoverNotPending},
 	{Sentinel: ErrTakeoverNotReleased, Code: handler.CodeTakeoverNotPending, Message: "the scorekeeper has not released this match yet"},
 	{Sentinel: ErrTakeoverRequestNotFound, Code: handler.CodeNotFound, Message: "take-over request not found"},
+	{Sentinel: ErrSubmissionPlayerMatchNotFound, Code: handler.CodeNotFound, Message: "your team has not sent this match's result"},
+	{Sentinel: ErrForfeitNotAllowed, Code: handler.CodeForfeitNotAllowed},
+	{Sentinel: ErrPlayerMatchHasResult, Code: handler.CodePlayerMatchHasResult},
+	{Sentinel: ErrResetNotAllowed, Code: handler.CodePermissionDenied, Message: "only the scorekeeper of this match can reset it"},
+	{Sentinel: ErrReplayNotAgreed, Code: handler.CodeReplayNotAgreed},
+	{Sentinel: ErrReplayNotNeeded, Code: handler.CodeConflict, Message: "only a player who already played, on a team short of players, can be asked to replay"},
 	{Sentinel: ErrFirstPutUpAlreadySet, Code: handler.CodeConflict, Message: "the first put-up is already saved, or the team match is no longer SCHEDULED"},
 }

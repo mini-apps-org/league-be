@@ -323,6 +323,10 @@ CREATE TABLE IF NOT EXISTS team_matches (
 	-- The put-up lease: who is putting up on their phone, until when. Free once it runs out.
 	put_up_locked_by     TEXT        REFERENCES users (id) ON DELETE SET NULL,
 	put_up_locked_until  TIMESTAMPTZ,
+	-- The last player match reset back to put-up, so the other team's phone can say who did.
+	last_reset_match_order  SMALLINT    CHECK (last_reset_match_order BETWEEN 1 AND 5),
+	last_reset_team_id      UUID        REFERENCES teams (id),
+	last_reset_at           TIMESTAMPTZ,
 	created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
 	updated_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
 
@@ -366,6 +370,8 @@ CREATE TABLE IF NOT EXISTS player_matches (
 	away_points       SMALLINT    NOT NULL DEFAULT 0,
 	-- IN_PROGRESS (created by the put-up Confirm) or PUBLISHED, validated by the API.
 	status            TEXT        NOT NULL DEFAULT 'IN_PROGRESS',
+	-- PLAYED, FORFEIT_HOME or FORFEIT_AWAY (that team forfeited), validated by the API.
+	outcome           TEXT        NOT NULL DEFAULT 'PLAYED',
 	entered_by        TEXT        REFERENCES users (id),
 	updated_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
 
@@ -378,6 +384,26 @@ CREATE INDEX IF NOT EXISTS player_matches_home_player_id_idx
 CREATE INDEX IF NOT EXISTS player_matches_away_player_id_idx
 	ON player_matches (away_player_id);
 
+-- A player who already played tonight, asked to play Match match_order too because the team is
+-- short of players, and their answer. One row per player per match; the player match itself
+-- does not exist until the put-up Confirm.
+CREATE TABLE IF NOT EXISTS team_match_replay_requests (
+	id             UUID        PRIMARY KEY DEFAULT uuid_generate_v4(),
+	team_match_id  UUID        NOT NULL REFERENCES team_matches (id),
+	match_order    SMALLINT    NOT NULL CHECK (match_order BETWEEN 1 AND 5),
+	player_id      UUID        NOT NULL REFERENCES players (id),
+	-- PENDING, AGREED or DECLINED, validated by the API.
+	status         TEXT        NOT NULL DEFAULT 'PENDING',
+	requested_by   TEXT        REFERENCES users (id) ON DELETE SET NULL,
+	answered_at    TIMESTAMPTZ,
+	created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+	updated_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+
+	-- Asking the same player again for the same match reopens their row.
+	CONSTRAINT team_match_replay_requests_match_order_player_id_key
+		UNIQUE (team_match_id, match_order, player_id)
+);
+
 -- The official racks of one player match, copied from the verified team submission.
 CREATE TABLE IF NOT EXISTS player_matches_racks (
 	id               UUID        PRIMARY KEY DEFAULT uuid_generate_v4(),
@@ -385,6 +411,8 @@ CREATE TABLE IF NOT EXISTS player_matches_racks (
 	rack_no          SMALLINT    NOT NULL CHECK (rack_no > 0),
 	breaker_side     TEXT        NOT NULL CHECK (breaker_side IN ('HOME', 'AWAY')),
 	winner_side      TEXT        NOT NULL CHECK (winner_side IN ('HOME', 'AWAY')),
+	-- How the rack ended (MAKE_8, BREAK_AND_RUN, …), validated by the API.
+	outcome          TEXT,
 	total_innings    SMALLINT    NOT NULL DEFAULT 0 CHECK (total_innings >= 0),
 	home_innings     SMALLINT    NOT NULL DEFAULT 0 CHECK (home_innings >= 0),
 	away_innings     SMALLINT    NOT NULL DEFAULT 0 CHECK (away_innings >= 0),
@@ -493,6 +521,7 @@ CREATE TABLE IF NOT EXISTS team_match_submission_player_matches_racks (
 	rack_no                                SMALLINT  NOT NULL CHECK (rack_no > 0),
 	breaker_side                           TEXT      NOT NULL CHECK (breaker_side IN ('HOME', 'AWAY')),
 	winner_side                            TEXT      NOT NULL CHECK (winner_side IN ('HOME', 'AWAY')),
+	outcome                                TEXT,
 	total_innings                          SMALLINT  NOT NULL DEFAULT 0 CHECK (total_innings >= 0),
 	home_innings                           SMALLINT  NOT NULL DEFAULT 0 CHECK (home_innings >= 0),
 	away_innings                           SMALLINT  NOT NULL DEFAULT 0 CHECK (away_innings >= 0),

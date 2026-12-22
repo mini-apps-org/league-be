@@ -1,6 +1,7 @@
 package matches
 
 import (
+	"reflect"
 	"testing"
 
 	"github.com/nguyentanvinh/league-be/internal/common"
@@ -14,7 +15,7 @@ func TestSubmitPlayerMatchResultRequestCopiesEveryField(t *testing.T) {
 	got := common.CopyFieldsByName[PlayerMatchResult](&body)
 
 	want := PlayerMatchResult{HomeGames: 1, AwayGames: 2, TotalInnings: 3, HomeInnings: 6, AwayInnings: 7, HomeDefShots: 4, AwayDefShots: 5}
-	if got != want {
+	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("copied %+v, want %+v", got, want)
 	}
 }

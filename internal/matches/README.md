@@ -23,7 +23,7 @@ extra backend tables.
 | 3. In-match scoring | Lag, racks, innings, defensive shots, time-outs, edit a rack, RESET, forfeit. Keeps the draft in IndexedDB, one per player match per team. Sends the result when the match ends | Stores each finished player match in the team's submission. Compares the two teams once both captains submit |
 | 4. Take-over | Request, RELEASE / DECLINE with a 20-second timer, hand the draft over, switch to view-only | Owns who scores each player match, so two phones can never both write. Holds the draft only until the new phone fetches it. Times out a request with no answer |
 
-How the phone's screens meet the backend over one night. Each arrow is the one call that
+How the phone's screens meet the backend over one play day. Each arrow is the one call that
 screen makes to save something; everything between those calls stays on the phone.
 
 ```mermaid
@@ -54,8 +54,8 @@ flowchart LR
 
 Words used below:
 
-- **Team match**: one night between two teams, 5 player matches. Table `team_matches`.
-- **Player match**: one home player against one away player, Match 1 to 5 of a night.
+- **Team match**: one play day between two teams, 5 player matches. Table `team_matches`.
+- **Player match**: one home player against one away player, Match 1 to 5 of a play day.
   Table `player_matches` (renamed from `individual_matches`).
 - **Rack**: one game inside a player match. Table `player_matches_racks`.
 - **Side**: `HOME` or `AWAY` inside a team match.
@@ -64,7 +64,7 @@ Words used below:
   has its own, and it can change from match to match.
 - **Version**: a number on the scorekeeper row that goes up by 1 at every handover. The
   scorekeeper's writes carry it, so a phone that lost control is rejected.
-- **Submission**: one team's finished version of the night, waiting to be verified.
+- **Submission**: one team's finished version of the play day, waiting to be verified.
 
 The name "session" is already taken twice in this codebase (`league_sessions`,
 `users_sessions`), so this design says **scorekeeper** and **draft** instead.
@@ -80,24 +80,24 @@ the official, published result; put-up writes only the players, skill levels and
 
 ```
 teams (home and away)
- └─ team_matches                        one night
-     ├─ player_matches                   official result, 5 per night
+ └─ team_matches                        one play day
+     ├─ player_matches                   official result, 5 per play day
      │   └─ player_matches_racks         official racks of one player match
      ├─ team_match_scorekeepers          one per team per player match
      ├─ team_match_takeover_requests     a teammate asking to score a player match
-     └─ team_match_submissions           one per team, 2 per night, waiting to be verified
+     └─ team_match_submissions           one per team, 2 per play day, waiting to be verified
          └─ team_match_submission_player_matches         one per finished player match
              └─ team_match_submission_player_matches_racks
 ```
 
 | Table | One row per | Why it exists |
 | --- | --- | --- |
-| `team_matches` (+5 columns, new status values) | team night | Who puts up first in Match 1; who holds the put-up lock; where the night is in its lifecycle |
-| `player_matches` (renamed from `individual_matches`) | team night × match 1..5 | Official result of one player against one player |
+| `team_matches` (+5 columns, new status values) | team play day | Who puts up first in Match 1; who holds the put-up lock; where the play day is in its lifecycle |
+| `player_matches` (renamed from `individual_matches`) | team play day × match 1..5 | Official result of one player against one player |
 | `player_matches_racks` | player match × rack | Official racks of that player match |
-| `team_match_scorekeepers` | team night × team × match 1..5 | Who may score that player match for that team right now, and the version |
+| `team_match_scorekeepers` | team play day × team × match 1..5 | Who may score that player match for that team right now, and the version |
 | `team_match_takeover_requests` | request | A teammate asking to score a player match, its 20-second deadline, and the draft while it is handed over |
-| `team_match_submissions` | team night × team | One team's version of the night, and whether the captain has submitted it |
+| `team_match_submissions` | team play day × team | One team's version of the play day, and whether the captain has submitted it |
 | `team_match_submission_player_matches` | submission × match 1..5 | Same columns as `player_matches`, so the two teams compare column by column |
 | `team_match_submission_player_matches_racks` | submission player match × rack | Same columns as `player_matches_racks` |
 
@@ -229,7 +229,7 @@ Unique: one row per `(player_match_id, rack_no)`.
 
 | Field | Type | Required | Default | Meaning |
 | --- | --- | --- | --- | --- |
-| `team_match_id` | UUID → `team_matches.id` | Yes | — | The team night |
+| `team_match_id` | UUID → `team_matches.id` | Yes | — | The team play day |
 | `team_id` | UUID → `teams.id` | Yes | — | Which of the two teams this scorekeeper scores for |
 | `match_order` | SMALLINT | Yes | — | Which player match, 1 to 5 |
 | `scorekeeper_user_id` | TEXT → `users.id` | Yes | — | Account that holds control now |
@@ -249,7 +249,7 @@ reach the scorekeeper check. If several sessions per user are ever allowed, add 
 | Field | Type | Required | Default | Meaning |
 | --- | --- | --- | --- | --- |
 | `id` | UUID | Yes | generated | Primary key, the `{request_id}` in the API |
-| `team_match_id` | UUID → `team_matches.id` | Yes | — | The team night |
+| `team_match_id` | UUID → `team_matches.id` | Yes | — | The team play day |
 | `team_id` | UUID → `teams.id` | Yes | — | The team whose scoring is requested |
 | `match_order` | SMALLINT | Yes | — | Which player match, 1 to 5 |
 | `requested_by` | TEXT → `users.id` | Yes | — | Teammate asking for control |
@@ -270,7 +270,7 @@ Partial unique index: at most one `PENDING` request per `(team_match_id, team_id
 | Field | Type | Required | Default | Meaning |
 | --- | --- | --- | --- | --- |
 | `id` | UUID | Yes | generated | Primary key |
-| `team_match_id` | UUID → `team_matches.id` | Yes | — | The team night |
+| `team_match_id` | UUID → `team_matches.id` | Yes | — | The team play day |
 | `team_id` | UUID → `teams.id` | Yes | — | Which team this version belongs to |
 | `submitted_by` | TEXT → `users.id` | No | — | Captain who submitted. NULL until then |
 | `submitted_at` | TIMESTAMPTZ | No | — | When the captain submitted. NULL while player matches are still arriving |
@@ -287,7 +287,7 @@ The same columns as `player_matches`, holding one team's version of one finished
 | --- | --- | --- | --- | --- |
 | `id` | UUID | Yes | `uuid_generate_v4()` | Primary key |
 | `team_match_submission_id` | UUID → `team_match_submissions.id` | Yes | — | The submission this belongs to |
-| `match_order` | SMALLINT | Yes | — | Match 1 to 5 of the night |
+| `match_order` | SMALLINT | Yes | — | Match 1 to 5 of the play day |
 | `outcome` | TEXT | Yes | `'PLAYED'` | `PLAYED`, `FORFEIT_HOME` (home could not play) or `FORFEIT_AWAY` |
 | `lag_winner_side` | TEXT | No | — | Who won the lag: `HOME` or `AWAY`. NULL for a forfeit |
 | `home_player_id` | UUID → `players.id` | No | — | Home player. NULL when the home side forfeits |
@@ -340,7 +340,7 @@ orders.
 
 ### Phone flow
 
-1. The away captain opens the night and taps **Start night · coin flip**.
+1. The away captain opens the play day and taps **Start play day · coin flip**.
 2. They call heads or tails; the phone flips at random.
 3. The winner chooses: **We put up first** or **Let the other team go first**.
 4. The phone saves the choice, then shows the order for all 5 matches: Match 1 to the
@@ -356,7 +356,7 @@ sequenceDiagram
     participant API as Backend
     participant DB as Postgres
     participant HP as Home phone
-    AC->>AP: Start night, call heads or tails
+    AC->>AP: Start play day, call heads or tails
     AP->>AP: Flip at random (the result is not sent)
     AC->>AP: The winner chooses who puts up first
     AP->>API: PUT /team-matches/{id}/first-put-up {first_put_up_side}
@@ -377,7 +377,7 @@ sequenceDiagram
 - Checks the caller is on the active roster of either team in this team match. An admin
   (holder of `match.delete`) may save it without being on a roster.
 - Runs this update. It creates no player matches: the put-up Confirm creates each one (Part
-  2). The update has no check-then-write race, and it starts the night:
+  2). The update has no check-then-write race, and it starts the play day:
 
 ```sql
 UPDATE team_matches
@@ -396,7 +396,7 @@ WHERE id = $1
 ```
 
 - 0 rows affected: the match is missing (404), or the first put-up is already saved or the
-  night is no longer `SCHEDULED` (409, `ErrFirstPutUpAlreadySet`). Tell them apart with a
+  play day is no longer `SCHEDULED` (409, `ErrFirstPutUpAlreadySet`). Tell them apart with a
   second `SELECT`, the same way `missingOrLiveTeamError` does.
 - Two phones saving at once: only one matches `status = 'SCHEDULED'`; the other gets 409 and
   reads the order that stands with `GET`.
@@ -482,17 +482,17 @@ sequenceDiagram
 `PUT /team-matches/{id}/player-matches/{match_order}/put-up` with
 `{"home_player_id": "…", "away_player_id": "…"}`:
 
-- The caller is a player of either team, or an admin, and the night is `IN_PROGRESS` with its
+- The caller is a player of either team, or an admin, and the play day is `IN_PROGRESS` with its
   first put-up saved; otherwise 403 or 409.
 - In one transaction, with the team match row locked (`SELECT … FOR UPDATE`) so every put-up
-  of the night is checked against the ones before it:
+  of the play day is checked against the ones before it:
   - The caller holds a live put-up lock; otherwise 409.
-  - Match `match_order` is not put up yet, and every earlier match is put up with at least
-    one team's result in; otherwise 409. A night is put up one match at a time: put up
-    Match n, a team scores it and submits, then Match n + 1 is put up. The other team's
-    result may still arrive later; the two are compared when the captains submit.
+  - Match `match_order` is not put up yet, and every earlier match is put up with both
+    teams' results in; otherwise 409 (`409009` when a result is missing). A play day is put up
+    one match at a time: put up Match n, both teams score it and submit, then Match n + 1 is
+    put up.
   - Each pick is on its team's active roster (400), keeps the team within the division's
-    `skill_level_cap` (409), and has not played tonight unless the team is short of players
+    `skill_level_cap` (409), and has not played this play day unless the team is short of players
     (409). These are the candidates' rules, below.
   - Inserts the row, `first_put_up_side` from `put_up_order`, skill levels from `players`, races
     from `race_chart`; the unique `(team_match_id, match_order)` key backs up the order check.
@@ -502,7 +502,7 @@ sequenceDiagram
 ### Put-up candidates
 
 `GET /team-matches/{id}/put-up-candidates` returns one team's active roster for that team's
-next put-up, with the player matches each player already played tonight. The phone decides
+next put-up, with the player matches each player already played this play day. The phone decides
 from `played_match_orders` which players to mark as playable, including the play-twice case
 when the team is short of players.
 
@@ -510,7 +510,7 @@ when the team is short of players.
   A player of either team, or a SUPER_ADMIN (a live role with code `SUPER_ADMIN`), may ask
   for either. Without it, a player gets their own team and a SUPER_ADMIN the home team.
   Anyone else on neither roster gets 403.
-- No match order: the verdict depends only on the picks the team has already saved tonight.
+- No match order: the verdict depends only on the picks the team has already saved this play day.
 - It is a `GET`, not a `POST` with the ids in a body: it reads and changes nothing, so it
   stays safe to repeat and to poll, and needs no CSRF token.
 
@@ -530,7 +530,7 @@ when the team is short of players.
 }
 ```
 
-- `played_match_orders`: the player matches of this night where this team already put the
+- `played_match_orders`: the player matches of this play day where this team already put the
   player up, ascending; `[]` when they have not played. It is the flag for the forfeit and
   play-twice case.
 - A player is **fresh** when `played_match_orders` is empty.
@@ -850,24 +850,28 @@ re-read.
 
 ## API contracts and build order
 
-Fourteen endpoints in the new package `internal/matches`, all under the `MATCH` permission. `…`
+Eighteen endpoints in the new package `internal/matches`, all under the `MATCH` permission. `…`
 is short for `/team-matches/{id}`. The team is always the caller's own, read from its active
 roster as the built submission route does, so no path carries a `{teamId}`.
 
 | Method and path | Who | Body | Success | Errors |
 | --- | --- | --- | --- | --- |
-| `GET /team-matches/{id}` | Anyone with `match.read` | — | 200: the night, `first_put_up_side`, `put_up_order`, the put-up lock, `player_matches` (each with `is_home_result_submitted` / `is_away_result_submitted`) and `viewer_side` | 404 |
+| `GET /team-matches/{id}` | Anyone with `match.read` | — | 200: the play day, `first_put_up_side`, `put_up_order`, the put-up lock, `player_matches` (each with `outcome`, `is_home_result_submitted` / `is_away_result_submitted` and `viewer_team_points`), `viewer_side`, `last_reset` and `replay_requests` | 404 |
 | `PUT /team-matches/{id}/first-put-up` | Either team's roster, or an admin | `first_put_up_side` | 200 + `put_up_order` | 404, 403 not on a roster, 409 already saved |
-| `GET /team-matches/{id}/put-up-candidates` | Either team's roster, or a SUPER_ADMIN; `?team_id=` picks the team | — | 200: `is_short_of_players` and the active roster, each player with `played_match_orders` | 400 bad `team_id`, 404, 403 not on a roster |
-| `PUT /team-matches/{id}/put-up-lock` | Either team's roster, or an admin | — | 200 + the team match, locked by the caller | 404, 403, 409 held by someone else or put-up not open |
+| `GET /team-matches/{id}/put-up-candidates` | Either team's roster, or a SUPER_ADMIN; `?team_id=` picks the team | — | 200: `is_short_of_players`, `skill_level_used`, `skill_level_cap` and the active roster, each player with `played_match_orders` | 400 bad `team_id`, 404, 403 not on a roster |
+| `PUT /team-matches/{id}/put-up-lock` | Either team's roster, or an admin | — | 200 + the team match, locked by the caller | 404, 403, `409007` held by someone else, 409 put-up not open |
 | `PUT /team-matches/{id}/put-up-lock/release` | The holder | — | 200 + the team match | 404 |
-| `PUT /team-matches/{id}/player-matches/{match_order}/put-up` | The put-up lock holder | `home_player_id`, `away_player_id` | 200 + the player match, `IN_PROGRESS` | 400 not on that roster, 404, 403, 409 lock not held, already put up, earlier match not put up, over the cap, already played |
+| `PUT /team-matches/{id}/player-matches/{match_order}/put-up` | The put-up lock holder | `home_player_id`, `away_player_id` | 200 + the player match, `IN_PROGRESS` | 400 not on that roster, 404, 403, `409008` lock not held, `409009` earlier results missing, `409010` over the cap, `409011` already played, `409015` replay player has not agreed, 409 already put up or earlier match not put up |
 | `GET …/scorekeepers` | Team roster | — | 200: scorekeeper and `version` of matches 1..5, pending requests, `server_time` | 403, 404 |
 | `POST …/player-matches/{match_order}/scorekeeper/claim` | Team roster | — | 200 + the scorekeeper, `version` 1 | 403, 404 not put up, `409002` held, 409 locked |
 | `POST …/player-matches/{match_order}/takeover-requests` | Team roster, not the scorekeeper | — | 201 + the request, `expires_at` | 400, 403, 404 not put up, `409003` nobody holds it, `409005` one pending, 409 locked |
 | `GET …/takeover-requests/{request_id}` | Requester, scorekeeper | — | 200: the request, and `handoff_draft` for the requester while it waits | 403, 404 |
 | `PATCH …/takeover-requests/{request_id}` | Scorekeeper (`RELEASE` + draft, `DECLINE`), requester (`CANCEL`, `HANDOFF_RECEIVED`) | `decision`, `draft`, `schema_version` | 200 + the request | 400, 403 not allowed for that decision, 404, `409004`, `409006` not pending or expired |
-| `PUT /team-matches/{id}/submission/player-matches/{match_order}` | The match's scorekeeper for the caller's team | `home_games`, `away_games`, `total_innings`, `home_innings`, `away_innings`, `home_def_shots`, `away_def_shots`, `scorekeeper_version` (`racks[]` and `lag_winner_side` come later) | 200 + the player match | 400 result does not fit the races or no `scorekeeper_version`, 403, 404 not put up, `409003` nobody holds it, `409004` stale version, 409 locked |
+| `PUT /team-matches/{id}/submission/player-matches/{match_order}` | The match's scorekeeper for the caller's team | `home_games`, `away_games`, `total_innings`, `home_innings`, `away_innings`, `home_def_shots`, `away_def_shots`, `scorekeeper_version`, optional `lag_winner_side` and `racks[]` | 200 + the player match | 400 result does not fit the races, racks do not add up to the games, or no `scorekeeper_version`, 403, 404 not put up, `409003` nobody holds it, `409004` stale version, `409012` locked |
+| `GET /team-matches/{id}/submission/player-matches/{match_order}` | Team roster | — | 200: the team's sent version with `lag_winner_side` and `racks[]` | 403, 404 not sent |
+| `PUT …/player-matches/{match_order}/reset` | The team's scorekeeper of the match (anyone on the team while unclaimed) | — | 200 + the team match, the match and its replay requests gone, `last_reset` set | 403, 404, `409014` a team has sent its result |
+| `PUT …/player-matches/{match_order}/forfeit` | The put-up lock holder | `forfeiting_side`, `winner_player_id` | 200 + the player match, `outcome` `FORFEIT_HOME`/`FORFEIT_AWAY`, both submissions written (2–0 points) | 400, 403, 404, `409008`, `409009`, `409010`, `409011`, `409013` the team still has a fresh player or an unasked replay player |
+| `PUT …/player-matches/{match_order}/replay-request` | The put-up lock holder | `player_id`, `is_agreed` | 200 + the team match, the player's answer upserted in `replay_requests` (`AGREED`/`DECLINED`) | 400 not on a roster, 403, 404, `409008`, `409010`, 409 player has not played or team not short |
 | `PUT …/submission` | Team captain | sportsmanship rating (see Open questions) | 200 + comparison once both are in | 409 matches missing, 409 locked |
 | `GET /team-matches/{id}/submissions` | Both teams, admin | — | 200 both submissions + differing match numbers | 404 |
 
@@ -1097,6 +1101,37 @@ today, plus:
 | Requester taps Cancel | `PATCH` `CANCEL` | Back to view-only |
 | Any write gets `409004` | `GET …/scorekeepers` | View-only; keep the local draft as unsent racks |
 
+### Reset, forfeit and replay player
+
+Added 2026-12-21 for the scorekeeping screens (walkthrough steps 9–11).
+
+- **Reset.** A wrong player was put up and players can't be swapped mid-match. The team's
+  scorekeeper deletes the player match (with both teams' scorekeepers and its take-over
+  requests) before either team has sent a result; both players go back to the pool and the
+  match is put up again. `team_matches.last_reset_*` records which match and which team, so
+  the other phone can say "{team} reset Match N" and drop its draft.
+- **Forfeit.** A team short of players with no one able or willing to replay records a
+  forfeit from the put-up phone. The player match is created with only the winning side's
+  player and `outcome` `FORFEIT_HOME` or `FORFEIT_AWAY` (the side that forfeited), and both
+  teams' submissions get it at once with 2 points to the winner and 0 to the forfeiting team,
+  so the next put-up opens. Refused (`409013`) while the forfeiting team still has a player who
+  has not played within the cap, or a player who already played, fits, and has not declined
+  (a `DECLINED` row in `team_match_replay_requests` for that match).
+- **Replay player.** `team_match_replay_requests`: one row per player per match (the player
+  match does not exist until Confirm, so the row hangs off the team match and the match order).
+  The put-up phone picks a player who already played (team short, within the cap), asks them in
+  person, and records the answer in one call: `PUT …/player-matches/{order}/replay-request`
+  with `is_agreed`, upserted as `AGREED` or `DECLINED`. Answering for another player keeps the
+  earlier rows; answering again for the same player replaces theirs. There is no request left
+  waiting and no screen on the player's phone. Confirm accepts a player who already played only
+  with an `AGREED` row for that match (`409015`). Rows stay as the record of who replayed; a
+  reset of the match deletes its rows. Open: whether a player may replay more than once a play day
+  (nothing stops it today).
+
+Migrations: `20261221-1-add-outcome-for-player-matches-and-racks.sql`,
+`20261221-2-add-last-reset-and-replay-request-for-team-matches.sql`,
+`20261221-3-add-team-match-replay-requests.sql`.
+
 ### Build order
 
 - [x] **Schema.** Done: migrations `20261213-1` to `20261217-2` and `000001-init.sql`. Test init
@@ -1105,7 +1140,7 @@ today, plus:
   `internal/matches` and `internal/platform/router/match.go`; table tests in
   `services_test.go` for 409, the status change and the `put_up_order` rule.
 - [x] **Put-up.** Candidates, the put-up lock, and the Confirm that creates the player
-  match; table tests for the lock, the match order, the cap and the played-tonight rule.
+  match; table tests for the lock, the match order, the cap and the played-this play day rule.
 - [x] **Scorekeeper lock.** Claim, list, the version check as a helper every write uses.
   Built 2026-12-18 (`*_scorekeeper.go`), with the version check on the submission `PUT`.
 - [x] **Take-over.** Request, release with draft, decline, cancel, handoff received, lazy
@@ -1126,7 +1161,7 @@ today, plus:
 - [ ] **Forfeit at put-up.** When `is_short_of_players` is true the team may forfeit instead
   of playing someone twice. How is it saved: a `forfeit: true` body on `PUT …/put-up`, or its
   own endpoint, and does the player match then skip `IN_PROGRESS`? Also: may the same player
-  play twice more than once a night?
+  play twice more than once a play day?
 - [ ] **Changing a pick.** Recommended: no, since the other side has already answered it. An
   admin endpoint could delete one match's player match before any result
   is sent; RESET on the phone no longer can.

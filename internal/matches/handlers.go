@@ -23,7 +23,7 @@ func NewHandler(cfg *config.Config, service Service) Handler {
 }
 
 // @Summary		Get a team match
-// @Description	One team night. `put_up_order` is the side that puts up first in Match 1 to 5, null until the coin flip is saved. `player_matches` are the matches put up so far, each with whether each team has sent its result; `viewer_side` is the caller's team, null when they are on neither roster. Team matches of a deleted division are left out.
+// @Description	One team play day. `put_up_order` is the side that puts up first in Match 1 to 5, null until the coin flip is saved. `player_matches` are the matches put up so far, each with whether each team has sent its result; `viewer_side` is the caller's team, null when they are on neither roster. Team matches of a deleted division are left out.
 // @Tags			team-matches
 // @Produce		json
 // @Param			id	path		string	true	"team match id (uuid)"
@@ -49,7 +49,7 @@ func (h *Handler) GetTeamMatchByID(w http.ResponseWriter, r *http.Request) {
 }
 
 // @Summary		Save the first put-up (coin flip)
-// @Description	Saves which side puts up first in Match 1, chosen by the coin flip on the phone; Matches 2 to 5 alternate. The coin result itself is not sent. The night moves from `SCHEDULED` to `IN_PROGRESS`. It is saved once: the phone may flip as often as it likes, then sends the final choice. A second save gets 409. Only a player on either team's active roster, or an admin, may save it.
+// @Description	Saves which side puts up first in Match 1, chosen by the coin flip on the phone; Matches 2 to 5 alternate. The coin result itself is not sent. The play day moves from `SCHEDULED` to `IN_PROGRESS`. It is saved once: the phone may flip as often as it likes, then sends the final choice. A second save gets 409. Only a player on either team's active roster, or an admin, may save it.
 // @Tags			team-matches
 // @Accept			json
 // @Produce		json
@@ -60,7 +60,7 @@ func (h *Handler) GetTeamMatchByID(w http.ResponseWriter, r *http.Request) {
 // @Failure		401		{object}	handler.ErrorResponse	"401001 SESSION_COOKIE_ABSENT | 401002 SESSION_INVALID"
 // @Failure		403		{object}	handler.ErrorResponse	"403001 CSRF_COOKIE_ABSENT | 403002 CSRF_TOKEN_MISMATCH | 403005 PERMISSION_DENIED (not on either roster)"
 // @Failure		404		{object}	handler.ErrorResponse	"404001 NOT_FOUND"
-// @Failure		409		{object}	handler.ErrorResponse	"409001 CONFLICT (already saved, or the night is no longer SCHEDULED)"
+// @Failure		409		{object}	handler.ErrorResponse	"409001 CONFLICT (already saved, or the play day is no longer SCHEDULED)"
 // @Security		CSRFToken
 // @Router			/team-matches/{id}/first-put-up [put]
 func (h *Handler) UpdateTeamMatchFirstPutUp(w http.ResponseWriter, r *http.Request) {
@@ -92,7 +92,7 @@ func (h *Handler) UpdateTeamMatchFirstPutUp(w http.ResponseWriter, r *http.Reque
 }
 
 // @Summary		List put-up candidates
-// @Description	A team's active roster for its next put-up in this team match. A player gets their own team, from their roster, and `team_id` is ignored. A SUPER_ADMIN bypasses the roster check: `team_id` picks the home or the away team (any other is a 400), and without it they get the home team. `played_match_orders` lists the player matches tonight the team already put each player up for; empty means the player has not played. `is_short_of_players` is true when no player who has not played can be put up within the skill level cap of 23, so one who has may play twice.
+// @Description	A team's active roster for its next put-up in this team match. A player gets their own team, from their roster, and `team_id` is ignored. A SUPER_ADMIN bypasses the roster check: `team_id` picks the home or the away team (any other is a 400), and without it they get the home team. `played_match_orders` lists the player matches this play day the team already put each player up for; empty means the player has not played. `is_short_of_players` is true when no player who has not played can be put up within the skill level cap of 23, so one who has may play twice.
 // @Tags			team-matches
 // @Produce		json
 // @Param			id		path		string	true	"team match id (uuid)"
@@ -145,7 +145,7 @@ func (h *Handler) ListPutUpCandidates(w http.ResponseWriter, r *http.Request) {
 // @Failure		401	{object}	handler.ErrorResponse	"401001 SESSION_COOKIE_ABSENT | 401002 SESSION_INVALID"
 // @Failure		403	{object}	handler.ErrorResponse	"403001 CSRF_COOKIE_ABSENT | 403002 CSRF_TOKEN_MISMATCH | 403005 PERMISSION_DENIED (not on either roster)"
 // @Failure		404	{object}	handler.ErrorResponse	"404001 NOT_FOUND"
-// @Failure		409	{object}	handler.ErrorResponse	"409001 CONFLICT (another phone holds the lock, or put-up is not open)"
+// @Failure		409	{object}	handler.ErrorResponse	"409001 CONFLICT (put-up is not open) | 409007 PUT_UP_LOCK_HELD"
 // @Security		CSRFToken
 // @Router			/team-matches/{id}/put-up-lock [put]
 func (h *Handler) UpdateTeamMatchPutUpLock(w http.ResponseWriter, r *http.Request) {
@@ -191,7 +191,7 @@ func (h *Handler) DeleteTeamMatchPutUpLock(w http.ResponseWriter, r *http.Reques
 }
 
 // @Summary		Put up a player match
-// @Description	The put-up Confirm: both players of Match `match_order`, picked on the phone that holds the put-up lock, saved as one new player match, `IN_PROGRESS`, with each player's skill level and the races from the race chart. Matches are put up in order. Each pick must be on its team's active roster, keep the team within the division's skill level cap, and not have played tonight unless the team is short of players (see `put-up-candidates`). Releases the lock.
+// @Description	The put-up Confirm: both players of Match `match_order`, picked on the phone that holds the put-up lock, saved as one new player match, `IN_PROGRESS`, with each player's skill level and the races from the race chart. Matches are put up in order. Each pick must be on its team's active roster, keep the team within the division's skill level cap, and not have played this play day unless the team is short of players (see `put-up-candidates`). Releases the lock.
 // @Tags			team-matches
 // @Accept			json
 // @Produce		json
@@ -203,7 +203,7 @@ func (h *Handler) DeleteTeamMatchPutUpLock(w http.ResponseWriter, r *http.Reques
 // @Failure		401			{object}	handler.ErrorResponse	"401001 SESSION_COOKIE_ABSENT | 401002 SESSION_INVALID"
 // @Failure		403			{object}	handler.ErrorResponse	"403001 CSRF_COOKIE_ABSENT | 403002 CSRF_TOKEN_MISMATCH | 403005 PERMISSION_DENIED (not on either roster)"
 // @Failure		404			{object}	handler.ErrorResponse	"404001 NOT_FOUND"
-// @Failure		409			{object}	handler.ErrorResponse	"409001 CONFLICT (lock not held, already put up, earlier match not put up, put-up not open, over the cap, or already played)"
+// @Failure		409			{object}	handler.ErrorResponse	"409001 CONFLICT (already put up, earlier match not put up, put-up not open) | 409008 PUT_UP_LOCK_NOT_HELD | 409009 PREVIOUS_RESULTS_MISSING | 409010 SKILL_LEVEL_CAP_EXCEEDED | 409011 PLAYER_ALREADY_PLAYED | 409015 REPLAY_NOT_AGREED"
 // @Security		CSRFToken
 // @Router			/team-matches/{id}/player-matches/{match_order}/put-up [put]
 func (h *Handler) PutUpPlayerMatch(w http.ResponseWriter, r *http.Request) {
@@ -265,7 +265,7 @@ func (h *Handler) parseTeamMatchRequest(w http.ResponseWriter, r *http.Request) 
 }
 
 // @Summary		Submit a player match result
-// @Description	Sends the caller's team's result of one player match to that team's submission. Each team scores the match on its own phone and sends its own version; the team comes from the caller's active roster. Only the match's scorekeeper may send it, with the `scorekeeper_version` it holds; a phone that lost control gets 409004. Exactly one player must reach their race. The players, skill levels and races are copied from the put-up, and the points are computed: 3-0 on a shutout, 2-1 when the loser reached the hill, 2-0 otherwise. Sending again replaces it until the submission locks. The next match's put-up opens once either team has sent this one. A SUPER_ADMIN bypasses the roster check and sends the home team's result.
+// @Description	Sends the caller's team's result of one player match to that team's submission. Each team scores the match on its own phone and sends its own version; the team comes from the caller's active roster. Only the match's scorekeeper may send it, with the `scorekeeper_version` it holds; a phone that lost control gets 409004. Exactly one player must reach their race. `lag_winner_side` and `racks` are optional; sent racks are numbered from 1 and each side won as many as its games, and they replace the racks sent before. The players, skill levels and races are copied from the put-up, and the points are computed: 3-0 on a shutout, 2-1 when the loser reached the hill, 2-0 otherwise. Sending again replaces it until the submission locks. The next match's put-up opens once both teams have sent this one. A SUPER_ADMIN bypasses the roster check and sends the home team's result.
 // @Tags			team-matches
 // @Accept			json
 // @Produce		json
@@ -277,7 +277,7 @@ func (h *Handler) parseTeamMatchRequest(w http.ResponseWriter, r *http.Request) 
 // @Failure		401			{object}	handler.ErrorResponse	"401001 SESSION_COOKIE_ABSENT | 401002 SESSION_INVALID"
 // @Failure		403			{object}	handler.ErrorResponse	"403001 CSRF_COOKIE_ABSENT | 403002 CSRF_TOKEN_MISMATCH | 403005 PERMISSION_DENIED (not on either roster)"
 // @Failure		404			{object}	handler.ErrorResponse	"404001 NOT_FOUND (team match, or the player match is not put up)"
-// @Failure		409			{object}	handler.ErrorResponse	"409001 CONFLICT (the team's submission is locked) | 409003 SCOREKEEPER_NOT_HELD | 409004 SCOREKEEPER_VERSION_STALE"
+// @Failure		409			{object}	handler.ErrorResponse	"409012 SUBMISSION_LOCKED | 409003 SCOREKEEPER_NOT_HELD | 409004 SCOREKEEPER_VERSION_STALE"
 // @Security		CSRFToken
 // @Router			/team-matches/{id}/submission/player-matches/{match_order} [put]
 func (h *Handler) SubmitPlayerMatchResult(w http.ResponseWriter, r *http.Request) {
@@ -304,6 +304,10 @@ func (h *Handler) SubmitPlayerMatchResult(w http.ResponseWriter, r *http.Request
 	}
 
 	result := common.CopyFieldsByName[PlayerMatchResult](&body)
+	if body.LagWinnerSide != nil {
+		result.LagWinner = common.Pointer(MatchSide(*body.LagWinnerSide))
+	}
+	result.RackResults = newRackResults(body.Racks)
 	playerMatch, err := h.service.SubmitPlayerMatchResult(r.Context(), userID, teamMatchID, matchOrder, *body.ScorekeeperVersion, result)
 	if err != nil {
 		h.ReturnWithError(w, r, err)

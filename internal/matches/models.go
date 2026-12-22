@@ -8,14 +8,14 @@ import (
 	"github.com/nguyentanvinh/league-be/internal/platform/handler"
 )
 
-// playerMatchesPerTeamMatch is the number of player matches in one team night.
+// playerMatchesPerTeamMatch is the number of player matches in one team play day.
 const playerMatchesPerTeamMatch = 5
 
 // putUpLockDuration is how long a claim of the put-up lease lasts; the phone renews it well
 // within this while the put-up screen is open.
 const putUpLockDuration = 60 * time.Second
 
-// TeamMatchStatus is where a team night is in its lifecycle. The schema doesn't check it.
+// TeamMatchStatus is where a team play day is in its lifecycle. The schema doesn't check it.
 type TeamMatchStatus string
 
 const (
@@ -25,7 +25,7 @@ const (
 	TeamMatchStatusPublished           TeamMatchStatus = "PUBLISHED"
 )
 
-// MatchSide is one of the two teams of a team night.
+// MatchSide is one of the two teams of a team play day.
 type MatchSide string
 
 const (
@@ -43,6 +43,26 @@ const (
 	PlayerMatchStatusInProgress PlayerMatchStatus = "IN_PROGRESS"
 	PlayerMatchStatusPublished  PlayerMatchStatus = "PUBLISHED"
 )
+
+// getSideByTeam is the side of the team in this play day, or nil for no team.
+func (m TeamMatch) getSideByTeam(teamID *string) *string {
+	if teamID == nil {
+		return nil
+	}
+	side := string(MatchSideAway)
+	if *teamID == m.HomeTeamID {
+		side = string(MatchSideHome)
+	}
+	return &side
+}
+
+// getTeamIDBySide is the team playing the side in this play day.
+func (m TeamMatch) getTeamIDBySide(side MatchSide) string {
+	if side == MatchSideHome {
+		return m.HomeTeamID
+	}
+	return m.AwayTeamID
+}
 
 // otherMatchSide is the side that is not side.
 func otherMatchSide(side MatchSide) MatchSide {
@@ -70,10 +90,14 @@ type TeamMatch struct {
 	PutUpLockedBy     *string    `db:"put_up_locked_by"`
 	PutUpLockedByName *string    `db:"put_up_locked_by_name"`
 	PutUpLockedUntil  *time.Time `db:"put_up_locked_until"`
-	// The division's 23-Rule: the most one team's put-ups on a night may add up to.
-	SkillLevelCap int16     `db:"skill_level_cap"`
-	CreatedAt     time.Time `db:"created_at"`
-	UpdatedAt     time.Time `db:"updated_at"`
+	// The division's 23-Rule: the most one team's put-ups on a play day may add up to.
+	SkillLevelCap int16 `db:"skill_level_cap"`
+	// The last player match reset back to put-up, and by which team.
+	LastResetMatchOrder *int16     `db:"last_reset_match_order"`
+	LastResetTeamID     *string    `db:"last_reset_team_id"`
+	LastResetAt         *time.Time `db:"last_reset_at"`
+	CreatedAt           time.Time  `db:"created_at"`
+	UpdatedAt           time.Time  `db:"updated_at"`
 }
 
 // isPutUpLockedBy is whether userID holds a live put-up lease on the team match.
@@ -81,33 +105,35 @@ func (m TeamMatch) isPutUpLockedBy(userID string) bool {
 	return m.PutUpLockedBy != nil && *m.PutUpLockedBy == userID
 }
 
-// PlayerMatch is one player against one player of a team night. Rows from before the put-up
+// PlayerMatch is one player against one player of a team play day. Rows from before the put-up
 // flow may lack a player, so the player columns are nullable.
 type PlayerMatch struct {
-	ID             string            `db:"id"`
-	TeamMatchID    string            `db:"team_match_id"`
-	MatchOrder     int16             `db:"match_order"`
-	FirstPutUpSide MatchSide         `db:"first_put_up_side"`
-	Status         PlayerMatchStatus `db:"status"`
-	HomePlayerID   *string           `db:"home_player_id"`
-	HomePlayerName *string           `db:"home_player_name"`
-	HomeSkillLevel *int16            `db:"home_skill_level"`
-	HomeRace       *int16            `db:"home_race"`
-	AwayPlayerID   *string           `db:"away_player_id"`
-	AwayPlayerName *string           `db:"away_player_name"`
-	AwaySkillLevel *int16            `db:"away_skill_level"`
-	AwayRace       *int16            `db:"away_race"`
+	ID             string             `db:"id"`
+	TeamMatchID    string             `db:"team_match_id"`
+	MatchOrder     int16              `db:"match_order"`
+	FirstPutUpSide MatchSide          `db:"first_put_up_side"`
+	Status         PlayerMatchStatus  `db:"status"`
+	Outcome        PlayerMatchOutcome `db:"outcome"`
+	HomePlayerID   *string            `db:"home_player_id"`
+	HomePlayerName *string            `db:"home_player_name"`
+	HomeSkillLevel *int16             `db:"home_skill_level"`
+	HomeRace       *int16             `db:"home_race"`
+	AwayPlayerID   *string            `db:"away_player_id"`
+	AwayPlayerName *string            `db:"away_player_name"`
+	AwaySkillLevel *int16             `db:"away_skill_level"`
+	AwayRace       *int16             `db:"away_race"`
 	// Whether each team has sent its result for this match to its submission.
 	IsHomeResultSubmitted bool      `db:"is_home_result_submitted"`
 	IsAwayResultSubmitted bool      `db:"is_away_result_submitted"`
 	UpdatedAt             time.Time `db:"updated_at"`
+	// The points in the caller's team's sent result; nil until it is sent. Set by the service.
+	ViewerTeamPoints *PlayerMatchPoints `db:"-"`
 }
 
-// TODO vincent: Will bring back after clear the business
 // isSubmittedByBothTeams is whether both teams have sent their result for this match.
-// func (m PlayerMatch) isSubmittedByBothTeams() bool {
-// 	return m.IsHomeResultSubmitted && m.IsAwayResultSubmitted
-// }
+func (m PlayerMatch) isSubmittedByBothTeams() bool {
+	return m.IsHomeResultSubmitted && m.IsAwayResultSubmitted
+}
 
 // isSubmittedByEitherTeam is whether at least one team has sent its result for this match.
 func (m PlayerMatch) isSubmittedByEitherTeam() bool {
@@ -124,6 +150,10 @@ type PlayerMatchResult struct {
 	AwayInnings  int
 	HomeDefShots int
 	AwayDefShots int
+	// Left out by an older phone. Named apart from the request's fields, which are copied by
+	// name.
+	LagWinner   *MatchSide
+	RackResults []RackResult
 }
 
 // PlayerMatchPoints is what each team earns from one finished player match.
@@ -137,6 +167,7 @@ type PlayerMatchPoints struct {
 type SubmitPlayerMatchResultServiceParams struct {
 	TeamID     string
 	MatchOrder int
+	Outcome    PlayerMatchOutcome
 	Result     PlayerMatchResult
 	Points     PlayerMatchPoints
 	EnteredBy  string
@@ -152,6 +183,10 @@ type SubmitPlayerMatchResultRequest struct {
 	AwayDefShots int `json:"away_def_shots" example:"0"`
 	// The version the phone scores with, from the claim or the take-over. Required.
 	ScorekeeperVersion *int `json:"scorekeeper_version" example:"1"`
+	// Who won the lag, and the racks in the order they were played. Both optional; sent racks
+	// must add up to the games.
+	LagWinnerSide *string             `json:"lag_winner_side" example:"HOME" enums:"HOME,AWAY"`
+	Racks         []SubmitRackRequest `json:"racks"`
 }
 
 // scorePlayerMatchResult checks a result against the races put up for the match and gives
@@ -196,12 +231,14 @@ func scorePlayerMatchResult(playerMatch PlayerMatch, result PlayerMatchResult) (
 	return PlayerMatchPoints{HomePoints: loserPoints, AwayPoints: winnerPoints}, nil
 }
 
-// TeamMatchDetail is a team night with the player matches put up so far, in match order,
+// TeamMatchDetail is a team play day with the player matches put up so far, in match order,
 // and the side of the team whose active roster holds the caller's player.
 type TeamMatchDetail struct {
 	TeamMatch
 	PlayerMatches []PlayerMatch
 	ViewerSide    *MatchSide // nil when the caller is on neither roster
+	// The play day's replay answers, by match order.
+	ReplayRequests []ReplayRequest
 }
 
 // PutUpPlayerMatchServiceParams creates one player match from the put-up Confirm: both
@@ -269,18 +306,25 @@ type TeamMatchResponse struct {
 	PutUpLockedUntil  *time.Time `json:"put_up_locked_until"`
 	// The player matches put up so far, in match order.
 	PlayerMatches []PlayerMatchResponse `json:"player_matches"`
-	// The caller's team in this night: the side whose active roster holds their player. Null
+	// The caller's team in this play day: the side whose active roster holds their player. Null
 	// when they are on neither roster.
-	ViewerSide *string   `json:"viewer_side" enums:"HOME,AWAY"`
-	CreatedAt  time.Time `json:"created_at"`
-	UpdatedAt  time.Time `json:"updated_at"`
+	ViewerSide *string `json:"viewer_side" enums:"HOME,AWAY"`
+	// The last player match reset back to put-up; null when none was.
+	LastReset *LastResetResponse `json:"last_reset"`
+	// Players who already played, asked to play a match again, with their answers, by match.
+	ReplayRequests []ReplayRequestResponse `json:"replay_requests"`
+	CreatedAt      time.Time               `json:"created_at"`
+	UpdatedAt      time.Time               `json:"updated_at"`
 }
 
 type PlayerMatchResponse struct {
-	ID             string  `json:"id" format:"uuid"`
-	MatchOrder     int     `json:"match_order" example:"1"`
-	FirstPutUpSide string  `json:"first_put_up_side" example:"HOME" enums:"HOME,AWAY"`
-	Status         string  `json:"status" example:"IN_PROGRESS" enums:"IN_PROGRESS,PUBLISHED"`
+	ID             string `json:"id" format:"uuid"`
+	MatchOrder     int    `json:"match_order" example:"1"`
+	FirstPutUpSide string `json:"first_put_up_side" example:"HOME" enums:"HOME,AWAY"`
+	Status         string `json:"status" example:"IN_PROGRESS" enums:"IN_PROGRESS,PUBLISHED"`
+	// PLAYED, or FORFEIT_HOME / FORFEIT_AWAY: that team could not field a player, and the
+	// forfeiting side's player is null.
+	Outcome        string  `json:"outcome" example:"PLAYED" enums:"PLAYED,FORFEIT_HOME,FORFEIT_AWAY"`
 	HomePlayerID   *string `json:"home_player_id" format:"uuid"`
 	HomePlayerName *string `json:"home_player_name" example:"Pablo Gonzalez Moreno"`
 	HomeSkillLevel *int16  `json:"home_skill_level" example:"4"`
@@ -290,17 +334,26 @@ type PlayerMatchResponse struct {
 	AwaySkillLevel *int16  `json:"away_skill_level" example:"6"`
 	AwayRace       *int16  `json:"away_race" example:"5"`
 	// Whether each team has sent its result for this match.
-	IsHomeResultSubmitted bool      `json:"is_home_result_submitted"`
-	IsAwayResultSubmitted bool      `json:"is_away_result_submitted"`
-	UpdatedAt             time.Time `json:"updated_at"`
+	IsHomeResultSubmitted bool `json:"is_home_result_submitted"`
+	IsAwayResultSubmitted bool `json:"is_away_result_submitted"`
+	// The points in the caller's team's sent result; null until it is sent, and on a response
+	// that is not the team match.
+	ViewerTeamPoints *PlayerMatchPointsResponse `json:"viewer_team_points"`
+	UpdatedAt        time.Time                  `json:"updated_at"`
+}
+
+type PlayerMatchPointsResponse struct {
+	HomePoints int `json:"home_points" example:"2"`
+	AwayPoints int `json:"away_points" example:"0"`
 }
 
 func newPlayerMatchResponse(playerMatch PlayerMatch) PlayerMatchResponse {
-	return PlayerMatchResponse{
+	response := PlayerMatchResponse{
 		ID:                    playerMatch.ID,
 		MatchOrder:            int(playerMatch.MatchOrder),
 		FirstPutUpSide:        string(playerMatch.FirstPutUpSide),
 		Status:                string(playerMatch.Status),
+		Outcome:               string(playerMatch.Outcome),
 		HomePlayerID:          playerMatch.HomePlayerID,
 		HomePlayerName:        playerMatch.HomePlayerName,
 		HomeSkillLevel:        playerMatch.HomeSkillLevel,
@@ -313,6 +366,13 @@ func newPlayerMatchResponse(playerMatch PlayerMatch) PlayerMatchResponse {
 		IsAwayResultSubmitted: playerMatch.IsAwayResultSubmitted,
 		UpdatedAt:             playerMatch.UpdatedAt,
 	}
+	if playerMatch.ViewerTeamPoints != nil {
+		response.ViewerTeamPoints = &PlayerMatchPointsResponse{
+			HomePoints: playerMatch.ViewerTeamPoints.HomePoints,
+			AwayPoints: playerMatch.ViewerTeamPoints.AwayPoints,
+		}
+	}
+	return response
 }
 
 func newTeamMatchResponse(detail TeamMatchDetail) TeamMatchResponse {
@@ -334,6 +394,7 @@ func newTeamMatchResponse(detail TeamMatchDetail) TeamMatchResponse {
 		PutUpLockedByName: teamMatch.PutUpLockedByName,
 		PutUpLockedUntil:  teamMatch.PutUpLockedUntil,
 		PlayerMatches:     make([]PlayerMatchResponse, 0, len(detail.PlayerMatches)),
+		ReplayRequests:    make([]ReplayRequestResponse, 0, len(detail.ReplayRequests)),
 		CreatedAt:         teamMatch.CreatedAt,
 		UpdatedAt:         teamMatch.UpdatedAt,
 	}
@@ -348,6 +409,17 @@ func newTeamMatchResponse(detail TeamMatchDetail) TeamMatchResponse {
 		side := string(*teamMatch.FirstPutUpSide)
 		response.FirstPutUpSide = &side
 	}
+	if teamMatch.LastResetMatchOrder != nil && teamMatch.LastResetAt != nil {
+		response.LastReset = &LastResetResponse{
+			MatchOrder: int(*teamMatch.LastResetMatchOrder),
+			Side:       teamMatch.getSideByTeam(teamMatch.LastResetTeamID),
+			ResetAt:    *teamMatch.LastResetAt,
+		}
+	}
+	for _, request := range detail.ReplayRequests {
+		response.ReplayRequests = append(response.ReplayRequests, newReplayRequestResponse(request))
+	}
+
 	if order := teamMatch.PutUpOrder(); order != nil {
 		response.PutUpOrder = make([]string, 0, len(order))
 		for _, side := range order {
@@ -358,7 +430,7 @@ func newTeamMatchResponse(detail TeamMatchDetail) TeamMatchResponse {
 }
 
 // PutUpRosterPlayer is one active roster player of a team in a team match, with the player
-// matches of that night the team already put them up for.
+// matches of that play day the team already put them up for.
 type PutUpRosterPlayer struct {
 	PlayerID          string  `db:"player_id"`
 	MemberID          string  `db:"member_id"`
@@ -373,17 +445,24 @@ func (p PutUpRosterPlayer) hasPlayed() bool {
 
 type PutUpCandidates struct {
 	IsShortOfPlayers bool
+	SkillLevelUsed   int
+	SkillLevelCap    int
 	Candidates       []PutUpRosterPlayer
 }
 
 // newPutUpCandidates returns the team's active roster for its next put-up, given the skill
-// levels it has already put up tonight and the division's cap. The team is short of players
-// when no player who has not played tonight can be put up within the cap.
+// levels it has already put up this play day and the division's cap. The team is short of players
+// when no player who has not played this play day can be put up within the cap.
 func newPutUpCandidates(players []PutUpRosterPlayer, skillLevelUsed, skillLevelCap int) PutUpCandidates {
 	isShortOfPlayers := !slices.ContainsFunc(players, func(player PutUpRosterPlayer) bool {
 		return !player.hasPlayed() && skillLevelUsed+int(player.SkillLevel) <= skillLevelCap
 	})
-	return PutUpCandidates{IsShortOfPlayers: isShortOfPlayers, Candidates: players}
+	return PutUpCandidates{
+		IsShortOfPlayers: isShortOfPlayers,
+		SkillLevelUsed:   skillLevelUsed,
+		SkillLevelCap:    skillLevelCap,
+		Candidates:       players,
+	}
 }
 
 type PutUpCandidateResponse struct {
@@ -391,21 +470,27 @@ type PutUpCandidateResponse struct {
 	MemberID   string `json:"member_id" example:"10234"`
 	FullName   string `json:"full_name" example:"Nguyen Van A"`
 	SkillLevel int    `json:"skill_level" example:"5"`
-	// The player matches tonight this team already put the player up for, ascending; empty
+	// The player matches this play day this team already put the player up for, ascending; empty
 	// when they have not played.
 	PlayedMatchOrders []int `json:"played_match_orders" example:"1,3"`
 }
 
 type PutUpCandidatesResponse struct {
-	// No player who has not played tonight can be put up within the cap, so one who has may
+	// No player who has not played this play day can be put up within the cap, so one who has may
 	// play twice, or the team forfeits the match.
-	IsShortOfPlayers bool                     `json:"is_short_of_players"`
-	Candidates       []PutUpCandidateResponse `json:"candidates"`
+	IsShortOfPlayers bool `json:"is_short_of_players"`
+	// The skill levels the team has put up this play day, and the division's cap on them: a player
+	// whose skill level takes the sum past the cap cannot be put up.
+	SkillLevelUsed int                      `json:"skill_level_used" example:"16"`
+	SkillLevelCap  int                      `json:"skill_level_cap" example:"23"`
+	Candidates     []PutUpCandidateResponse `json:"candidates"`
 }
 
 func newPutUpCandidatesResponse(putUpCandidates PutUpCandidates) PutUpCandidatesResponse {
 	response := PutUpCandidatesResponse{
 		IsShortOfPlayers: putUpCandidates.IsShortOfPlayers,
+		SkillLevelUsed:   putUpCandidates.SkillLevelUsed,
+		SkillLevelCap:    putUpCandidates.SkillLevelCap,
 		Candidates:       make([]PutUpCandidateResponse, 0, len(putUpCandidates.Candidates)),
 	}
 	for _, candidate := range putUpCandidates.Candidates {

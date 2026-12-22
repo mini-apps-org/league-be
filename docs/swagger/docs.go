@@ -1713,7 +1713,7 @@ const docTemplate = `{
         },
         "/team-matches/{id}": {
             "get": {
-                "description": "One team night. ` + "`" + `put_up_order` + "`" + ` is the side that puts up first in Match 1 to 5, null until the coin flip is saved. ` + "`" + `player_matches` + "`" + ` are the matches put up so far, each with whether each team has sent its result; ` + "`" + `viewer_side` + "`" + ` is the caller's team, null when they are on neither roster. Team matches of a deleted division are left out.",
+                "description": "One team play day. ` + "`" + `put_up_order` + "`" + ` is the side that puts up first in Match 1 to 5, null until the coin flip is saved. ` + "`" + `player_matches` + "`" + ` are the matches put up so far, each with whether each team has sent its result; ` + "`" + `viewer_side` + "`" + ` is the caller's team, null when they are on neither roster. Team matches of a deleted division are left out.",
                 "produces": [
                     "application/json"
                 ],
@@ -1771,7 +1771,7 @@ const docTemplate = `{
                         "CSRFToken": []
                     }
                 ],
-                "description": "Saves which side puts up first in Match 1, chosen by the coin flip on the phone; Matches 2 to 5 alternate. The coin result itself is not sent. The night moves from ` + "`" + `SCHEDULED` + "`" + ` to ` + "`" + `IN_PROGRESS` + "`" + `. It is saved once: the phone may flip as often as it likes, then sends the final choice. A second save gets 409. Only a player on either team's active roster, or an admin, may save it.",
+                "description": "Saves which side puts up first in Match 1, chosen by the coin flip on the phone; Matches 2 to 5 alternate. The coin result itself is not sent. The play day moves from ` + "`" + `SCHEDULED` + "`" + ` to ` + "`" + `IN_PROGRESS` + "`" + `. It is saved once: the phone may flip as often as it likes, then sends the final choice. A second save gets 409. Only a player on either team's active roster, or an admin, may save it.",
                 "consumes": [
                     "application/json"
                 ],
@@ -1832,7 +1832,90 @@ const docTemplate = `{
                         }
                     },
                     "409": {
-                        "description": "409001 CONFLICT (already saved, or the night is no longer SCHEDULED)",
+                        "description": "409001 CONFLICT (already saved, or the play day is no longer SCHEDULED)",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/team-matches/{id}/player-matches/{match_order}/forfeit": {
+            "put": {
+                "security": [
+                    {
+                        "CSRFToken": []
+                    }
+                ],
+                "description": "A team that cannot field a player forfeits Match ` + "`" + `match_order` + "`" + `: the match is logged at once with ` + "`" + `outcome` + "`" + ` ` + "`" + `FORFEIT_HOME` + "`" + ` or ` + "`" + `FORFEIT_AWAY` + "`" + `, the other side's put-up player is credited with the win, and both teams' submissions get it (2 points to the winning team, 0 to the forfeiting one), so the play day moves on. Like a Confirm, the caller holds the put-up lock and the match is next in order. The forfeiting team must be short of players (` + "`" + `is_short_of_players` + "`" + `), and the winner passes the put-up rules. Releases the lock.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "team-matches"
+                ],
+                "summary": "Forfeit a player match at put-up",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "team match id (uuid)",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "1 to 5",
+                        "name": "match_order",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "who forfeits, and the other side's player",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/matches.ForfeitPlayerMatchRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-matches_PlayerMatchResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "400001 VALIDATION_FAILED",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "401001 SESSION_COOKIE_ABSENT | 401002 SESSION_INVALID",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "403001 CSRF_COOKIE_ABSENT | 403002 CSRF_TOKEN_MISMATCH | 403005 PERMISSION_DENIED",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "404001 NOT_FOUND",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "409001 CONFLICT (already put up, out of order, put-up not open) | 409008 PUT_UP_LOCK_NOT_HELD | 409009 PREVIOUS_RESULTS_MISSING | 409010 SKILL_LEVEL_CAP_EXCEEDED | 409011 PLAYER_ALREADY_PLAYED | 409012 SUBMISSION_LOCKED | 409013 FORFEIT_NOT_ALLOWED | 409015 REPLAY_NOT_AGREED",
                         "schema": {
                             "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
                         }
@@ -1847,7 +1930,7 @@ const docTemplate = `{
                         "CSRFToken": []
                     }
                 ],
-                "description": "The put-up Confirm: both players of Match ` + "`" + `match_order` + "`" + `, picked on the phone that holds the put-up lock, saved as one new player match, ` + "`" + `IN_PROGRESS` + "`" + `, with each player's skill level and the races from the race chart. Matches are put up in order. Each pick must be on its team's active roster, keep the team within the division's skill level cap, and not have played tonight unless the team is short of players (see ` + "`" + `put-up-candidates` + "`" + `). Releases the lock.",
+                "description": "The put-up Confirm: both players of Match ` + "`" + `match_order` + "`" + `, picked on the phone that holds the put-up lock, saved as one new player match, ` + "`" + `IN_PROGRESS` + "`" + `, with each player's skill level and the races from the race chart. Matches are put up in order. Each pick must be on its team's active roster, keep the team within the division's skill level cap, and not have played this play day unless the team is short of players (see ` + "`" + `put-up-candidates` + "`" + `). Releases the lock.",
                 "consumes": [
                     "application/json"
                 ],
@@ -1915,7 +1998,161 @@ const docTemplate = `{
                         }
                     },
                     "409": {
-                        "description": "409001 CONFLICT (lock not held, already put up, earlier match not put up, put-up not open, over the cap, or already played)",
+                        "description": "409001 CONFLICT (already put up, earlier match not put up, put-up not open) | 409008 PUT_UP_LOCK_NOT_HELD | 409009 PREVIOUS_RESULTS_MISSING | 409010 SKILL_LEVEL_CAP_EXCEEDED | 409011 PLAYER_ALREADY_PLAYED | 409015 REPLAY_NOT_AGREED",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/team-matches/{id}/player-matches/{match_order}/replay-request": {
+            "put": {
+                "security": [
+                    {
+                        "CSRFToken": []
+                    }
+                ],
+                "description": "When a team is short of players, the put-up phone picks a player who already played this play day and records, there and then, whether they agree to play Match ` + "`" + `match_order` + "`" + ` too (` + "`" + `is_agreed` + "`" + ` true) or decline (false). The answer is upserted: one row per player per match in ` + "`" + `replay_requests` + "`" + `, so answers for other players stay and answering again for the same player replaces theirs. Confirm accepts a player who already played only with an agreement for that match; once every replay player who fits under the cap has declined, the team may forfeit. The caller holds the put-up lock; the player must still fit under the skill level cap.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "team-matches"
+                ],
+                "summary": "Record a replay player's answer",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "team match id (uuid)",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "1 to 5",
+                        "name": "match_order",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "the player and their answer",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/matches.UpsertReplayRequestRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-matches_TeamMatchResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "400001 VALIDATION_FAILED",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "401001 SESSION_COOKIE_ABSENT | 401002 SESSION_INVALID",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "403001 CSRF_COOKIE_ABSENT | 403002 CSRF_TOKEN_MISMATCH | 403005 PERMISSION_DENIED",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "404001 NOT_FOUND",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "409001 CONFLICT (not needed: has not played or the team is not short; put-up not open) | 409008 PUT_UP_LOCK_NOT_HELD | 409010 SKILL_LEVEL_CAP_EXCEEDED",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/team-matches/{id}/player-matches/{match_order}/reset": {
+            "put": {
+                "security": [
+                    {
+                        "CSRFToken": []
+                    }
+                ],
+                "description": "When the wrong player was put up: the player match, both teams' scorekeepers and its take-over requests are removed, both players go back to the pool, and put-up of the match starts again for both teams. ` + "`" + `last_reset` + "`" + ` on the team match names the team that reset it. Only the caller's team's scorekeeper of the match may reset it (anyone on the team while nobody has claimed it), and only before either team has sent its result. Each phone drops its own draft.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "team-matches"
+                ],
+                "summary": "Reset a player match back to put-up",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "team match id (uuid)",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "1 to 5",
+                        "name": "match_order",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-matches_TeamMatchResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "400001 VALIDATION_FAILED",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "401001 SESSION_COOKIE_ABSENT | 401002 SESSION_INVALID",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "403001 CSRF_COOKIE_ABSENT | 403002 CSRF_TOKEN_MISMATCH | 403005 PERMISSION_DENIED (not on either roster, or a teammate scores the match)",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "404001 NOT_FOUND (team match, or the match is not put up)",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "409014 PLAYER_MATCH_HAS_RESULT",
                         "schema": {
                             "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
                         }
@@ -2067,7 +2304,7 @@ const docTemplate = `{
         },
         "/team-matches/{id}/put-up-candidates": {
             "get": {
-                "description": "A team's active roster for its next put-up in this team match. A player gets their own team, from their roster, and ` + "`" + `team_id` + "`" + ` is ignored. A SUPER_ADMIN bypasses the roster check: ` + "`" + `team_id` + "`" + ` picks the home or the away team (any other is a 400), and without it they get the home team. ` + "`" + `played_match_orders` + "`" + ` lists the player matches tonight the team already put each player up for; empty means the player has not played. ` + "`" + `is_short_of_players` + "`" + ` is true when no player who has not played can be put up within the skill level cap of 23, so one who has may play twice.",
+                "description": "A team's active roster for its next put-up in this team match. A player gets their own team, from their roster, and ` + "`" + `team_id` + "`" + ` is ignored. A SUPER_ADMIN bypasses the roster check: ` + "`" + `team_id` + "`" + ` picks the home or the away team (any other is a 400), and without it they get the home team. ` + "`" + `played_match_orders` + "`" + ` lists the player matches this play day the team already put each player up for; empty means the player has not played. ` + "`" + `is_short_of_players` + "`" + ` is true when no player who has not played can be put up within the skill level cap of 23, so one who has may play twice.",
                 "produces": [
                     "application/json"
                 ],
@@ -2180,7 +2417,7 @@ const docTemplate = `{
                         }
                     },
                     "409": {
-                        "description": "409001 CONFLICT (another phone holds the lock, or put-up is not open)",
+                        "description": "409001 CONFLICT (put-up is not open) | 409007 PUT_UP_LOCK_HELD",
                         "schema": {
                             "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
                         }
@@ -2300,13 +2537,71 @@ const docTemplate = `{
             }
         },
         "/team-matches/{id}/submission/player-matches/{match_order}": {
+            "get": {
+                "description": "The caller's team's sent version of one player match: totals, points, the lag winner and the racks in order, so the scorekeeper can correct it from where it was sent. A SUPER_ADMIN gets the home team's.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "team-matches"
+                ],
+                "summary": "Get a sent player match result",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "team match id (uuid)",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "1 to 5",
+                        "name": "match_order",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-matches_SubmissionPlayerMatchResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "400001 VALIDATION_FAILED",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "401001 SESSION_COOKIE_ABSENT | 401002 SESSION_INVALID",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "403005 PERMISSION_DENIED (not on either roster)",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "404001 NOT_FOUND (team match, or the team has not sent this match)",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    }
+                }
+            },
             "put": {
                 "security": [
                     {
                         "CSRFToken": []
                     }
                 ],
-                "description": "Sends the caller's team's result of one player match to that team's submission. Each team scores the match on its own phone and sends its own version; the team comes from the caller's active roster. Only the match's scorekeeper may send it, with the ` + "`" + `scorekeeper_version` + "`" + ` it holds; a phone that lost control gets 409004. Exactly one player must reach their race. The players, skill levels and races are copied from the put-up, and the points are computed: 3-0 on a shutout, 2-1 when the loser reached the hill, 2-0 otherwise. Sending again replaces it until the submission locks. The next match's put-up opens once either team has sent this one. A SUPER_ADMIN bypasses the roster check and sends the home team's result.",
+                "description": "Sends the caller's team's result of one player match to that team's submission. Each team scores the match on its own phone and sends its own version; the team comes from the caller's active roster. Only the match's scorekeeper may send it, with the ` + "`" + `scorekeeper_version` + "`" + ` it holds; a phone that lost control gets 409004. Exactly one player must reach their race. ` + "`" + `lag_winner_side` + "`" + ` and ` + "`" + `racks` + "`" + ` are optional; sent racks are numbered from 1 and each side won as many as its games, and they replace the racks sent before. The players, skill levels and races are copied from the put-up, and the points are computed: 3-0 on a shutout, 2-1 when the loser reached the hill, 2-0 otherwise. Sending again replaces it until the submission locks. The next match's put-up opens once both teams have sent this one. A SUPER_ADMIN bypasses the roster check and sends the home team's result.",
                 "consumes": [
                     "application/json"
                 ],
@@ -2374,7 +2669,7 @@ const docTemplate = `{
                         }
                     },
                     "409": {
-                        "description": "409001 CONFLICT (the team's submission is locked) | 409003 SCOREKEEPER_NOT_HELD | 409004 SCOREKEEPER_VERSION_STALE",
+                        "description": "409012 SUBMISSION_LOCKED | 409003 SCOREKEEPER_NOT_HELD | 409004 SCOREKEEPER_VERSION_STALE",
                         "schema": {
                             "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
                         }
@@ -3791,6 +4086,15 @@ const docTemplate = `{
                 409004,
                 409005,
                 409006,
+                409007,
+                409008,
+                409009,
+                409010,
+                409011,
+                409012,
+                409013,
+                409014,
+                409015,
                 500001
             ],
             "x-enum-varnames": [
@@ -3808,6 +4112,15 @@ const docTemplate = `{
                 "CodeScorekeeperVersionStale",
                 "CodeTakeoverPending",
                 "CodeTakeoverNotPending",
+                "CodePutUpLockHeld",
+                "CodePutUpLockNotHeld",
+                "CodePreviousResultsMissing",
+                "CodeSkillLevelCapExceeded",
+                "CodePlayerAlreadyPlayed",
+                "CodeSubmissionLocked",
+                "CodeForfeitNotAllowed",
+                "CodePlayerMatchHasResult",
+                "CodeReplayNotAgreed",
                 "CodeInternal"
             ]
         },
@@ -4161,6 +4474,22 @@ const docTemplate = `{
                 }
             }
         },
+        "github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-matches_SubmissionPlayerMatchResponse": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "$ref": "#/definitions/matches.SubmissionPlayerMatchResponse"
+                },
+                "metadata": {
+                    "description": "lists only; nil for a single item",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.Metadata"
+                        }
+                    ]
+                }
+            }
+        },
         "github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-matches_TakeoverRequestResponse": {
             "type": "object",
             "properties": {
@@ -4369,6 +4698,44 @@ const docTemplate = `{
                 }
             }
         },
+        "matches.ForfeitPlayerMatchRequest": {
+            "type": "object",
+            "properties": {
+                "forfeiting_side": {
+                    "type": "string",
+                    "enum": [
+                        "HOME",
+                        "AWAY"
+                    ],
+                    "example": "AWAY"
+                },
+                "winner_player_id": {
+                    "description": "The other side's put-up player, credited with the win.",
+                    "type": "string",
+                    "format": "uuid"
+                }
+            }
+        },
+        "matches.LastResetResponse": {
+            "type": "object",
+            "properties": {
+                "match_order": {
+                    "type": "integer",
+                    "example": 1
+                },
+                "reset_at": {
+                    "type": "string"
+                },
+                "side": {
+                    "description": "the team that reset it",
+                    "type": "string",
+                    "enum": [
+                        "HOME",
+                        "AWAY"
+                    ]
+                }
+            }
+        },
         "matches.PendingTakeoverResponse": {
             "type": "object",
             "properties": {
@@ -4389,6 +4756,19 @@ const docTemplate = `{
                 "requested_by_name": {
                     "type": "string",
                     "example": "Linh Vo"
+                }
+            }
+        },
+        "matches.PlayerMatchPointsResponse": {
+            "type": "object",
+            "properties": {
+                "away_points": {
+                    "type": "integer",
+                    "example": 0
+                },
+                "home_points": {
+                    "type": "integer",
+                    "example": 2
                 }
             }
         },
@@ -4450,6 +4830,16 @@ const docTemplate = `{
                     "type": "integer",
                     "example": 1
                 },
+                "outcome": {
+                    "description": "PLAYED, or FORFEIT_HOME / FORFEIT_AWAY: that team could not field a player, and the\nforfeiting side's player is null.",
+                    "type": "string",
+                    "enum": [
+                        "PLAYED",
+                        "FORFEIT_HOME",
+                        "FORFEIT_AWAY"
+                    ],
+                    "example": "PLAYED"
+                },
                 "status": {
                     "type": "string",
                     "enum": [
@@ -4460,6 +4850,14 @@ const docTemplate = `{
                 },
                 "updated_at": {
                     "type": "string"
+                },
+                "viewer_team_points": {
+                    "description": "The points in the caller's team's sent result; null until it is sent, and on a response\nthat is not the team match.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/matches.PlayerMatchPointsResponse"
+                        }
+                    ]
                 }
             }
         },
@@ -4475,7 +4873,7 @@ const docTemplate = `{
                     "example": "10234"
                 },
                 "played_match_orders": {
-                    "description": "The player matches tonight this team already put the player up for, ascending; empty\nwhen they have not played.",
+                    "description": "The player matches this play day this team already put the player up for, ascending; empty\nwhen they have not played.",
                     "type": "array",
                     "items": {
                         "type": "integer"
@@ -4505,8 +4903,17 @@ const docTemplate = `{
                     }
                 },
                 "is_short_of_players": {
-                    "description": "No player who has not played tonight can be put up within the cap, so one who has may\nplay twice, or the team forfeits the match.",
+                    "description": "No player who has not played this play day can be put up within the cap, so one who has may\nplay twice, or the team forfeits the match.",
                     "type": "boolean"
+                },
+                "skill_level_cap": {
+                    "type": "integer",
+                    "example": 23
+                },
+                "skill_level_used": {
+                    "description": "The skill levels the team has put up this play day, and the division's cap on them: a player\nwhose skill level takes the sum past the cap cannot be put up.",
+                    "type": "integer",
+                    "example": 16
                 }
             }
         },
@@ -4520,6 +4927,38 @@ const docTemplate = `{
                 "home_player_id": {
                     "type": "string",
                     "format": "uuid"
+                }
+            }
+        },
+        "matches.ReplayRequestResponse": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "string",
+                    "format": "uuid"
+                },
+                "match_order": {
+                    "type": "integer",
+                    "example": 5
+                },
+                "player_id": {
+                    "type": "string",
+                    "format": "uuid"
+                },
+                "player_name": {
+                    "type": "string",
+                    "example": "Nguyen Van Tuan"
+                },
+                "status": {
+                    "type": "string",
+                    "enum": [
+                        "AGREED",
+                        "DECLINED"
+                    ],
+                    "example": "AGREED"
+                },
+                "updated_at": {
+                    "type": "string"
                 }
             }
         },
@@ -4570,6 +5009,125 @@ const docTemplate = `{
                 }
             }
         },
+        "matches.SubmissionPlayerMatchResponse": {
+            "type": "object",
+            "properties": {
+                "away_def_shots": {
+                    "type": "integer",
+                    "example": 0
+                },
+                "away_games": {
+                    "type": "integer",
+                    "example": 5
+                },
+                "away_innings": {
+                    "type": "integer",
+                    "example": 7
+                },
+                "away_points": {
+                    "type": "integer",
+                    "example": 2
+                },
+                "home_def_shots": {
+                    "type": "integer",
+                    "example": 1
+                },
+                "home_games": {
+                    "type": "integer",
+                    "example": 2
+                },
+                "home_innings": {
+                    "type": "integer",
+                    "example": 8
+                },
+                "home_points": {
+                    "type": "integer",
+                    "example": 0
+                },
+                "lag_winner_side": {
+                    "type": "string",
+                    "enum": [
+                        "HOME",
+                        "AWAY"
+                    ]
+                },
+                "match_order": {
+                    "type": "integer",
+                    "example": 1
+                },
+                "outcome": {
+                    "type": "string",
+                    "enum": [
+                        "PLAYED",
+                        "FORFEIT_HOME",
+                        "FORFEIT_AWAY"
+                    ],
+                    "example": "PLAYED"
+                },
+                "racks": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/matches.SubmissionRackResponse"
+                    }
+                },
+                "total_innings": {
+                    "type": "integer",
+                    "example": 14
+                },
+                "updated_at": {
+                    "type": "string"
+                }
+            }
+        },
+        "matches.SubmissionRackResponse": {
+            "type": "object",
+            "properties": {
+                "away_def_shots": {
+                    "type": "integer",
+                    "example": 1
+                },
+                "away_innings": {
+                    "type": "integer",
+                    "example": 2
+                },
+                "breaker_side": {
+                    "type": "string",
+                    "enum": [
+                        "HOME",
+                        "AWAY"
+                    ],
+                    "example": "HOME"
+                },
+                "home_def_shots": {
+                    "type": "integer",
+                    "example": 0
+                },
+                "home_innings": {
+                    "type": "integer",
+                    "example": 2
+                },
+                "outcome": {
+                    "type": "string",
+                    "example": "MAKE_8"
+                },
+                "rack_no": {
+                    "type": "integer",
+                    "example": 1
+                },
+                "total_innings": {
+                    "type": "integer",
+                    "example": 3
+                },
+                "winner_side": {
+                    "type": "string",
+                    "enum": [
+                        "HOME",
+                        "AWAY"
+                    ],
+                    "example": "AWAY"
+                }
+            }
+        },
         "matches.SubmitPlayerMatchResultRequest": {
             "type": "object",
             "properties": {
@@ -4597,6 +5155,21 @@ const docTemplate = `{
                     "type": "integer",
                     "example": 8
                 },
+                "lag_winner_side": {
+                    "description": "Who won the lag, and the racks in the order they were played. Both optional; sent racks\nmust add up to the games.",
+                    "type": "string",
+                    "enum": [
+                        "HOME",
+                        "AWAY"
+                    ],
+                    "example": "HOME"
+                },
+                "racks": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/matches.SubmitRackRequest"
+                    }
+                },
                 "scorekeeper_version": {
                     "description": "The version the phone scores with, from the claim or the take-over. Required.",
                     "type": "integer",
@@ -4605,6 +5178,63 @@ const docTemplate = `{
                 "total_innings": {
                     "type": "integer",
                     "example": 14
+                }
+            }
+        },
+        "matches.SubmitRackRequest": {
+            "type": "object",
+            "properties": {
+                "away_def_shots": {
+                    "type": "integer",
+                    "example": 1
+                },
+                "away_innings": {
+                    "type": "integer",
+                    "example": 2
+                },
+                "breaker_side": {
+                    "type": "string",
+                    "enum": [
+                        "HOME",
+                        "AWAY"
+                    ],
+                    "example": "HOME"
+                },
+                "home_def_shots": {
+                    "type": "integer",
+                    "example": 0
+                },
+                "home_innings": {
+                    "type": "integer",
+                    "example": 2
+                },
+                "outcome": {
+                    "type": "string",
+                    "enum": [
+                        "MAKE_8",
+                        "BREAK_AND_RUN",
+                        "EIGHT_ON_BREAK",
+                        "EARLY_8",
+                        "SCRATCH_ON_8",
+                        "WRONG_POCKET_8"
+                    ],
+                    "example": "MAKE_8"
+                },
+                "rack_no": {
+                    "type": "integer",
+                    "example": 1
+                },
+                "total_innings": {
+                    "type": "integer",
+                    "example": 3
+                },
+                "winner_side": {
+                    "type": "string",
+                    "enum": [
+                        "HOME",
+                        "AWAY"
+                    ],
+                    "example": "AWAY"
                 }
             }
         },
@@ -4717,6 +5347,14 @@ const docTemplate = `{
                     "type": "string",
                     "format": "uuid"
                 },
+                "last_reset": {
+                    "description": "The last player match reset back to put-up; null when none was.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/matches.LastResetResponse"
+                        }
+                    ]
+                },
                 "player_matches": {
                     "description": "The player matches put up so far, in match order.",
                     "type": "array",
@@ -4749,6 +5387,13 @@ const docTemplate = `{
                         "HOME"
                     ]
                 },
+                "replay_requests": {
+                    "description": "Players who already played, asked to play a match again, with their answers, by match.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/matches.ReplayRequestResponse"
+                    }
+                },
                 "scheduled_at": {
                     "type": "string"
                 },
@@ -4770,7 +5415,7 @@ const docTemplate = `{
                     "format": "uuid"
                 },
                 "viewer_side": {
-                    "description": "The caller's team in this night: the side whose active roster holds their player. Null\nwhen they are on neither roster.",
+                    "description": "The caller's team in this play day: the side whose active roster holds their player. Null\nwhen they are on neither roster.",
                     "type": "string",
                     "enum": [
                         "HOME",
@@ -4817,6 +5462,20 @@ const docTemplate = `{
                         "AWAY"
                     ],
                     "example": "HOME"
+                }
+            }
+        },
+        "matches.UpsertReplayRequestRequest": {
+            "type": "object",
+            "properties": {
+                "is_agreed": {
+                    "description": "true when the player agrees to play twice, false when they decline. Required.",
+                    "type": "boolean",
+                    "example": true
+                },
+                "player_id": {
+                    "type": "string",
+                    "format": "uuid"
                 }
             }
         },
