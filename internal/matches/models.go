@@ -96,8 +96,16 @@ type TeamMatch struct {
 	LastResetMatchOrder *int16     `db:"last_reset_match_order"`
 	LastResetTeamID     *string    `db:"last_reset_team_id"`
 	LastResetAt         *time.Time `db:"last_reset_at"`
-	CreatedAt           time.Time  `db:"created_at"`
-	UpdatedAt           time.Time  `db:"updated_at"`
+	// The official team points, bonus included, summed from the player matches at publish; 0
+	// until PUBLISHED. The bonus is +1 each when both scorecards agree, written when the second
+	// captain submits.
+	HomePoints      int16      `db:"home_points"`
+	AwayPoints      int16      `db:"away_points"`
+	HomeBonusPoints int16      `db:"home_bonus_points"`
+	AwayBonusPoints int16      `db:"away_bonus_points"`
+	PublishedAt     *time.Time `db:"published_at"`
+	CreatedAt       time.Time  `db:"created_at"`
+	UpdatedAt       time.Time  `db:"updated_at"`
 }
 
 // isPutUpLockedBy is whether userID holds a live put-up lease on the team match.
@@ -123,9 +131,16 @@ type PlayerMatch struct {
 	AwaySkillLevel *int16             `db:"away_skill_level"`
 	AwayRace       *int16             `db:"away_race"`
 	// Whether each team has sent its result for this match to its submission.
-	IsHomeResultSubmitted bool      `db:"is_home_result_submitted"`
-	IsAwayResultSubmitted bool      `db:"is_away_result_submitted"`
-	UpdatedAt             time.Time `db:"updated_at"`
+	IsHomeResultSubmitted bool `db:"is_home_result_submitted"`
+	IsAwayResultSubmitted bool `db:"is_away_result_submitted"`
+	// The official result, written at publish.
+	HomeGames     int16      `db:"home_games"`
+	AwayGames     int16      `db:"away_games"`
+	TotalInnings  *int16     `db:"total_innings"`
+	HomePoints    int16      `db:"home_points"`
+	AwayPoints    int16      `db:"away_points"`
+	LagWinnerSide *MatchSide `db:"lag_winner_side"`
+	UpdatedAt     time.Time  `db:"updated_at"`
 	// The points in the caller's team's sent result; nil until it is sent. Set by the service.
 	ViewerTeamPoints *PlayerMatchPoints `db:"-"`
 }
@@ -314,8 +329,23 @@ type TeamMatchResponse struct {
 	LastReset *LastResetResponse `json:"last_reset"`
 	// Players who already played, asked to play a match again, with their answers, by match.
 	ReplayRequests []ReplayRequestResponse `json:"replay_requests"`
-	CreatedAt      time.Time               `json:"created_at"`
-	UpdatedAt      time.Time               `json:"updated_at"`
+	// When the League Operator published the result, and the official team points; both
+	// null until the team match is PUBLISHED.
+	PublishedAt *time.Time               `json:"published_at"`
+	Result      *TeamMatchResultResponse `json:"result"`
+	CreatedAt   time.Time                `json:"created_at"`
+	UpdatedAt   time.Time                `json:"updated_at"`
+}
+
+// TeamMatchResultResponse is the official team points of a published night: the player
+// matches' points (subtotal) plus the team's scorecard bonus (total).
+type TeamMatchResultResponse struct {
+	HomeSubtotal int `json:"home_subtotal" example:"9"`
+	AwaySubtotal int `json:"away_subtotal" example:"6"`
+	HomeBonus    int `json:"home_bonus" example:"1"`
+	AwayBonus    int `json:"away_bonus" example:"1"`
+	HomeTotal    int `json:"home_total" example:"10"`
+	AwayTotal    int `json:"away_total" example:"7"`
 }
 
 type PlayerMatchResponse struct {
@@ -340,7 +370,21 @@ type PlayerMatchResponse struct {
 	// The points in the caller's team's sent result; null until it is sent, and on a response
 	// that is not the team match.
 	ViewerTeamPoints *PlayerMatchPointsResponse `json:"viewer_team_points"`
-	UpdatedAt        time.Time                  `json:"updated_at"`
+	// The official result, the same for every caller; null until this player match is
+	// PUBLISHED.
+	OfficialResult *PlayerMatchOfficialResultResponse `json:"official_result"`
+	UpdatedAt      time.Time                          `json:"updated_at"`
+}
+
+// PlayerMatchOfficialResultResponse is the agreed result of one player match, copied at
+// publish. Points are without the bonus, which is the team's (see TeamMatchResultResponse).
+type PlayerMatchOfficialResultResponse struct {
+	HomeGames     int     `json:"home_games" example:"4"`
+	AwayGames     int     `json:"away_games" example:"4"`
+	HomePoints    int     `json:"home_points" example:"2"`
+	AwayPoints    int     `json:"away_points" example:"1"`
+	TotalInnings  *int    `json:"total_innings" example:"16"`
+	LagWinnerSide *string `json:"lag_winner_side" example:"HOME" enums:"HOME,AWAY"`
 }
 
 type PlayerMatchPointsResponse struct {
@@ -373,7 +417,41 @@ func newPlayerMatchResponse(playerMatch PlayerMatch) PlayerMatchResponse {
 			AwayPoints: playerMatch.ViewerTeamPoints.AwayPoints,
 		}
 	}
+	if playerMatch.Status == PlayerMatchStatusPublished {
+		response.OfficialResult = newPlayerMatchOfficialResultResponse(playerMatch)
+	}
 	return response
+}
+
+func newPlayerMatchOfficialResultResponse(playerMatch PlayerMatch) *PlayerMatchOfficialResultResponse {
+	response := &PlayerMatchOfficialResultResponse{
+		HomeGames:  int(playerMatch.HomeGames),
+		AwayGames:  int(playerMatch.AwayGames),
+		HomePoints: int(playerMatch.HomePoints),
+		AwayPoints: int(playerMatch.AwayPoints),
+	}
+	if playerMatch.TotalInnings != nil {
+		totalInnings := int(*playerMatch.TotalInnings)
+		response.TotalInnings = &totalInnings
+	}
+	if playerMatch.LagWinnerSide != nil {
+		side := string(*playerMatch.LagWinnerSide)
+		response.LagWinnerSide = &side
+	}
+	return response
+}
+
+// newTeamMatchResultResponse splits the team points, which include the bonus, back into
+// subtotal and bonus.
+func newTeamMatchResultResponse(teamMatch TeamMatch) *TeamMatchResultResponse {
+	return &TeamMatchResultResponse{
+		HomeSubtotal: int(teamMatch.HomePoints - teamMatch.HomeBonusPoints),
+		AwaySubtotal: int(teamMatch.AwayPoints - teamMatch.AwayBonusPoints),
+		HomeBonus:    int(teamMatch.HomeBonusPoints),
+		AwayBonus:    int(teamMatch.AwayBonusPoints),
+		HomeTotal:    int(teamMatch.HomePoints),
+		AwayTotal:    int(teamMatch.AwayPoints),
+	}
 }
 
 func newTeamMatchResponse(detail TeamMatchDetail) TeamMatchResponse {
@@ -401,6 +479,10 @@ func newTeamMatchResponse(detail TeamMatchDetail) TeamMatchResponse {
 	}
 	for _, playerMatch := range detail.PlayerMatches {
 		response.PlayerMatches = append(response.PlayerMatches, newPlayerMatchResponse(playerMatch))
+	}
+	if teamMatch.Status == TeamMatchStatusPublished {
+		response.PublishedAt = teamMatch.PublishedAt
+		response.Result = newTeamMatchResultResponse(teamMatch)
 	}
 	if detail.ViewerSide != nil {
 		side := string(*detail.ViewerSide)

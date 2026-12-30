@@ -37,6 +37,10 @@ type Service interface {
 	ResetPlayerMatch(ctx context.Context, userID, teamMatchID string, matchOrder int) (*TeamMatchDetail, error)
 	ForfeitPlayerMatch(ctx context.Context, userID, teamMatchID string, params ForfeitPlayerMatchServiceParams) (*PlayerMatch, error)
 	UpsertReplayRequest(ctx context.Context, userID, teamMatchID string, params UpsertReplayRequestServiceParams) (*TeamMatchDetail, error)
+
+	SubmitTeamMatchSubmission(ctx context.Context, userID, teamMatchID string) (*TeamMatchScorecards, error)
+	GetTeamMatchScorecards(ctx context.Context, userID, teamMatchID string) (*TeamMatchScorecards, error)
+	PublishTeamMatch(ctx context.Context, userID, teamMatchID string, chosen []ChosenSubmission) (*TeamMatchDetail, error)
 }
 
 type service struct {

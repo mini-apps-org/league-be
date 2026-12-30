@@ -2295,6 +2295,82 @@
                 }
             }
         },
+        "/team-matches/{id}/publish": {
+            "put": {
+                "security": [
+                    {
+                        "CSRFToken": []
+                    }
+                ],
+                "description": "The League Operator's publish, while the play day is `PENDING_VERIFICATION`: copies one version of each player match into the official result and moves the play day to `PUBLISHED`. Where the scorecards agree either version is the same; `chosen_submissions` must name the side whose version wins for every match in `differing_match_orders`. Stamps `published_at`; each team's total becomes its player match points plus the bonus set when the second captain submitted. Afterwards everyone reads `result` (subtotal, bonus, total) and each match's `official_result` on `GET /team-matches/{id}`. SUPER_ADMIN only, until a League Operator role exists.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "team-matches"
+                ],
+                "summary": "Publish a team match",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "team match id (uuid)",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "the side chosen for each differing match",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/matches.PublishTeamMatchRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-matches_TeamMatchResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "400001 VALIDATION_FAILED (bad id, a match_order outside 1 to 5 or chosen twice, or an unknown side)",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "401001 SESSION_COOKIE_ABSENT | 401002 SESSION_INVALID",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "403001 CSRF_COOKIE_ABSENT | 403002 CSRF_TOKEN_MISMATCH | 403005 PERMISSION_DENIED (not a SUPER_ADMIN)",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "404001 NOT_FOUND",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "409001 CONFLICT (not PENDING_VERIFICATION, or a differing match has no chosen side)",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/team-matches/{id}/put-up-candidates": {
             "get": {
                 "description": "A team's active roster for its next put-up in this team match. A player gets their own team, from their roster, and `team_id` is ignored. A SUPER_ADMIN bypasses the roster check: `team_id` picks the home or the away team (any other is a 400), and without it they get the home team. `played_match_orders` lists the player matches this play day the team already put each player up for; empty means the player has not played. `is_short_of_players` is true when no player who has not played can be put up within the skill level cap of 23, so one who has may play twice.",
@@ -2529,6 +2605,70 @@
                 }
             }
         },
+        "/team-matches/{id}/submission": {
+            "put": {
+                "security": [
+                    {
+                        "CSRFToken": []
+                    }
+                ],
+                "description": "A roster member's Submit our scorecard, once all 5 player matches are in the team's submission. The team comes from the caller's active roster; any player on it may submit. A league operator (a holder of `match.delete`, SUPER_ADMIN today) bypasses the roster check and submits the home team's. Submitting again moves `submitted_at` until the other team submits. The second team's submit locks both scorecards, compares them match by match, gives each team +1 bonus when they agree on every match (0 otherwise) and moves the play day to `PENDING_VERIFICATION`. Answers with the scorecards the caller may see (see `GET /team-matches/{id}/submissions`).",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "team-matches"
+                ],
+                "summary": "Submit the team's scorecard",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "team match id (uuid)",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-matches_TeamMatchScorecardsResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "400001 VALIDATION_FAILED",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "401001 SESSION_COOKIE_ABSENT | 401002 SESSION_INVALID",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "403001 CSRF_COOKIE_ABSENT | 403002 CSRF_TOKEN_MISMATCH | 403005 PERMISSION_DENIED (not on either roster)",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "404001 NOT_FOUND",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "409001 CONFLICT (a player match is missing, or both scorecards are already in)",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/team-matches/{id}/submission/player-matches/{match_order}": {
             "get": {
                 "description": "The caller's team's sent version of one player match: totals, points, the lag winner and the racks in order, so the scorekeeper can correct it from where it was sent. A SUPER_ADMIN gets the home team's.",
@@ -2663,6 +2803,59 @@
                     },
                     "409": {
                         "description": "409012 SUBMISSION_LOCKED | 409003 SCOREKEEPER_NOT_HELD | 409004 SCOREKEEPER_VERSION_STALE",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/team-matches/{id}/submissions": {
+            "get": {
+                "description": "Each team's submission of the play day: the player matches its scorekeepers sent (without racks; `GET …/submission/player-matches/{match_order}` has them) and whether its captain has submitted. A player reads their own team's at any time and the other team's only once both captains have submitted (`PENDING_VERIFICATION` or `PUBLISHED`); a SUPER_ADMIN reads both. `differing_match_orders` lists the matches the two scorecards disagree on, null until both are in; the League Operator picks a side for each when publishing.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "team-matches"
+                ],
+                "summary": "Get both teams' scorecards",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "team match id (uuid)",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-matches_TeamMatchScorecardsResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "400001 VALIDATION_FAILED",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "401001 SESSION_COOKIE_ABSENT | 401002 SESSION_INVALID",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "403005 PERMISSION_DENIED (not on either roster)",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "404001 NOT_FOUND",
                         "schema": {
                             "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
                         }
@@ -4513,6 +4706,22 @@
                 }
             }
         },
+        "github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-matches_TeamMatchScorecardsResponse": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "$ref": "#/definitions/matches.TeamMatchScorecardsResponse"
+                },
+                "metadata": {
+                    "description": "lists only; nil for a single item",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.Metadata"
+                        }
+                    ]
+                }
+            }
+        },
         "github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-permissions_PermissionResponse": {
             "type": "object",
             "properties": {
@@ -4750,6 +4959,39 @@
                 }
             }
         },
+        "matches.PlayerMatchOfficialResultResponse": {
+            "type": "object",
+            "properties": {
+                "away_games": {
+                    "type": "integer",
+                    "example": 4
+                },
+                "away_points": {
+                    "type": "integer",
+                    "example": 1
+                },
+                "home_games": {
+                    "type": "integer",
+                    "example": 4
+                },
+                "home_points": {
+                    "type": "integer",
+                    "example": 2
+                },
+                "lag_winner_side": {
+                    "type": "string",
+                    "enum": [
+                        "HOME",
+                        "AWAY"
+                    ],
+                    "example": "HOME"
+                },
+                "total_innings": {
+                    "type": "integer",
+                    "example": 16
+                }
+            }
+        },
         "matches.PlayerMatchPointsResponse": {
             "type": "object",
             "properties": {
@@ -4821,6 +5063,14 @@
                     "type": "integer",
                     "example": 1
                 },
+                "official_result": {
+                    "description": "The official result, the same for every caller; null until this player match is\nPUBLISHED.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/matches.PlayerMatchOfficialResultResponse"
+                        }
+                    ]
+                },
                 "outcome": {
                     "description": "PLAYED, or FORFEIT_HOME / FORFEIT_AWAY: that team could not field a player, and the\nforfeiting side's player is null.",
                     "type": "string",
@@ -4849,6 +5099,35 @@
                             "$ref": "#/definitions/matches.PlayerMatchPointsResponse"
                         }
                     ]
+                }
+            }
+        },
+        "matches.PublishChosenSubmissionRequest": {
+            "type": "object",
+            "properties": {
+                "match_order": {
+                    "type": "integer",
+                    "example": 2
+                },
+                "side": {
+                    "type": "string",
+                    "enum": [
+                        "HOME",
+                        "AWAY"
+                    ],
+                    "example": "HOME"
+                }
+            }
+        },
+        "matches.PublishTeamMatchRequest": {
+            "type": "object",
+            "properties": {
+                "chosen_submissions": {
+                    "description": "For each match the two scorecards differ on, the side whose version is published. A match\nthey agree on needs none.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/matches.PublishChosenSubmissionRequest"
+                    }
                 }
             }
         },
@@ -5370,6 +5649,10 @@
                         "$ref": "#/definitions/matches.PlayerMatchResponse"
                     }
                 },
+                "published_at": {
+                    "description": "When the League Operator published the result, and the official team points; both\nnull until the team match is PUBLISHED.",
+                    "type": "string"
+                },
                 "put_up_locked_by": {
                     "description": "Who holds the put-up lease and until when; all three null when nobody does. Every other\nphone shows the put-up as locked meanwhile.",
                     "type": "string"
@@ -5402,6 +5685,9 @@
                         "$ref": "#/definitions/matches.ReplayRequestResponse"
                     }
                 },
+                "result": {
+                    "$ref": "#/definitions/matches.TeamMatchResultResponse"
+                },
                 "scheduled_at": {
                     "type": "string"
                 },
@@ -5433,6 +5719,111 @@
                 "week_no": {
                     "type": "integer",
                     "example": 10
+                }
+            }
+        },
+        "matches.TeamMatchResultResponse": {
+            "type": "object",
+            "properties": {
+                "away_bonus": {
+                    "type": "integer",
+                    "example": 1
+                },
+                "away_subtotal": {
+                    "type": "integer",
+                    "example": 6
+                },
+                "away_total": {
+                    "type": "integer",
+                    "example": 7
+                },
+                "home_bonus": {
+                    "type": "integer",
+                    "example": 1
+                },
+                "home_subtotal": {
+                    "type": "integer",
+                    "example": 9
+                },
+                "home_total": {
+                    "type": "integer",
+                    "example": 10
+                }
+            }
+        },
+        "matches.TeamMatchScorecardsResponse": {
+            "type": "object",
+            "properties": {
+                "away_bonus_points": {
+                    "type": "integer",
+                    "example": 1
+                },
+                "away_submission": {
+                    "$ref": "#/definitions/matches.TeamMatchSubmissionResponse"
+                },
+                "differing_match_orders": {
+                    "description": "The match numbers the two scorecards disagree on; null until both are locked. The League\nOperator picks a side for each of them when publishing.",
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    },
+                    "example": [
+                        2,
+                        4
+                    ]
+                },
+                "home_bonus_points": {
+                    "type": "integer",
+                    "example": 1
+                },
+                "home_submission": {
+                    "description": "Null when that team has sent nothing yet, or, before both captains have submitted, when it\nis the other team's.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/matches.TeamMatchSubmissionResponse"
+                        }
+                    ]
+                },
+                "status": {
+                    "type": "string",
+                    "enum": [
+                        "SCHEDULED",
+                        "IN_PROGRESS",
+                        "PENDING_VERIFICATION",
+                        "PUBLISHED"
+                    ],
+                    "example": "PENDING_VERIFICATION"
+                },
+                "team_match_id": {
+                    "type": "string",
+                    "format": "uuid"
+                }
+            }
+        },
+        "matches.TeamMatchSubmissionResponse": {
+            "type": "object",
+            "properties": {
+                "is_locked": {
+                    "description": "True once both captains have submitted; then the scorecard can no longer change.",
+                    "type": "boolean"
+                },
+                "player_matches": {
+                    "description": "The player matches this team's scorekeepers sent, in match order.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/matches.SubmissionPlayerMatchResponse"
+                    }
+                },
+                "submitted_at": {
+                    "type": "string"
+                },
+                "submitted_by": {
+                    "description": "null until the captain submits",
+                    "type": "string"
+                },
+                "team_id": {
+                    "type": "string",
+                    "format": "uuid"
                 }
             }
         },

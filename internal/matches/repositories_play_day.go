@@ -49,11 +49,9 @@ VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`
 	return nil
 }
 
-// GetSubmissionPlayerMatch is the team's sent version of Match matchOrder with its racks.
-// ErrSubmissionPlayerMatchNotFound while the team has not sent it.
-func (r *repository) GetSubmissionPlayerMatch(ctx context.Context, teamMatchID, teamID string, matchOrder int) (*SubmissionPlayerMatch, error) {
-	const query = `
-SELECT team_match_submission_player_matches.id, team_match_submission_player_matches.match_order,
+// submissionPlayerMatchColumns is read FROM team_match_submissions JOIN
+// team_match_submission_player_matches, in SubmissionPlayerMatch's fields.
+const submissionPlayerMatchColumns = `team_match_submission_player_matches.id, team_match_submission_player_matches.match_order,
        team_match_submission_player_matches.outcome, team_match_submission_player_matches.lag_winner_side,
        team_match_submission_player_matches.home_games, team_match_submission_player_matches.away_games,
        team_match_submission_player_matches.total_innings,
@@ -61,7 +59,12 @@ SELECT team_match_submission_player_matches.id, team_match_submission_player_mat
        team_match_submission_player_matches.home_def_shots, team_match_submission_player_matches.away_def_shots,
        team_match_submission_player_matches.home_timeouts, team_match_submission_player_matches.away_timeouts,
        team_match_submission_player_matches.home_points, team_match_submission_player_matches.away_points,
-       team_match_submission_player_matches.entered_by, team_match_submission_player_matches.updated_at
+       team_match_submission_player_matches.entered_by, team_match_submission_player_matches.updated_at`
+
+// GetSubmissionPlayerMatch is the team's sent version of Match matchOrder with its racks.
+// ErrSubmissionPlayerMatchNotFound while the team has not sent it.
+func (r *repository) GetSubmissionPlayerMatch(ctx context.Context, teamMatchID, teamID string, matchOrder int) (*SubmissionPlayerMatch, error) {
+	const query = `SELECT ` + submissionPlayerMatchColumns + `
 FROM team_match_submissions
 JOIN team_match_submission_player_matches
   ON team_match_submission_player_matches.team_match_submission_id = team_match_submissions.id

@@ -311,8 +311,14 @@ CREATE TABLE IF NOT EXISTS team_matches (
 	scheduled_at  TIMESTAMPTZ NOT NULL,
 	-- SCHEDULED, IN_PROGRESS, PENDING_VERIFICATION or PUBLISHED, validated by the API.
 	status        VARCHAR(20) NOT NULL DEFAULT 'SCHEDULED',
-	home_points   SMALLINT    NOT NULL DEFAULT 0,  -- Maintained by trigger
+	-- The player matches' points plus the bonus, summed by matches.UpdateTeamMatchPublished in the
+	-- publish transaction. 0 until PUBLISHED.
+	home_points   SMALLINT    NOT NULL DEFAULT 0,
 	away_points   SMALLINT    NOT NULL DEFAULT 0,
+	-- +1 each when both teams' scorecards agree, written when the second captain submits.
+	home_bonus_points  SMALLINT  NOT NULL DEFAULT 0 CHECK (home_bonus_points >= 0),
+	away_bonus_points  SMALLINT  NOT NULL DEFAULT 0 CHECK (away_bonus_points >= 0),
+	published_at       TIMESTAMPTZ,  -- When the League Operator published the result
 	submitted_by  TEXT        REFERENCES users (id),
 	submitted_at  TIMESTAMPTZ,
 	-- Who puts up first in Match 1, chosen by the coin flip on the phone; the coin result is
@@ -370,6 +376,7 @@ CREATE TABLE IF NOT EXISTS player_matches (
 	away_timeouts     SMALLINT    NOT NULL DEFAULT 0 CHECK (away_timeouts >= 0),
 	home_points       SMALLINT    NOT NULL DEFAULT 0,
 	away_points       SMALLINT    NOT NULL DEFAULT 0,
+	lag_winner_side   TEXT        CHECK (lag_winner_side IN ('HOME', 'AWAY')),
 	-- IN_PROGRESS (created by the put-up Confirm) or PUBLISHED, validated by the API.
 	status            TEXT        NOT NULL DEFAULT 'IN_PROGRESS',
 	-- PLAYED, FORFEIT_HOME or FORFEIT_AWAY (that team forfeited), validated by the API.

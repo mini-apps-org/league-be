@@ -19,6 +19,9 @@ var (
 	ErrPutUpOutOfOrder         = errors.New("matches: earlier player match not put up")
 	ErrPlayerMatchNotPutUp     = errors.New("matches: player match has no races")
 	ErrSubmissionLocked        = errors.New("matches: team submission locked")
+	ErrSubmissionNotOpen       = errors.New("matches: team match not taking submissions")
+	ErrSubmissionIncomplete    = errors.New("matches: team submission missing player matches")
+	ErrPublishNotOpen          = errors.New("matches: team match not pending verification")
 
 	ErrScorekeeperHeld         = errors.New("matches: scorekeeper held by another user")
 	ErrScorekeeperNotHeld      = errors.New("matches: player match has no scorekeeper")
@@ -48,6 +51,9 @@ var matchErrorMappings = []handler.ErrorMapping{
 	{Sentinel: ErrPutUpOutOfOrder, Code: handler.CodeConflict, Message: "put up the earlier player matches first"},
 	{Sentinel: ErrPlayerMatchNotPutUp, Code: handler.CodeConflict, Message: "this player match has no races to score against"},
 	{Sentinel: ErrSubmissionLocked, Code: handler.CodeSubmissionLocked},
+	{Sentinel: ErrSubmissionNotOpen, Code: handler.CodeConflict, Message: "scorecards are submitted while the team match is IN_PROGRESS; both are already in"},
+	{Sentinel: ErrSubmissionIncomplete, Code: handler.CodeConflict, Message: "send the results of all 5 player matches before submitting the scorecard"},
+	{Sentinel: ErrPublishNotOpen, Code: handler.CodeConflict, Message: "a team match is published once both captains have submitted, while it is PENDING_VERIFICATION"},
 	{Sentinel: ErrScorekeeperHeld, Code: handler.CodeScorekeeperHeld},
 	{Sentinel: ErrScorekeeperNotHeld, Code: handler.CodeScorekeeperNotHeld},
 	{Sentinel: ErrScorekeeperVersionStale, Code: handler.CodeScorekeeperVersionStale},
