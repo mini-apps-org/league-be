@@ -80,14 +80,14 @@ func TestListPutUpCandidates(t *testing.T) {
 		}
 	})
 
-	t.Run("a SUPER_ADMIN lists the team it names, without a roster", func(t *testing.T) {
-		repo := &fakeRepository{teamMatch: scheduledTeamMatch(), roleCodes: []string{"SUPER_ADMIN"}}
-		svc := NewService(repo, grantedPermissions{"match.read"}, fakeTransactor{}, testLogger)
+	t.Run("a league operator lists the team it names, without a roster", func(t *testing.T) {
+		repo := &fakeRepository{teamMatch: scheduledTeamMatch()}
+		svc := NewService(repo, operatorPermissions, fakeTransactor{}, testLogger)
 
 		if _, err := svc.ListPutUpCandidates(context.Background(), testUserID, testTeamMatchID, "away-team"); err != nil {
 			t.Fatalf("err = %v", err)
 		}
-		wantCalls := []string{"GetTeamMatchByID", "GetUserByID", "ListPutUpRosterPlayersByTeamID", "GetPutUpSkillLevelUsedByTeamID"}
+		wantCalls := []string{"GetTeamMatchByID", "ListPutUpRosterPlayersByTeamID", "GetPutUpSkillLevelUsedByTeamID"}
 		if !slices.Equal(repo.calls, wantCalls) {
 			t.Fatalf("calls = %v, want %v", repo.calls, wantCalls)
 		}
@@ -100,15 +100,15 @@ func TestListPutUpCandidates(t *testing.T) {
 		if _, err := svc.ListPutUpCandidates(context.Background(), testUserID, testTeamMatchID, "away-team"); err != nil {
 			t.Fatalf("err = %v", err)
 		}
-		wantCalls := []string{"GetTeamMatchByID", "GetUserByID", "HasRosterUserByTeamMatchID", "ListPutUpRosterPlayersByTeamID", "GetPutUpSkillLevelUsedByTeamID"}
+		wantCalls := []string{"GetTeamMatchByID", "HasRosterUserByTeamMatchID", "ListPutUpRosterPlayersByTeamID", "GetPutUpSkillLevelUsedByTeamID"}
 		if !slices.Equal(repo.calls, wantCalls) {
 			t.Fatalf("calls = %v, want %v", repo.calls, wantCalls)
 		}
 	})
 
-	t.Run("a SUPER_ADMIN without team_id bypasses the roster check", func(t *testing.T) {
-		repo := &fakeRepository{teamMatch: scheduledTeamMatch(), roleCodes: []string{"SUPER_ADMIN"}}
-		svc := NewService(repo, grantedPermissions{"match.read"}, fakeTransactor{}, testLogger)
+	t.Run("a league operator without team_id bypasses the roster check", func(t *testing.T) {
+		repo := &fakeRepository{teamMatch: scheduledTeamMatch()}
+		svc := NewService(repo, operatorPermissions, fakeTransactor{}, testLogger)
 
 		if _, err := svc.ListPutUpCandidates(context.Background(), testUserID, testTeamMatchID, ""); err != nil {
 			t.Fatalf("err = %v", err)
@@ -119,12 +119,14 @@ func TestListPutUpCandidates(t *testing.T) {
 	})
 
 	tests := []struct {
-		name      string
-		repo      *fakeRepository
-		teamID    string
-		code      handler.ErrorCode
-		want      string
-		wantCalls []string
+		name string
+		repo *fakeRepository
+		// permissions default to a player's.
+		permissions grantedPermissions
+		teamID      string
+		code        handler.ErrorCode
+		want        string
+		wantCalls   []string
 	}{
 		{
 			name:      "missing team match",
@@ -138,7 +140,7 @@ func TestListPutUpCandidates(t *testing.T) {
 			repo:      &fakeRepository{teamMatch: scheduledTeamMatch()},
 			code:      handler.CodePermissionDenied,
 			want:      "only a player of either team",
-			wantCalls: []string{"GetTeamMatchByID", "GetUserByID", "GetRosterTeamIDByTeamMatchID"},
+			wantCalls: []string{"GetTeamMatchByID", "GetRosterTeamIDByTeamMatchID"},
 		},
 		{
 			name:      "a player on neither roster naming a team",
@@ -146,20 +148,25 @@ func TestListPutUpCandidates(t *testing.T) {
 			teamID:    "away-team",
 			code:      handler.CodePermissionDenied,
 			want:      "only a player of either team",
-			wantCalls: []string{"GetTeamMatchByID", "GetUserByID", "HasRosterUserByTeamMatchID"},
+			wantCalls: []string{"GetTeamMatchByID", "HasRosterUserByTeamMatchID"},
 		},
 		{
-			name:      "a SUPER_ADMIN naming a team not in the team match",
-			repo:      &fakeRepository{teamMatch: scheduledTeamMatch(), roleCodes: []string{"SUPER_ADMIN"}},
-			teamID:    "other-team",
-			code:      handler.CodeValidationFailed,
-			want:      "team_id must be the home or the away team",
-			wantCalls: []string{"GetTeamMatchByID", "GetUserByID"},
+			name:        "a league operator naming a team not in the team match",
+			repo:        &fakeRepository{teamMatch: scheduledTeamMatch()},
+			permissions: operatorPermissions,
+			teamID:      "other-team",
+			code:        handler.CodeValidationFailed,
+			want:        "team_id must be the home or the away team",
+			wantCalls:   []string{"GetTeamMatchByID"},
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			svc := NewService(tt.repo, grantedPermissions{"match.read"}, fakeTransactor{}, testLogger)
+			permissions := tt.permissions
+			if permissions == nil {
+				permissions = grantedPermissions{"match.read"}
+			}
+			svc := NewService(tt.repo, permissions, fakeTransactor{}, testLogger)
 
 			_, err := svc.ListPutUpCandidates(context.Background(), testUserID, testTeamMatchID, tt.teamID)
 			wantAPIError(t, err, tt.code, tt.want)

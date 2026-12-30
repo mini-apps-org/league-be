@@ -115,3 +115,33 @@ func TestUpdateTeamMatchFirstPutUp(t *testing.T) {
 		})
 	}
 }
+
+func TestGetTeamMatchByIDViewerSide(t *testing.T) {
+	home, away := MatchSideHome, MatchSideAway
+	tests := []struct {
+		name         string
+		permissions  grantedPermissions
+		rosterTeamID string
+		want         *MatchSide
+	}{
+		{"a league operator on neither roster is home", operatorPermissions, "", &home},
+		{"a league operator on the away roster is still home", operatorPermissions, "away-team", &home},
+		{"a player on the home roster is home", grantedPermissions{"match.read"}, "home-team", &home},
+		{"a player on the away roster is away", grantedPermissions{"match.read"}, "away-team", &away},
+		{"someone on neither roster has no side", grantedPermissions{"match.read"}, "", nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			repo := &fakeRepository{teamMatch: scheduledTeamMatch(), rosterTeamID: tt.rosterTeamID}
+			svc := NewService(repo, tt.permissions, fakeTransactor{}, testLogger)
+
+			detail, err := svc.GetTeamMatchByID(context.Background(), testUserID, testTeamMatchID)
+			if err != nil {
+				t.Fatalf("err = %v", err)
+			}
+			if (detail.ViewerSide == nil) != (tt.want == nil) || (tt.want != nil && *detail.ViewerSide != *tt.want) {
+				t.Fatalf("ViewerSide = %v, want %v", detail.ViewerSide, tt.want)
+			}
+		})
+	}
+}

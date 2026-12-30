@@ -6,7 +6,6 @@ import (
 	"slices"
 
 	"github.com/nguyentanvinh/league-be/internal/platform/handler"
-	"github.com/nguyentanvinh/league-be/internal/roles"
 )
 
 // ListPutUpCandidates lists a team's active roster for its next put-up in the team match.
@@ -43,12 +42,10 @@ func (s *service) ListPutUpCandidates(ctx context.Context, userID, teamMatchID, 
 // SUPER_ADMIN gets the home team and anyone else the team whose active roster holds their
 // player.
 func (s *service) getPutUpTeamID(ctx context.Context, userID string, teamMatch TeamMatch, requestedTeamID string) (string, error) {
-	user, err := s.repo.GetUserByID(ctx, userID)
+	bypassRoster, err := s.isLeagueOperator(ctx, userID)
 	if err != nil {
-		return "", handler.MapFeatureError(err, matchErrorMappings)
+		return "", err
 	}
-
-	bypassRoster := slices.Contains(user.RoleCodes, string(roles.RoleCodeSuperAdmin))
 	if requestedTeamID != "" {
 		if requestedTeamID != teamMatch.HomeTeamID && requestedTeamID != teamMatch.AwayTeamID {
 			return "", handler.ErrorWithMessage(handler.CodeValidationFailed,

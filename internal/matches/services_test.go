@@ -33,9 +33,7 @@ type fakeRepository struct {
 	isOnRoster bool
 	updateErr  error
 	// rosterTeamID is the caller's team; "" means on neither roster.
-	rosterTeamID string
-	// roleCodes are the caller's role codes GetUserByID returns.
-	roleCodes      []string
+	rosterTeamID   string
 	rosterPlayers  []PutUpRosterPlayer
 	skillLevelUsed int
 	calls          []string
@@ -143,11 +141,6 @@ func (f *fakeRepository) HasRosterUserByTeamMatchID(context.Context, string, str
 	return f.isOnRoster, nil
 }
 
-func (f *fakeRepository) GetUserByID(_ context.Context, userID string) (*User, error) {
-	f.calls = append(f.calls, "GetUserByID")
-	return &User{ID: userID, RoleCodes: f.roleCodes}, nil
-}
-
 func (f *fakeRepository) GetRosterTeamIDByTeamMatchID(_ context.Context, _, _ string, bypassRoster bool) (string, error) {
 	f.calls = append(f.calls, "GetRosterTeamIDByTeamMatchID")
 	if bypassRoster {
@@ -185,6 +178,9 @@ func (f *fakeRepository) UpdateTeamMatchFirstPutUp(_ context.Context, _ string, 
 }
 
 type grantedPermissions []string
+
+// operatorPermissions are a league operator's: match.delete lets them act without a roster.
+var operatorPermissions = grantedPermissions{"match.read", "match.update", "match.delete"}
 
 func (p grantedPermissions) GetPermissionCodesByUserID(context.Context, string) ([]string, error) {
 	return p, nil

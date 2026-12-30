@@ -3,10 +3,8 @@ package matches
 import (
 	"context"
 	"fmt"
-	"slices"
 
 	"github.com/nguyentanvinh/league-be/internal/platform/handler"
-	"github.com/nguyentanvinh/league-be/internal/roles"
 )
 
 // SubmitPlayerMatchResult sends the caller's team's result of Match matchOrder to that team's
@@ -73,12 +71,10 @@ func (s *service) SubmitPlayerMatchResult(ctx context.Context, userID, teamMatch
 // getSubmissionTeamID is the team whose submission the caller writes: the team whose active
 // roster holds their player. A SUPER_ADMIN bypasses the roster check and gets the home team.
 func (s *service) getSubmissionTeamID(ctx context.Context, userID string, teamMatch TeamMatch) (string, error) {
-	user, err := s.repo.GetUserByID(ctx, userID)
+	bypassRoster, err := s.isLeagueOperator(ctx, userID)
 	if err != nil {
-		return "", handler.MapFeatureError(err, matchErrorMappings)
+		return "", err
 	}
-
-	bypassRoster := slices.Contains(user.RoleCodes, string(roles.RoleCodeSuperAdmin))
 	teamID, err := s.repo.GetRosterTeamIDByTeamMatchID(ctx, teamMatch.ID, userID, bypassRoster)
 	return teamID, handler.MapFeatureError(err, matchErrorMappings)
 }

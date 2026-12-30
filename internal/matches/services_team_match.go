@@ -21,8 +21,8 @@ func (s *service) GetTeamMatchByID(ctx context.Context, userID, id string) (*Tea
 		return nil, err
 	}
 
-	viewerTeamID, err := s.repo.GetRosterTeamIDByTeamMatchID(ctx, teamMatch.ID, userID, false)
-	if err != nil && !errors.Is(err, ErrNotOnTeamMatchRoster) {
+	viewerTeamID, err := s.getViewerTeamID(ctx, userID, *teamMatch)
+	if err != nil {
 		return nil, err
 	}
 
@@ -57,6 +57,24 @@ func (s *service) GetTeamMatchByID(ctx context.Context, userID, id string) (*Tea
 	return detail, nil
 }
 
+// getViewerTeamID is the caller's team in the team match: the home team for a league operator,
+// as in getSubmissionTeamID, otherwise the team whose active roster holds their player, or "".
+func (s *service) getViewerTeamID(ctx context.Context, userID string, teamMatch TeamMatch) (string, error) {
+	isOperator, err := s.isLeagueOperator(ctx, userID)
+	if err != nil {
+		return "", err
+	}
+	if isOperator {
+		return teamMatch.HomeTeamID, nil
+	}
+
+	teamID, err := s.repo.GetRosterTeamIDByTeamMatchID(ctx, teamMatch.ID, userID, false)
+	if errors.Is(err, ErrNotOnTeamMatchRoster) {
+		return "", nil
+	}
+	return teamID, err
+}
+
 // UpdateTeamMatchFirstPutUp saves who puts up first in Match 1, chosen by the coin flip on
 // the phone. Only a player of either team, or an admin, may save it, and only once.
 func (s *service) UpdateTeamMatchFirstPutUp(ctx context.Context, userID, id string, side MatchSide) (*TeamMatchDetail, error) {
@@ -86,11 +104,11 @@ func (s *service) UpdateTeamMatchFirstPutUp(ctx context.Context, userID, id stri
 // authorizeTeamMatchPlayer allows an admin, or a user whose player is on the active roster of
 // either team of the team match.
 func (s *service) authorizeTeamMatchPlayer(ctx context.Context, userID, teamMatchID string) error {
-	permissionCodes, err := s.permissionReader.GetPermissionCodesByUserID(ctx, userID)
+	isOperator, err := s.isLeagueOperator(ctx, userID)
 	if err != nil {
 		return err
 	}
-	if slices.Contains(permissionCodes, matchDeletePermissionCode) {
+	if isOperator {
 		return nil
 	}
 

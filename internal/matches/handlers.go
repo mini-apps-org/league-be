@@ -23,7 +23,7 @@ func NewHandler(cfg *config.Config, service Service) Handler {
 }
 
 // @Summary		Get a team match
-// @Description	One team play day. `put_up_order` is the side that puts up first in Match 1 to 5, null until the coin flip is saved. `player_matches` are the matches put up so far, each with whether each team has sent its result; `viewer_side` is the caller's team, null when they are on neither roster. Team matches of a deleted division are left out.
+// @Description	One team play day. `put_up_order` is the side that puts up first in Match 1 to 5, null until the coin flip is saved. `player_matches` are the matches put up so far, each with whether each team has sent its result; `viewer_side` is the caller's team: `HOME` for a league operator (a holder of `match.delete`, SUPER_ADMIN today), whose `viewer_team_points` are then the home team's; null when they are on neither roster. Team matches of a deleted division are left out.
 // @Tags			team-matches
 // @Produce		json
 // @Param			id	path		string	true	"team match id (uuid)"

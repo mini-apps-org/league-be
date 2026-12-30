@@ -64,12 +64,6 @@ var playerMatchConstraintErrors = map[string]error{
 	"player_matches_team_match_id_match_order_key": ErrPlayerMatchAlreadyPutUp,
 }
 
-// User is the account calling a match endpoint, with the codes of the live roles it holds.
-type User struct {
-	ID        string   `db:"id"`
-	RoleCodes []string `db:"role_codes"`
-}
-
 type Repository interface {
 	GetTeamMatchByID(ctx context.Context, id string) (*TeamMatch, error)
 	// LockTeamMatchByID reads the team match FOR UPDATE; call it inside a transaction.
@@ -90,7 +84,6 @@ type Repository interface {
 	DeleteReplayRequestsByMatchOrder(ctx context.Context, teamMatchID string, matchOrder int) error
 	HasRosterUserByTeamMatchID(ctx context.Context, teamMatchID, userID string) (bool, error)
 	GetRosterTeamIDByTeamMatchID(ctx context.Context, teamMatchID, userID string, bypassRoster bool) (string, error)
-	GetUserByID(ctx context.Context, userID string) (*User, error)
 	ListPutUpRosterPlayersByTeamID(ctx context.Context, teamMatchID, teamID string) ([]PutUpRosterPlayer, error)
 	GetPutUpSkillLevelUsedByTeamID(ctx context.Context, teamMatchID, teamID string) (int, error)
 	UpdateTeamMatchFirstPutUp(ctx context.Context, id string, params UpdateTeamMatchFirstPutUpServiceParams) error

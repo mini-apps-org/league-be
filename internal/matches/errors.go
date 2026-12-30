@@ -10,7 +10,6 @@ var (
 	ErrTeamMatchNotFound    = errors.New("matches: team match not found")
 	ErrFirstPutUpAlreadySet = errors.New("matches: first put-up already set")
 	ErrNotOnTeamMatchRoster = errors.New("matches: not on either roster of the team match")
-	ErrUserNotFound         = errors.New("matches: user not found")
 
 	ErrPlayerMatchNotFound     = errors.New("matches: player match not found")
 	ErrPutUpNotOpen            = errors.New("matches: put-up is not open")
@@ -42,7 +41,6 @@ var (
 var matchErrorMappings = []handler.ErrorMapping{
 	{Sentinel: ErrTeamMatchNotFound, Code: handler.CodeNotFound, Message: "team match not found"},
 	{Sentinel: ErrNotOnTeamMatchRoster, Code: handler.CodePermissionDenied, Message: "only a player of either team can do this; you are on neither roster of this team match"},
-	{Sentinel: ErrUserNotFound, Code: handler.CodeNotFound, Message: "user not found"},
 	{Sentinel: ErrPlayerMatchNotFound, Code: handler.CodeNotFound, Message: "player match not found"},
 	{Sentinel: ErrPutUpNotOpen, Code: handler.CodeConflict, Message: "put-up opens once the first put-up is saved, while the team match is IN_PROGRESS"},
 	{Sentinel: ErrPutUpLockHeld, Code: handler.CodePutUpLockHeld},

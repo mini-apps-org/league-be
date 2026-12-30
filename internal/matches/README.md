@@ -144,12 +144,17 @@ descriptions and grants `PLAYER` `match.create` and `match.update`; `CAPTAIN` al
 both, and both roles hold `match.read`. `match.delete` stays with `SUPER_ADMIN` until a
 League Operator role exists.
 
-Three rules live in the service, not in codes:
+Four rules live in the service, not in codes:
 
 - **Own team only**: the caller's `players.user_id` must be on that team's active roster.
 - **Only the captain submits**: the caller's player is `teams.captain_player_id`.
 - **Only an admin schedules or edits a team match**: `PLAYER` now passes the `match.create`
   and `match.update` guards, so those routes must check it.
+- **A league operator acts without a roster**: holding `match.delete` makes the caller the
+  league operator (`isLeagueOperator`), checked by permission code, never by role code. They
+  skip the roster check and act as the home team: `viewer_side` is `HOME`, and the put-up
+  list, scorekeepers, sent results and submission are the home team's. Only `SUPER_ADMIN`
+  holds it today, so a League Operator role needs only that grant.
 
 ## Team match status
 
@@ -507,8 +512,8 @@ from `played_match_orders` which players to mark as playable, including the play
 when the team is short of players.
 
 - `?team_id=` picks the home or the away team: the phone putting up shows both teams' lists.
-  A player of either team, or a SUPER_ADMIN (a live role with code `SUPER_ADMIN`), may ask
-  for either. Without it, a player gets their own team and a SUPER_ADMIN the home team.
+  A player of either team, or a league operator (holds `match.delete`: SUPER_ADMIN today), may
+  ask for either. Without it, a player gets their own team and a league operator the home team.
   Anyone else on neither roster gets 403.
 - No match order: the verdict depends only on the picks the team has already saved this play day.
 - It is a `GET`, not a `POST` with the ids in a body: it reads and changes nothing, so it
