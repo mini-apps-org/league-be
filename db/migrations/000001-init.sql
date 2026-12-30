@@ -518,8 +518,9 @@ CREATE TABLE IF NOT EXISTS team_match_submission_player_matches (
 	away_timeouts             SMALLINT    NOT NULL DEFAULT 0 CHECK (away_timeouts >= 0),
 	home_points               SMALLINT    NOT NULL DEFAULT 0,
 	away_points               SMALLINT    NOT NULL DEFAULT 0,
-	-- The scorekeeper who sent this result, and when.
+	-- The scorekeeper who sent this result; when it was first sent, and last sent.
 	entered_by                TEXT        REFERENCES users (id) ON DELETE SET NULL,
+	created_at                TIMESTAMPTZ NOT NULL DEFAULT now(),
 	updated_at                TIMESTAMPTZ NOT NULL DEFAULT now(),
 
 	-- The upsert in matches.UpsertSubmissionPlayerMatch conflicts on this key.

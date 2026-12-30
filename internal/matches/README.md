@@ -325,6 +325,7 @@ The same columns as `player_matches`, holding one team's version of one finished
 | `home_points` | SMALLINT | Yes | 0 | Match points the home team earned from this match |
 | `away_points` | SMALLINT | Yes | 0 | Match points the away team earned from this match |
 | `entered_by` | TEXT → `users.id` | No | — | Scorekeeper who sent this result |
+| `created_at` | TIMESTAMPTZ | Yes | `now()` | When it was first sent; a re-send keeps it (`20261230-1`) |
 | `updated_at` | TIMESTAMPTZ | Yes | `now()` | When it was last sent |
 
 Unique `(team_match_submission_id, match_order)`: up to 5 rows per submission, all 5 before
