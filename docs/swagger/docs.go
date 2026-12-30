@@ -1915,7 +1915,7 @@ const docTemplate = `{
                         }
                     },
                     "409": {
-                        "description": "409001 CONFLICT (already put up, out of order, put-up not open) | 409008 PUT_UP_LOCK_NOT_HELD | 409009 PREVIOUS_RESULTS_MISSING | 409010 SKILL_LEVEL_CAP_EXCEEDED | 409011 PLAYER_ALREADY_PLAYED | 409012 SUBMISSION_LOCKED | 409013 FORFEIT_NOT_ALLOWED | 409015 REPLAY_NOT_AGREED",
+                        "description": "409001 CONFLICT (already put up, out of order, put-up not open) | 409008 PUT_UP_LOCK_NOT_HELD | 409010 SKILL_LEVEL_CAP_EXCEEDED | 409011 PLAYER_ALREADY_PLAYED | 409012 SUBMISSION_LOCKED | 409013 FORFEIT_NOT_ALLOWED | 409015 REPLAY_NOT_AGREED",
                         "schema": {
                             "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
                         }
@@ -1998,7 +1998,7 @@ const docTemplate = `{
                         }
                     },
                     "409": {
-                        "description": "409001 CONFLICT (already put up, earlier match not put up, put-up not open) | 409008 PUT_UP_LOCK_NOT_HELD | 409009 PREVIOUS_RESULTS_MISSING | 409010 SKILL_LEVEL_CAP_EXCEEDED | 409011 PLAYER_ALREADY_PLAYED | 409015 REPLAY_NOT_AGREED",
+                        "description": "409001 CONFLICT (already put up, earlier match not put up, put-up not open) | 409008 PUT_UP_LOCK_NOT_HELD | 409010 SKILL_LEVEL_CAP_EXCEEDED | 409011 PLAYER_ALREADY_PLAYED | 409015 REPLAY_NOT_AGREED",
                         "schema": {
                             "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
                         }
@@ -2601,7 +2601,7 @@ const docTemplate = `{
                         "CSRFToken": []
                     }
                 ],
-                "description": "Sends the caller's team's result of one player match to that team's submission. Each team scores the match on its own phone and sends its own version; the team comes from the caller's active roster. Only the match's scorekeeper may send it, with the ` + "`" + `scorekeeper_version` + "`" + ` it holds; a phone that lost control gets 409004. Exactly one player must reach their race. ` + "`" + `lag_winner_side` + "`" + ` and ` + "`" + `racks` + "`" + ` are optional; sent racks are numbered from 1 and each side won as many as its games, and they replace the racks sent before. The players, skill levels and races are copied from the put-up, and the points are computed: 3-0 on a shutout, 2-1 when the loser reached the hill, 2-0 otherwise. Sending again replaces it until the submission locks. The next match's put-up opens once both teams have sent this one. A SUPER_ADMIN bypasses the roster check and sends the home team's result.",
+                "description": "Sends the caller's team's result of one player match to that team's submission. Each team scores the match on its own phone and sends its own version; the team comes from the caller's active roster. Only the match's scorekeeper may send it, with the ` + "`" + `scorekeeper_version` + "`" + ` it holds; a phone that lost control gets 409004. Exactly one player must reach their race. ` + "`" + `lag_winner_side` + "`" + ` and ` + "`" + `racks` + "`" + ` are optional; sent racks are numbered from 1 and each side won as many as its games, and they replace the racks sent before. The players, skill levels and races are copied from the put-up, and the points are computed: 3-0 on a shutout, 2-1 when the loser reached the hill, 2-0 otherwise. Sending again replaces it until the submission locks. The next match's put-up does not wait for either team's result. A SUPER_ADMIN bypasses the roster check and sends the home team's result.",
                 "consumes": [
                     "application/json"
                 ],
@@ -4088,7 +4088,6 @@ const docTemplate = `{
                 409006,
                 409007,
                 409008,
-                409009,
                 409010,
                 409011,
                 409012,
@@ -4114,7 +4113,6 @@ const docTemplate = `{
                 "CodeTakeoverNotPending",
                 "CodePutUpLockHeld",
                 "CodePutUpLockNotHeld",
-                "CodePreviousResultsMissing",
                 "CodeSkillLevelCapExceeded",
                 "CodePlayerAlreadyPlayed",
                 "CodeSubmissionLocked",

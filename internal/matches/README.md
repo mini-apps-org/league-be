@@ -492,10 +492,10 @@ sequenceDiagram
 - In one transaction, with the team match row locked (`SELECT … FOR UPDATE`) so every put-up
   of the play day is checked against the ones before it:
   - The caller holds a live put-up lock; otherwise 409.
-  - Match `match_order` is not put up yet, and every earlier match is put up with both
-    teams' results in; otherwise 409 (`409009` when a result is missing). A play day is put up
-    one match at a time: put up Match n, both teams score it and submit, then Match n + 1 is
-    put up.
+  - Match `match_order` is not put up yet, and every earlier match is put up; otherwise 409.
+    A play day is put up in order, but a put-up never waits on results: each team scores and
+    sends its matches on its own phone, and the two teams meet only at the captains' scorecard
+    submit once all five matches are in.
   - Each pick is on its team's active roster (400), keeps the team within the division's
     `skill_level_cap` (409), and has not played this play day unless the team is short of players
     (409). These are the candidates' rules, below.
@@ -866,7 +866,7 @@ roster as the built submission route does, so no path carries a `{teamId}`.
 | `GET /team-matches/{id}/put-up-candidates` | Either team's roster, or a SUPER_ADMIN; `?team_id=` picks the team | — | 200: `is_short_of_players`, `skill_level_used`, `skill_level_cap` and the active roster, each player with `played_match_orders` | 400 bad `team_id`, 404, 403 not on a roster |
 | `PUT /team-matches/{id}/put-up-lock` | Either team's roster, or an admin | — | 200 + the team match, locked by the caller | 404, 403, `409007` held by someone else, 409 put-up not open |
 | `PUT /team-matches/{id}/put-up-lock/release` | The holder | — | 200 + the team match | 404 |
-| `PUT /team-matches/{id}/player-matches/{match_order}/put-up` | The put-up lock holder | `home_player_id`, `away_player_id` | 200 + the player match, `IN_PROGRESS` | 400 not on that roster, 404, 403, `409008` lock not held, `409009` earlier results missing, `409010` over the cap, `409011` already played, `409015` replay player has not agreed, 409 already put up or earlier match not put up |
+| `PUT /team-matches/{id}/player-matches/{match_order}/put-up` | The put-up lock holder | `home_player_id`, `away_player_id` | 200 + the player match, `IN_PROGRESS` | 400 not on that roster, 404, 403, `409008` lock not held, `409010` over the cap, `409011` already played, `409015` replay player has not agreed, 409 already put up or earlier match not put up |
 | `GET …/scorekeepers` | Team roster | — | 200: scorekeeper and `version` of matches 1..5, pending requests, `server_time` | 403, 404 |
 | `POST …/player-matches/{match_order}/scorekeeper/claim` | Team roster | — | 200 + the scorekeeper, `version` 1 | 403, 404 not put up, `409002` held, 409 locked |
 | `POST …/player-matches/{match_order}/takeover-requests` | Team roster, not the scorekeeper | — | 201 + the request, `expires_at` | 400, 403, 404 not put up, `409003` nobody holds it, `409005` one pending, 409 locked |
@@ -875,7 +875,7 @@ roster as the built submission route does, so no path carries a `{teamId}`.
 | `PUT /team-matches/{id}/submission/player-matches/{match_order}` | The match's scorekeeper for the caller's team | `home_games`, `away_games`, `total_innings`, `home_innings`, `away_innings`, `home_def_shots`, `away_def_shots`, `scorekeeper_version`, optional `lag_winner_side` and `racks[]` | 200 + the player match | 400 result does not fit the races, racks do not add up to the games, or no `scorekeeper_version`, 403, 404 not put up, `409003` nobody holds it, `409004` stale version, `409012` locked |
 | `GET /team-matches/{id}/submission/player-matches/{match_order}` | Team roster | — | 200: the team's sent version with `lag_winner_side` and `racks[]` | 403, 404 not sent |
 | `PUT …/player-matches/{match_order}/reset` | The team's scorekeeper of the match (anyone on the team while unclaimed) | — | 200 + the team match, the match and its replay requests gone, `last_reset` set | 403, 404, `409014` a team has sent its result |
-| `PUT …/player-matches/{match_order}/forfeit` | The put-up lock holder | `forfeiting_side`, `winner_player_id` | 200 + the player match, `outcome` `FORFEIT_HOME`/`FORFEIT_AWAY`, both submissions written (2–0 points) | 400, 403, 404, `409008`, `409009`, `409010`, `409011`, `409013` the team still has a fresh player or an unasked replay player |
+| `PUT …/player-matches/{match_order}/forfeit` | The put-up lock holder | `forfeiting_side`, `winner_player_id` | 200 + the player match, `outcome` `FORFEIT_HOME`/`FORFEIT_AWAY`, both submissions written (2–0 points) | 400, 403, 404, `409008`, `409010`, `409011`, `409013` the team still has a fresh player or an unasked replay player |
 | `PUT …/player-matches/{match_order}/replay-request` | The put-up lock holder | `player_id`, `is_agreed` | 200 + the team match, the player's answer upserted in `replay_requests` (`AGREED`/`DECLINED`) | 400 not on a roster, 403, 404, `409008`, `409010`, 409 player has not played or team not short |
 | `PUT …/submission` | Team captain | sportsmanship rating (see Open questions) | 200 + comparison once both are in | 409 matches missing, 409 locked |
 | `GET /team-matches/{id}/submissions` | Both teams, admin | — | 200 both submissions + differing match numbers | 404 |

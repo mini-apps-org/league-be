@@ -46,15 +46,14 @@ const (
 	CodeTakeoverPending         ErrorCode = 409005
 	CodeTakeoverNotPending      ErrorCode = 409006
 	// Put-up, results and the play day's loop (internal/matches).
-	CodePutUpLockHeld          ErrorCode = 409007
-	CodePutUpLockNotHeld       ErrorCode = 409008
-	CodePreviousResultsMissing ErrorCode = 409009
-	CodeSkillLevelCapExceeded  ErrorCode = 409010
-	CodePlayerAlreadyPlayed    ErrorCode = 409011
-	CodeSubmissionLocked       ErrorCode = 409012
-	CodeForfeitNotAllowed      ErrorCode = 409013
-	CodePlayerMatchHasResult   ErrorCode = 409014
-	CodeReplayNotAgreed        ErrorCode = 409015
+	CodePutUpLockHeld         ErrorCode = 409007
+	CodePutUpLockNotHeld      ErrorCode = 409008
+	CodeSkillLevelCapExceeded ErrorCode = 409010
+	CodePlayerAlreadyPlayed   ErrorCode = 409011
+	CodeSubmissionLocked      ErrorCode = 409012
+	CodeForfeitNotAllowed     ErrorCode = 409013
+	CodePlayerMatchHasResult  ErrorCode = 409014
+	CodeReplayNotAgreed       ErrorCode = 409015
 
 	// 5xx
 	CodeInternal ErrorCode = 500001
@@ -89,7 +88,6 @@ var errorDetails = map[ErrorCode]errorDetail{
 	CodeTakeoverNotPending:      {"TAKEOVER_NOT_PENDING", "That take-over request has already ended."},
 	CodePutUpLockHeld:           {"PUT_UP_LOCK_HELD", "Someone else is putting up right now."},
 	CodePutUpLockNotHeld:        {"PUT_UP_LOCK_NOT_HELD", "Your put-up lock ran out. Start put-up again."},
-	CodePreviousResultsMissing:  {"PREVIOUS_RESULTS_MISSING", "The previous match's result has not been sent yet."},
 	CodeSkillLevelCapExceeded:   {"SKILL_LEVEL_CAP_EXCEEDED", "That player would take the team past the skill level cap."},
 	CodePlayerAlreadyPlayed:     {"PLAYER_ALREADY_PLAYED", "That player already played this play day, and the team still has a player who has not."},
 	CodeSubmissionLocked:        {"SUBMISSION_LOCKED", "Your team's results are locked and can no longer change."},

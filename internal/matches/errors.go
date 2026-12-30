@@ -17,7 +17,6 @@ var (
 	ErrPutUpLockNotHeld        = errors.New("matches: put-up lock not held")
 	ErrPlayerMatchAlreadyPutUp = errors.New("matches: player match already put up")
 	ErrPutUpOutOfOrder         = errors.New("matches: earlier player match not put up")
-	ErrPreviousResultsMissing  = errors.New("matches: earlier player match not submitted by both teams")
 	ErrPlayerMatchNotPutUp     = errors.New("matches: player match has no races")
 	ErrSubmissionLocked        = errors.New("matches: team submission locked")
 
@@ -47,7 +46,6 @@ var matchErrorMappings = []handler.ErrorMapping{
 	{Sentinel: ErrPutUpLockNotHeld, Code: handler.CodePutUpLockNotHeld},
 	{Sentinel: ErrPlayerMatchAlreadyPutUp, Code: handler.CodeConflict, Message: "this player match is already put up"},
 	{Sentinel: ErrPutUpOutOfOrder, Code: handler.CodeConflict, Message: "put up the earlier player matches first"},
-	{Sentinel: ErrPreviousResultsMissing, Code: handler.CodePreviousResultsMissing},
 	{Sentinel: ErrPlayerMatchNotPutUp, Code: handler.CodeConflict, Message: "this player match has no races to score against"},
 	{Sentinel: ErrSubmissionLocked, Code: handler.CodeSubmissionLocked},
 	{Sentinel: ErrScorekeeperHeld, Code: handler.CodeScorekeeperHeld},

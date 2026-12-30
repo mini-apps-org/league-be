@@ -218,19 +218,12 @@ func TestCheckPutUpMatchOrder(t *testing.T) {
 		{"already put up", []int16{1, 2}, 2, ErrPlayerMatchAlreadyPutUp},
 		{"skipping a match", []int16{1}, 3, ErrPutUpOutOfOrder},
 	}
-	t.Run("one team's result of the earlier match is not enough", func(t *testing.T) {
-		playerMatches := putUpPlayerMatches(1)
-		playerMatches[0].IsAwayResultSubmitted = false
-		if err := checkPutUpMatchOrder(playerMatches, 2); !errors.Is(err, ErrPreviousResultsMissing) {
-			t.Fatalf("err = %v, want ErrPreviousResultsMissing", err)
-		}
-	})
-	t.Run("the earlier match still waits for both teams' results", func(t *testing.T) {
+	t.Run("the earlier match has no result from either team yet", func(t *testing.T) {
 		playerMatches := putUpPlayerMatches(1)
 		playerMatches[0].IsHomeResultSubmitted = false
 		playerMatches[0].IsAwayResultSubmitted = false
-		if err := checkPutUpMatchOrder(playerMatches, 2); !errors.Is(err, ErrPreviousResultsMissing) {
-			t.Fatalf("err = %v, want ErrPreviousResultsMissing", err)
+		if err := checkPutUpMatchOrder(playerMatches, 2); err != nil {
+			t.Fatalf("err = %v, want nil", err)
 		}
 	})
 	for _, tt := range tests {

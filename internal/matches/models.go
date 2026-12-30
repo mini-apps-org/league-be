@@ -130,11 +130,6 @@ type PlayerMatch struct {
 	ViewerTeamPoints *PlayerMatchPoints `db:"-"`
 }
 
-// isSubmittedByBothTeams is whether both teams have sent their result for this match.
-func (m PlayerMatch) isSubmittedByBothTeams() bool {
-	return m.IsHomeResultSubmitted && m.IsAwayResultSubmitted
-}
-
 // isSubmittedByEitherTeam is whether at least one team has sent its result for this match.
 func (m PlayerMatch) isSubmittedByEitherTeam() bool {
 	return m.IsHomeResultSubmitted || m.IsAwayResultSubmitted
