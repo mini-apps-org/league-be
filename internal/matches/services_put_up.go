@@ -6,7 +6,6 @@ import (
 	"slices"
 
 	"github.com/nguyentanvinh/league-be/internal/platform/handler"
-	"github.com/nguyentanvinh/league-be/internal/roles"
 )
 
 // ListPutUpCandidates lists a team's active roster for its next put-up in the team match.
@@ -43,12 +42,10 @@ func (s *service) ListPutUpCandidates(ctx context.Context, userID, teamMatchID, 
 // SUPER_ADMIN gets the home team and anyone else the team whose active roster holds their
 // player.
 func (s *service) getPutUpTeamID(ctx context.Context, userID string, teamMatch TeamMatch, requestedTeamID string) (string, error) {
-	user, err := s.repo.GetUserByID(ctx, userID)
+	bypassRoster, err := s.isLeagueOperator(ctx, userID)
 	if err != nil {
-		return "", handler.MapFeatureError(err, matchErrorMappings)
+		return "", err
 	}
-
-	bypassRoster := slices.Contains(user.RoleCodes, string(roles.RoleCodeSuperAdmin))
 	if requestedTeamID != "" {
 		if requestedTeamID != teamMatch.HomeTeamID && requestedTeamID != teamMatch.AwayTeamID {
 			return "", handler.ErrorWithMessage(handler.CodeValidationFailed,
@@ -172,7 +169,8 @@ func (s *service) getOpenPutUpTeamMatch(ctx context.Context, userID, id string) 
 }
 
 // checkPutUpMatchOrder allows Match matchOrder only when it is not put up yet and every
-// earlier match is put up and has both teams' results: a play day is put up one match at a time.
+// earlier match is put up: a play day is put up in order. Each team scores and sends its matches
+// on its own phone, so a put-up never waits on the other team's results.
 func checkPutUpMatchOrder(playerMatches []PlayerMatch, matchOrder int) error {
 	playerMatchByOrder := make(map[int]PlayerMatch, len(playerMatches))
 	for _, playerMatch := range playerMatches {
@@ -182,12 +180,8 @@ func checkPutUpMatchOrder(playerMatches []PlayerMatch, matchOrder int) error {
 		return ErrPlayerMatchAlreadyPutUp
 	}
 	for order := 1; order < matchOrder; order++ {
-		playerMatch, ok := playerMatchByOrder[order]
-		if !ok {
+		if _, ok := playerMatchByOrder[order]; !ok {
 			return ErrPutUpOutOfOrder
-		}
-		if !playerMatch.isSubmittedByBothTeams() {
-			return ErrPreviousResultsMissing
 		}
 	}
 	return nil

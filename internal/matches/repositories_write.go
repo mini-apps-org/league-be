@@ -153,12 +153,12 @@ INSERT INTO team_match_submission_player_matches (
     team_match_submission_id, match_order, outcome, lag_winner_side,
     home_player_id, away_player_id, home_skill_level, away_skill_level, home_race, away_race,
     home_games, away_games, total_innings, home_innings, away_innings, home_def_shots, away_def_shots,
-    home_points, away_points, entered_by)
+    home_points, away_points, entered_by, home_timeouts, away_timeouts)
 SELECT submission.id, player_matches.match_order, $14, $15,
        player_matches.home_player_id, player_matches.away_player_id,
        player_matches.home_skill_level, player_matches.away_skill_level,
        player_matches.home_race, player_matches.away_race,
-       $4, $5, $6, $7, $8, $9, $10, $11, $12, $13
+       $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $16, $17
 FROM submission
 JOIN player_matches ON player_matches.team_match_id = $1 AND player_matches.match_order = $3
 WHERE NOT submission.is_locked
@@ -172,6 +172,8 @@ ON CONFLICT (team_match_submission_id, match_order) DO UPDATE SET
     away_innings   = EXCLUDED.away_innings,
     home_def_shots = EXCLUDED.home_def_shots,
     away_def_shots = EXCLUDED.away_def_shots,
+    home_timeouts  = EXCLUDED.home_timeouts,
+    away_timeouts  = EXCLUDED.away_timeouts,
     home_points    = EXCLUDED.home_points,
     away_points    = EXCLUDED.away_points,
     entered_by     = EXCLUDED.entered_by,
@@ -193,6 +195,8 @@ RETURNING id`
 		params.EnteredBy,           // $13 entered_by
 		outcome,                    // $14 outcome
 		params.Result.LagWinner,    // $15 lag_winner_side
+		params.Result.HomeTimeouts, // $16 home_timeouts
+		params.Result.AwayTimeouts, // $17 away_timeouts
 	}
 
 	var id string

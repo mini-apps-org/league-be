@@ -82,35 +82,6 @@ LIMIT 1`
 	return teamID, nil
 }
 
-// GetUserByID is the account with the codes of its roles. A soft-deleted role is left out, as
-// it grants nothing.
-func (r *repository) GetUserByID(ctx context.Context, userID string) (*User, error) {
-	const query = `
-SELECT
-    users.id AS id,
-    COALESCE(
-        array_agg(roles.code ORDER BY roles.code) FILTER (WHERE roles.id IS NOT NULL),
-        '{}'
-    )        AS role_codes
-FROM users
-LEFT JOIN users_roles ON users_roles.user_id = users.id
-LEFT JOIN roles       ON roles.id = users_roles.role_id AND NOT roles.is_deleted
-WHERE users.id = $1
-GROUP BY users.id`
-	args := []any{
-		userID,
-	}
-
-	user, err := repo.QueryOne[User](ctx, r.conn(ctx), query, args...)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, ErrUserNotFound
-	}
-	if err != nil {
-		return nil, fmt.Errorf("matches: get user %s: %w", userID, err)
-	}
-	return user, nil
-}
-
 // ListPutUpRosterPlayersByTeamID is the team's active roster in the team match's division,
 // each player with the match orders of that play day the team already put them up for.
 func (r *repository) ListPutUpRosterPlayersByTeamID(ctx context.Context, teamMatchID, teamID string) ([]PutUpRosterPlayer, error) {

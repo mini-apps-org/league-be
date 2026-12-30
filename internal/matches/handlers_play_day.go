@@ -77,7 +77,7 @@ func (h *Handler) ResetPlayerMatch(w http.ResponseWriter, r *http.Request) {
 // @Failure		401			{object}	handler.ErrorResponse	"401001 SESSION_COOKIE_ABSENT | 401002 SESSION_INVALID"
 // @Failure		403			{object}	handler.ErrorResponse	"403001 CSRF_COOKIE_ABSENT | 403002 CSRF_TOKEN_MISMATCH | 403005 PERMISSION_DENIED"
 // @Failure		404			{object}	handler.ErrorResponse	"404001 NOT_FOUND"
-// @Failure		409			{object}	handler.ErrorResponse	"409001 CONFLICT (already put up, out of order, put-up not open) | 409008 PUT_UP_LOCK_NOT_HELD | 409009 PREVIOUS_RESULTS_MISSING | 409010 SKILL_LEVEL_CAP_EXCEEDED | 409011 PLAYER_ALREADY_PLAYED | 409012 SUBMISSION_LOCKED | 409013 FORFEIT_NOT_ALLOWED | 409015 REPLAY_NOT_AGREED"
+// @Failure		409			{object}	handler.ErrorResponse	"409001 CONFLICT (already put up, out of order, put-up not open) | 409008 PUT_UP_LOCK_NOT_HELD | 409010 SKILL_LEVEL_CAP_EXCEEDED | 409011 PLAYER_ALREADY_PLAYED | 409012 SUBMISSION_LOCKED | 409013 FORFEIT_NOT_ALLOWED | 409015 REPLAY_NOT_AGREED"
 // @Security		CSRFToken
 // @Router			/team-matches/{id}/player-matches/{match_order}/forfeit [put]
 func (h *Handler) ForfeitPlayerMatch(w http.ResponseWriter, r *http.Request) {

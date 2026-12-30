@@ -65,9 +65,9 @@ func TestSubmitPlayerMatchResult(t *testing.T) {
 		}
 	})
 
-	t.Run("a SUPER_ADMIN bypasses the roster check and sends the home team's result", func(t *testing.T) {
-		repo := &fakeRepository{teamMatch: openPutUpTeamMatch(""), roleCodes: []string{"SUPER_ADMIN"}, playerMatches: putUpPlayerMatches(1), scorekeeper: heldScorekeeper(testUserID, 1)}
-		svc := NewService(repo, grantedPermissions{"match.update"}, fakeTransactor{}, testLogger)
+	t.Run("a league operator bypasses the roster check and sends the home team's result", func(t *testing.T) {
+		repo := &fakeRepository{teamMatch: openPutUpTeamMatch(""), playerMatches: putUpPlayerMatches(1), scorekeeper: heldScorekeeper(testUserID, 1)}
+		svc := NewService(repo, operatorPermissions, fakeTransactor{}, testLogger)
 
 		if _, err := svc.SubmitPlayerMatchResult(context.Background(), testUserID, testTeamMatchID, 1, 1, homeWin); err != nil {
 			t.Fatalf("err = %v", err)

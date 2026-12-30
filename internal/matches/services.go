@@ -3,13 +3,14 @@ package matches
 import (
 	"context"
 	"log/slog"
+	"slices"
 
 	"github.com/nguyentanvinh/league-be/internal/platform/config"
 	"github.com/nguyentanvinh/league-be/internal/platform/db"
 )
 
-// matchDeletePermissionCode is held only by admins (SUPER_ADMIN until a League Operator role
-// exists). It lets them save a play day's first put-up without being on either roster.
+// matchDeletePermissionCode marks a league operator (SUPER_ADMIN until a League Operator role
+// exists): see isLeagueOperator.
 var matchDeletePermissionCode = config.GetPermissionByFeatureAndAction(config.PermissionFeatureMatches, config.PermissionActionDelete)
 
 // PermissionReader is the slice of permissions.Service the match rules need.
@@ -36,6 +37,10 @@ type Service interface {
 	ResetPlayerMatch(ctx context.Context, userID, teamMatchID string, matchOrder int) (*TeamMatchDetail, error)
 	ForfeitPlayerMatch(ctx context.Context, userID, teamMatchID string, params ForfeitPlayerMatchServiceParams) (*PlayerMatch, error)
 	UpsertReplayRequest(ctx context.Context, userID, teamMatchID string, params UpsertReplayRequestServiceParams) (*TeamMatchDetail, error)
+
+	SubmitTeamMatchSubmission(ctx context.Context, userID, teamMatchID string) (*TeamMatchScorecards, error)
+	GetTeamMatchScorecards(ctx context.Context, userID, teamMatchID string) (*TeamMatchScorecards, error)
+	PublishTeamMatch(ctx context.Context, userID, teamMatchID string, chosen []ChosenSubmission) (*TeamMatchDetail, error)
 }
 
 type service struct {
@@ -53,4 +58,15 @@ func NewService(repo Repository, permissionReader PermissionReader, transactor d
 		transactor:       transactor,
 		logger:           logger.With(slog.String("component", "matches.service")),
 	}
+}
+
+// isLeagueOperator is whether the account may act for either team without being on a roster:
+// it holds matchDeletePermissionCode. Only SUPER_ADMIN holds it until a League Operator role
+// exists.
+func (s *service) isLeagueOperator(ctx context.Context, userID string) (bool, error) {
+	permissionCodes, err := s.permissionReader.GetPermissionCodesByUserID(ctx, userID)
+	if err != nil {
+		return false, err
+	}
+	return slices.Contains(permissionCodes, matchDeletePermissionCode), nil
 }

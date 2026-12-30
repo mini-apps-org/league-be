@@ -144,12 +144,17 @@ descriptions and grants `PLAYER` `match.create` and `match.update`; `CAPTAIN` al
 both, and both roles hold `match.read`. `match.delete` stays with `SUPER_ADMIN` until a
 League Operator role exists.
 
-Three rules live in the service, not in codes:
+Four rules live in the service, not in codes:
 
 - **Own team only**: the caller's `players.user_id` must be on that team's active roster.
-- **Only the captain submits**: the caller's player is `teams.captain_player_id`.
+- **Any roster member submits** the team's scorecard: no captain check.
 - **Only an admin schedules or edits a team match**: `PLAYER` now passes the `match.create`
   and `match.update` guards, so those routes must check it.
+- **A league operator acts without a roster**: holding `match.delete` makes the caller the
+  league operator (`isLeagueOperator`), checked by permission code, never by role code. They
+  skip the roster check and act as the home team: `viewer_side` is `HOME`, and the put-up
+  list, scorekeepers, sent results and submission are the home team's. Only `SUPER_ADMIN`
+  holds it today, so a League Operator role needs only that grant.
 
 ## Team match status
 
@@ -160,7 +165,7 @@ Three rules live in the service, not in codes:
 | `SCHEDULED` | The fixture is created (the default) | Admin |
 | `IN_PROGRESS` | The first put-up is saved | `PUT …/first-put-up`, in the same `UPDATE` |
 | `PENDING_VERIFICATION` | The second team submits; both submissions lock | `PUT …/submission`, in the same transaction |
-| `PUBLISHED` | The League Operator copies the agreed version into `player_matches` | The publish step (later) |
+| `PUBLISHED` | The League Operator copies the agreed version into `player_matches` | `PUT …/publish`, in the same transaction |
 
 ```mermaid
 stateDiagram-v2
@@ -190,6 +195,15 @@ values change.
 | `first_put_up_set_at` | TIMESTAMPTZ | No | — | When it was saved |
 | `put_up_locked_by` | TEXT → `users.id` | No | — | Who holds the put-up lock (migration 9). Becomes NULL if that account is deleted |
 | `put_up_locked_until` | TIMESTAMPTZ | No | — | When the lock runs out; a lock past it is free |
+| `home_bonus_points` | SMALLINT | Yes | 0 | +1 when both teams' scorecards agree on every match, else 0, written when the second captain submits (`20261223-2`) |
+| `away_bonus_points` | SMALLINT | Yes | 0 | Same for the away team |
+| `published_at` | TIMESTAMPTZ | No | — | When the League Operator published the result (`20261223-2`). NULL before |
+
+`home_points` / `away_points` are the sum of the player matches' points plus the team's bonus
+points, set by the publish (`UpdateTeamMatchPublished`) in the same statement that moves the
+play day to `PUBLISHED`, and 0 before. The second captain's submit writes only the bonus. Only
+the publish gives `player_matches` its points, so nothing else has to sum them
+(`20261230-2` dropped the trigger that did).
 
 `team_matches_first_put_up_complete_check`: `first_put_up_side` and `first_put_up_set_at` are
 both set or both NULL. `team_matches_put_up_lock_complete_check`: `put_up_locked_by` is set
@@ -202,6 +216,9 @@ status).
 | --- | --- | --- | --- | --- |
 | `status` | TEXT | Yes | `IN_PROGRESS` | `IN_PROGRESS` (created by the put-up Confirm) or `PUBLISHED`. Validated by the API, like `team_matches.status` |
 | `first_put_up_side` | TEXT | Yes | — | Side that puts up first in this player match: `HOME` or `AWAY`, taken from `put_up_order` when the row is created |
+| `home_timeouts` | SMALLINT | Yes | 0 | Time-outs the home player used in the whole match, copied at publish (`20261223-3`) |
+| `away_timeouts` | SMALLINT | Yes | 0 | Same for the away player |
+| `lag_winner_side` | TEXT | No | — | Who won the lag on the agreed result: `HOME` or `AWAY`, copied at publish (`20261223-2`). NULL on a forfeit |
 
 Migration 8 drops the `status IN ('pending', 'complete')` check, turns `'complete'` into
 `PUBLISHED` and `'pending'` into `IN_PROGRESS`, and upper-cases `first_put_up`
@@ -303,9 +320,12 @@ The same columns as `player_matches`, holding one team's version of one finished
 | `away_innings` | SMALLINT | Yes | 0 | Visits to the table by the away player in the match |
 | `home_def_shots` | SMALLINT | Yes | 0 | Defensive shots by the home player in the match |
 | `away_def_shots` | SMALLINT | Yes | 0 | Defensive shots by the away player in the match |
+| `home_timeouts` | SMALLINT | Yes | 0 | Time-outs the home player used in the whole match (`20261223-3`) |
+| `away_timeouts` | SMALLINT | Yes | 0 | Same for the away player |
 | `home_points` | SMALLINT | Yes | 0 | Match points the home team earned from this match |
 | `away_points` | SMALLINT | Yes | 0 | Match points the away team earned from this match |
 | `entered_by` | TEXT → `users.id` | No | — | Scorekeeper who sent this result |
+| `created_at` | TIMESTAMPTZ | Yes | `now()` | When it was first sent; a re-send keeps it (`20261230-1`) |
 | `updated_at` | TIMESTAMPTZ | Yes | `now()` | When it was last sent |
 
 Unique `(team_match_submission_id, match_order)`: up to 5 rows per submission, all 5 before
@@ -487,10 +507,10 @@ sequenceDiagram
 - In one transaction, with the team match row locked (`SELECT … FOR UPDATE`) so every put-up
   of the play day is checked against the ones before it:
   - The caller holds a live put-up lock; otherwise 409.
-  - Match `match_order` is not put up yet, and every earlier match is put up with both
-    teams' results in; otherwise 409 (`409009` when a result is missing). A play day is put up
-    one match at a time: put up Match n, both teams score it and submit, then Match n + 1 is
-    put up.
+  - Match `match_order` is not put up yet, and every earlier match is put up; otherwise 409.
+    A play day is put up in order, but a put-up never waits on results: each team scores and
+    sends its matches on its own phone, and the two teams meet only at the captains' scorecard
+    submit once all five matches are in.
   - Each pick is on its team's active roster (400), keeps the team within the division's
     `skill_level_cap` (409), and has not played this play day unless the team is short of players
     (409). These are the candidates' rules, below.
@@ -507,8 +527,8 @@ from `played_match_orders` which players to mark as playable, including the play
 when the team is short of players.
 
 - `?team_id=` picks the home or the away team: the phone putting up shows both teams' lists.
-  A player of either team, or a SUPER_ADMIN (a live role with code `SUPER_ADMIN`), may ask
-  for either. Without it, a player gets their own team and a SUPER_ADMIN the home team.
+  A player of either team, or a league operator (holds `match.delete`: SUPER_ADMIN today), may
+  ask for either. Without it, a player gets their own team and a league operator the home team.
   Anyone else on neither roster gets 403.
 - No match order: the verdict depends only on the picks the team has already saved this play day.
 - It is a `GET`, not a `POST` with the ids in a body: it reads and changes nothing, so it
@@ -694,18 +714,41 @@ sequenceDiagram
     end
 ```
 
-### Captain submits
+### Team submits
 
-When all 5 player matches are in, the captain reviews the scorecard, rates sportsmanship and
+When all 5 player matches are in, a player on the team's roster reviews the scorecard, rates sportsmanship and
 taps **Submit our scorecard**: `PUT /team-matches/{id}/submission`.
 
-- Only the team captain may submit, and only with all 5 player matches present.
-- It sets `submitted_by` and `submitted_at`. The captain may submit again to correct, until
+- Any player on the team's active roster may submit, only with all 5 player matches present.
+- It sets `submitted_by` and `submitted_at`. The team may submit again to correct, until
   the other team submits.
 - When the second team submits, one transaction locks both submissions, compares the five
   rows column by column and sets `team_matches.status = 'PENDING_VERIFICATION'`. Matching
-  submissions earn each team +1 bonus point; the response lists the match numbers that
-  differ.
+  submissions earn each team +1 bonus point, written into `team_matches.home_bonus_points` /
+  `away_bonus_points`; any difference earns neither. The comparison covers everything the
+  scorekeeper sent: outcome, LAG winner, games, innings, defensive shots, time-outs and points
+  (racks add up to the games, so they are not compared again).
+- A `FOR UPDATE` lock on the team match orders the two teams' submits, so only one of them
+  sees both scorecards in.
+- `GET …/submissions` shows a team its own scorecard at any time and the other team's only once
+  both are locked; a SUPER_ADMIN sees both. It lists `differing_match_orders` once both are in.
+- No sportsmanship rating is sent yet.
+
+### Publish
+
+While the play day is `PENDING_VERIFICATION`, the League Operator (SUPER_ADMIN until that role
+exists) reviews both scorecards and publishes: `PUT /team-matches/{id}/publish`.
+
+- `chosen_submissions` names the side whose version is right for each match in
+  `differing_match_orders` (`[{"match_order": 2, "side": "AWAY"}]`); without one for each, 409.
+  Where the scorecards agree either version is the same, so the home team's is copied.
+- One transaction copies each chosen row from `team_match_submission_player_matches` into
+  `player_matches` (`PUBLISHED`), then sets the play day to `PUBLISHED`, `published_at` and
+  `home_points` / `away_points` (the match points plus the bonus) in one statement, while it
+  holds the team match's lock.
+- Racks are not copied into `player_matches_racks` yet.
+- Afterwards `GET /team-matches/{id}` gives everyone `result` and each match's
+  `official_result`.
 
 ## Part 4: Take-over
 
@@ -850,30 +893,31 @@ re-read.
 
 ## API contracts and build order
 
-Eighteen endpoints in the new package `internal/matches`, all under the `MATCH` permission. `…`
+Twenty endpoints in the new package `internal/matches`, all under the `MATCH` permission. `…`
 is short for `/team-matches/{id}`. The team is always the caller's own, read from its active
 roster as the built submission route does, so no path carries a `{teamId}`.
 
 | Method and path | Who | Body | Success | Errors |
 | --- | --- | --- | --- | --- |
-| `GET /team-matches/{id}` | Anyone with `match.read` | — | 200: the play day, `first_put_up_side`, `put_up_order`, the put-up lock, `player_matches` (each with `outcome`, `is_home_result_submitted` / `is_away_result_submitted` and `viewer_team_points`), `viewer_side`, `last_reset` and `replay_requests` | 404 |
+| `GET /team-matches/{id}` | Anyone with `match.read` | — | 200: the play day, `first_put_up_side`, `put_up_order`, the put-up lock, `player_matches` (each with `outcome`, `is_home_result_submitted` / `is_away_result_submitted`, `viewer_team_points` and `official_result`: the agreed games, points, `total_innings` and `lag_winner_side`, the same for every caller, null until that player match is `PUBLISHED`), `viewer_side` (the caller's team: `HOME` for a league operator, null on neither roster), `last_reset`, `replay_requests`, `published_at` and `result` (`home/away_subtotal`, `home/away_bonus`, `home/away_total`; total = subtotal + bonus; both null until the team match is `PUBLISHED`) | 404 |
 | `PUT /team-matches/{id}/first-put-up` | Either team's roster, or an admin | `first_put_up_side` | 200 + `put_up_order` | 404, 403 not on a roster, 409 already saved |
 | `GET /team-matches/{id}/put-up-candidates` | Either team's roster, or a SUPER_ADMIN; `?team_id=` picks the team | — | 200: `is_short_of_players`, `skill_level_used`, `skill_level_cap` and the active roster, each player with `played_match_orders` | 400 bad `team_id`, 404, 403 not on a roster |
 | `PUT /team-matches/{id}/put-up-lock` | Either team's roster, or an admin | — | 200 + the team match, locked by the caller | 404, 403, `409007` held by someone else, 409 put-up not open |
 | `PUT /team-matches/{id}/put-up-lock/release` | The holder | — | 200 + the team match | 404 |
-| `PUT /team-matches/{id}/player-matches/{match_order}/put-up` | The put-up lock holder | `home_player_id`, `away_player_id` | 200 + the player match, `IN_PROGRESS` | 400 not on that roster, 404, 403, `409008` lock not held, `409009` earlier results missing, `409010` over the cap, `409011` already played, `409015` replay player has not agreed, 409 already put up or earlier match not put up |
+| `PUT /team-matches/{id}/player-matches/{match_order}/put-up` | The put-up lock holder | `home_player_id`, `away_player_id` | 200 + the player match, `IN_PROGRESS` | 400 not on that roster, 404, 403, `409008` lock not held, `409010` over the cap, `409011` already played, `409015` replay player has not agreed, 409 already put up or earlier match not put up |
 | `GET …/scorekeepers` | Team roster | — | 200: scorekeeper and `version` of matches 1..5, pending requests, `server_time` | 403, 404 |
 | `POST …/player-matches/{match_order}/scorekeeper/claim` | Team roster | — | 200 + the scorekeeper, `version` 1 | 403, 404 not put up, `409002` held, 409 locked |
 | `POST …/player-matches/{match_order}/takeover-requests` | Team roster, not the scorekeeper | — | 201 + the request, `expires_at` | 400, 403, 404 not put up, `409003` nobody holds it, `409005` one pending, 409 locked |
 | `GET …/takeover-requests/{request_id}` | Requester, scorekeeper | — | 200: the request, and `handoff_draft` for the requester while it waits | 403, 404 |
 | `PATCH …/takeover-requests/{request_id}` | Scorekeeper (`RELEASE` + draft, `DECLINE`), requester (`CANCEL`, `HANDOFF_RECEIVED`) | `decision`, `draft`, `schema_version` | 200 + the request | 400, 403 not allowed for that decision, 404, `409004`, `409006` not pending or expired |
-| `PUT /team-matches/{id}/submission/player-matches/{match_order}` | The match's scorekeeper for the caller's team | `home_games`, `away_games`, `total_innings`, `home_innings`, `away_innings`, `home_def_shots`, `away_def_shots`, `scorekeeper_version`, optional `lag_winner_side` and `racks[]` | 200 + the player match | 400 result does not fit the races, racks do not add up to the games, or no `scorekeeper_version`, 403, 404 not put up, `409003` nobody holds it, `409004` stale version, `409012` locked |
-| `GET /team-matches/{id}/submission/player-matches/{match_order}` | Team roster | — | 200: the team's sent version with `lag_winner_side` and `racks[]` | 403, 404 not sent |
+| `PUT /team-matches/{id}/submission/player-matches/{match_order}` | The match's scorekeeper for the caller's team | `home_games`, `away_games`, `total_innings`, `home_innings`, `away_innings`, `home_def_shots`, `away_def_shots`, `scorekeeper_version`, optional `home_timeouts` / `away_timeouts` (whole match, >= 0), `lag_winner_side` and `racks[]` | 200 + the player match | 400 result does not fit the races, a negative count, racks do not add up to the games, or no `scorekeeper_version`, 403, 404 not put up, `409003` nobody holds it, `409004` stale version, `409012` locked |
+| `GET /team-matches/{id}/submission/player-matches/{match_order}` | Team roster | — | 200: the team's sent version with `lag_winner_side`, time-outs and `racks[]` | 403, 404 not sent |
 | `PUT …/player-matches/{match_order}/reset` | The team's scorekeeper of the match (anyone on the team while unclaimed) | — | 200 + the team match, the match and its replay requests gone, `last_reset` set | 403, 404, `409014` a team has sent its result |
-| `PUT …/player-matches/{match_order}/forfeit` | The put-up lock holder | `forfeiting_side`, `winner_player_id` | 200 + the player match, `outcome` `FORFEIT_HOME`/`FORFEIT_AWAY`, both submissions written (2–0 points) | 400, 403, 404, `409008`, `409009`, `409010`, `409011`, `409013` the team still has a fresh player or an unasked replay player |
+| `PUT …/player-matches/{match_order}/forfeit` | The put-up lock holder | `forfeiting_side`, `winner_player_id` | 200 + the player match, `outcome` `FORFEIT_HOME`/`FORFEIT_AWAY`, both submissions written (2–0 points) | 400, 403, 404, `409008`, `409010`, `409011`, `409013` the team still has a fresh player or an unasked replay player |
 | `PUT …/player-matches/{match_order}/replay-request` | The put-up lock holder | `player_id`, `is_agreed` | 200 + the team match, the player's answer upserted in `replay_requests` (`AGREED`/`DECLINED`) | 400 not on a roster, 403, 404, `409008`, `409010`, 409 player has not played or team not short |
-| `PUT …/submission` | Team captain | sportsmanship rating (see Open questions) | 200 + comparison once both are in | 409 matches missing, 409 locked |
-| `GET /team-matches/{id}/submissions` | Both teams, admin | — | 200 both submissions + differing match numbers | 404 |
+| `PUT …/submission` | Team roster, or a league operator (the home team's) | — (sportsmanship rating later) | 200 + the scorecards the caller may see; once both are in, `differing_match_orders` and the bonus | 403 not on a roster, 404, 409 matches missing, 409 both already in |
+| `GET /team-matches/{id}/submissions` | Either team's roster (the other team's scorecard once both are locked), SUPER_ADMIN | — | 200: `home_submission`, `away_submission` (player matches without racks), `differing_match_orders` (null until both are in), the bonus | 403, 404 |
+| `PUT …/publish` | SUPER_ADMIN | `chosen_submissions`: `[{match_order, side}]` for each differing match | 200 + the team match, `PUBLISHED`, with `result` and each `official_result` | 400 bad `match_order` or `side`, or one chosen twice, 403, 404, 409 not `PENDING_VERIFICATION` or a differing match not chosen |
 
 `GET …/scorekeepers` is the endpoint that runs the lazy auto-grant, so it is a read with one
 possible write. Keep it in the service, inside one transaction. The full shapes of the

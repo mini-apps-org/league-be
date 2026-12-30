@@ -10,7 +10,6 @@ var (
 	ErrTeamMatchNotFound    = errors.New("matches: team match not found")
 	ErrFirstPutUpAlreadySet = errors.New("matches: first put-up already set")
 	ErrNotOnTeamMatchRoster = errors.New("matches: not on either roster of the team match")
-	ErrUserNotFound         = errors.New("matches: user not found")
 
 	ErrPlayerMatchNotFound     = errors.New("matches: player match not found")
 	ErrPutUpNotOpen            = errors.New("matches: put-up is not open")
@@ -18,9 +17,11 @@ var (
 	ErrPutUpLockNotHeld        = errors.New("matches: put-up lock not held")
 	ErrPlayerMatchAlreadyPutUp = errors.New("matches: player match already put up")
 	ErrPutUpOutOfOrder         = errors.New("matches: earlier player match not put up")
-	ErrPreviousResultsMissing  = errors.New("matches: earlier player match not submitted by both teams")
 	ErrPlayerMatchNotPutUp     = errors.New("matches: player match has no races")
 	ErrSubmissionLocked        = errors.New("matches: team submission locked")
+	ErrSubmissionNotOpen       = errors.New("matches: team match not taking submissions")
+	ErrSubmissionIncomplete    = errors.New("matches: team submission missing player matches")
+	ErrPublishNotOpen          = errors.New("matches: team match not pending verification")
 
 	ErrScorekeeperHeld         = errors.New("matches: scorekeeper held by another user")
 	ErrScorekeeperNotHeld      = errors.New("matches: player match has no scorekeeper")
@@ -42,16 +43,17 @@ var (
 var matchErrorMappings = []handler.ErrorMapping{
 	{Sentinel: ErrTeamMatchNotFound, Code: handler.CodeNotFound, Message: "team match not found"},
 	{Sentinel: ErrNotOnTeamMatchRoster, Code: handler.CodePermissionDenied, Message: "only a player of either team can do this; you are on neither roster of this team match"},
-	{Sentinel: ErrUserNotFound, Code: handler.CodeNotFound, Message: "user not found"},
 	{Sentinel: ErrPlayerMatchNotFound, Code: handler.CodeNotFound, Message: "player match not found"},
 	{Sentinel: ErrPutUpNotOpen, Code: handler.CodeConflict, Message: "put-up opens once the first put-up is saved, while the team match is IN_PROGRESS"},
 	{Sentinel: ErrPutUpLockHeld, Code: handler.CodePutUpLockHeld},
 	{Sentinel: ErrPutUpLockNotHeld, Code: handler.CodePutUpLockNotHeld},
 	{Sentinel: ErrPlayerMatchAlreadyPutUp, Code: handler.CodeConflict, Message: "this player match is already put up"},
 	{Sentinel: ErrPutUpOutOfOrder, Code: handler.CodeConflict, Message: "put up the earlier player matches first"},
-	{Sentinel: ErrPreviousResultsMissing, Code: handler.CodePreviousResultsMissing},
 	{Sentinel: ErrPlayerMatchNotPutUp, Code: handler.CodeConflict, Message: "this player match has no races to score against"},
 	{Sentinel: ErrSubmissionLocked, Code: handler.CodeSubmissionLocked},
+	{Sentinel: ErrSubmissionNotOpen, Code: handler.CodeConflict, Message: "scorecards are submitted while the team match is IN_PROGRESS; both are already in"},
+	{Sentinel: ErrSubmissionIncomplete, Code: handler.CodeConflict, Message: "send the results of all 5 player matches before submitting the scorecard"},
+	{Sentinel: ErrPublishNotOpen, Code: handler.CodeConflict, Message: "a team match is published once both captains have submitted, while it is PENDING_VERIFICATION"},
 	{Sentinel: ErrScorekeeperHeld, Code: handler.CodeScorekeeperHeld},
 	{Sentinel: ErrScorekeeperNotHeld, Code: handler.CodeScorekeeperNotHeld},
 	{Sentinel: ErrScorekeeperVersionStale, Code: handler.CodeScorekeeperVersionStale},

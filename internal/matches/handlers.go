@@ -23,7 +23,7 @@ func NewHandler(cfg *config.Config, service Service) Handler {
 }
 
 // @Summary		Get a team match
-// @Description	One team play day. `put_up_order` is the side that puts up first in Match 1 to 5, null until the coin flip is saved. `player_matches` are the matches put up so far, each with whether each team has sent its result; `viewer_side` is the caller's team, null when they are on neither roster. Team matches of a deleted division are left out.
+// @Description	One team play day. `put_up_order` is the side that puts up first in Match 1 to 5, null until the coin flip is saved. `player_matches` are the matches put up so far, each with whether each team has sent its result; `viewer_side` is the caller's team: `HOME` for a league operator (a holder of `match.delete`, SUPER_ADMIN today), whose `viewer_team_points` are then the home team's; null when they are on neither roster. Team matches of a deleted division are left out.
 // @Tags			team-matches
 // @Produce		json
 // @Param			id	path		string	true	"team match id (uuid)"
@@ -203,7 +203,7 @@ func (h *Handler) DeleteTeamMatchPutUpLock(w http.ResponseWriter, r *http.Reques
 // @Failure		401			{object}	handler.ErrorResponse	"401001 SESSION_COOKIE_ABSENT | 401002 SESSION_INVALID"
 // @Failure		403			{object}	handler.ErrorResponse	"403001 CSRF_COOKIE_ABSENT | 403002 CSRF_TOKEN_MISMATCH | 403005 PERMISSION_DENIED (not on either roster)"
 // @Failure		404			{object}	handler.ErrorResponse	"404001 NOT_FOUND"
-// @Failure		409			{object}	handler.ErrorResponse	"409001 CONFLICT (already put up, earlier match not put up, put-up not open) | 409008 PUT_UP_LOCK_NOT_HELD | 409009 PREVIOUS_RESULTS_MISSING | 409010 SKILL_LEVEL_CAP_EXCEEDED | 409011 PLAYER_ALREADY_PLAYED | 409015 REPLAY_NOT_AGREED"
+// @Failure		409			{object}	handler.ErrorResponse	"409001 CONFLICT (already put up, earlier match not put up, put-up not open) | 409008 PUT_UP_LOCK_NOT_HELD | 409010 SKILL_LEVEL_CAP_EXCEEDED | 409011 PLAYER_ALREADY_PLAYED | 409015 REPLAY_NOT_AGREED"
 // @Security		CSRFToken
 // @Router			/team-matches/{id}/player-matches/{match_order}/put-up [put]
 func (h *Handler) PutUpPlayerMatch(w http.ResponseWriter, r *http.Request) {
@@ -265,7 +265,7 @@ func (h *Handler) parseTeamMatchRequest(w http.ResponseWriter, r *http.Request) 
 }
 
 // @Summary		Submit a player match result
-// @Description	Sends the caller's team's result of one player match to that team's submission. Each team scores the match on its own phone and sends its own version; the team comes from the caller's active roster. Only the match's scorekeeper may send it, with the `scorekeeper_version` it holds; a phone that lost control gets 409004. Exactly one player must reach their race. `lag_winner_side` and `racks` are optional; sent racks are numbered from 1 and each side won as many as its games, and they replace the racks sent before. The players, skill levels and races are copied from the put-up, and the points are computed: 3-0 on a shutout, 2-1 when the loser reached the hill, 2-0 otherwise. Sending again replaces it until the submission locks. The next match's put-up opens once both teams have sent this one. A SUPER_ADMIN bypasses the roster check and sends the home team's result.
+// @Description	Sends the caller's team's result of one player match to that team's submission. Each team scores the match on its own phone and sends its own version; the team comes from the caller's active roster. Only the match's scorekeeper may send it, with the `scorekeeper_version` it holds; a phone that lost control gets 409004. Exactly one player must reach their race. `lag_winner_side` and `racks` are optional; sent racks are numbered from 1 and each side won as many as its games, and they replace the racks sent before. The players, skill levels and races are copied from the put-up, and the points are computed: 3-0 on a shutout, 2-1 when the loser reached the hill, 2-0 otherwise. Sending again replaces it until the submission locks. The next match's put-up does not wait for either team's result. A SUPER_ADMIN bypasses the roster check and sends the home team's result.
 // @Tags			team-matches
 // @Accept			json
 // @Produce		json

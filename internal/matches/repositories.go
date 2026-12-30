@@ -20,6 +20,8 @@ const teamMatchColumns = `team_matches.id, team_matches.division_id, team_matche
 	CASE WHEN team_matches.put_up_locked_until > now() THEN team_matches.put_up_locked_until END AS put_up_locked_until,
 	divisions.skill_level_cap,
 	team_matches.last_reset_match_order, team_matches.last_reset_team_id, team_matches.last_reset_at,
+	team_matches.home_points, team_matches.away_points,
+	team_matches.home_bonus_points, team_matches.away_bonus_points, team_matches.published_at,
 	team_matches.created_at, team_matches.updated_at`
 
 // teamMatchTables hides the team matches of a soft-deleted division, as every read of the
@@ -39,6 +41,9 @@ const playerMatchColumns = `player_matches.id, player_matches.team_match_id, pla
 	player_matches.away_skill_level, player_matches.away_race,
 	EXISTS (` + submittedPlayerMatchQuery + ` AND team_match_submissions.team_id = team_matches.home_team_id) AS is_home_result_submitted,
 	EXISTS (` + submittedPlayerMatchQuery + ` AND team_match_submissions.team_id = team_matches.away_team_id) AS is_away_result_submitted,
+	player_matches.home_games, player_matches.away_games, player_matches.total_innings,
+	player_matches.home_points, player_matches.away_points,
+	player_matches.lag_winner_side,
 	player_matches.updated_at`
 
 // submittedPlayerMatchQuery finds a team's submitted result of the player match in scope;
@@ -64,12 +69,6 @@ var playerMatchConstraintErrors = map[string]error{
 	"player_matches_team_match_id_match_order_key": ErrPlayerMatchAlreadyPutUp,
 }
 
-// User is the account calling a match endpoint, with the codes of the live roles it holds.
-type User struct {
-	ID        string   `db:"id"`
-	RoleCodes []string `db:"role_codes"`
-}
-
 type Repository interface {
 	GetTeamMatchByID(ctx context.Context, id string) (*TeamMatch, error)
 	// LockTeamMatchByID reads the team match FOR UPDATE; call it inside a transaction.
@@ -90,7 +89,6 @@ type Repository interface {
 	DeleteReplayRequestsByMatchOrder(ctx context.Context, teamMatchID string, matchOrder int) error
 	HasRosterUserByTeamMatchID(ctx context.Context, teamMatchID, userID string) (bool, error)
 	GetRosterTeamIDByTeamMatchID(ctx context.Context, teamMatchID, userID string, bypassRoster bool) (string, error)
-	GetUserByID(ctx context.Context, userID string) (*User, error)
 	ListPutUpRosterPlayersByTeamID(ctx context.Context, teamMatchID, teamID string) ([]PutUpRosterPlayer, error)
 	GetPutUpSkillLevelUsedByTeamID(ctx context.Context, teamMatchID, teamID string) (int, error)
 	UpdateTeamMatchFirstPutUp(ctx context.Context, id string, params UpdateTeamMatchFirstPutUpServiceParams) error
@@ -109,6 +107,13 @@ type Repository interface {
 	UpdateTakeoverRequestResolution(ctx context.Context, id string, params ResolveTakeoverRequestServiceParams) error
 	UpdateTakeoverRequestDelivered(ctx context.Context, id string) error
 	IsSubmissionLocked(ctx context.Context, teamMatchID, teamID string) (bool, error)
+
+	ListSubmissionsByTeamMatchID(ctx context.Context, teamMatchID string) ([]TeamMatchSubmission, error)
+	ListSubmissionPlayerMatchesByTeamID(ctx context.Context, teamMatchID, teamID string) ([]SubmissionPlayerMatch, error)
+	UpdateSubmissionSubmittedAt(ctx context.Context, teamMatchID, teamID, userID string) error
+	UpdateTeamMatchVerification(ctx context.Context, id string, bonus TeamMatchBonusPoints) error
+	UpdatePlayerMatchesPublished(ctx context.Context, teamMatchID string, chosenTeamIDs map[int]string) error
+	UpdateTeamMatchPublished(ctx context.Context, id string) error
 }
 
 type repository struct {
