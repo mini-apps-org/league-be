@@ -366,6 +366,8 @@ CREATE TABLE IF NOT EXISTS player_matches (
 	away_innings      SMALLINT    NOT NULL DEFAULT 0 CHECK (away_innings >= 0),
 	home_def_shots    SMALLINT    NOT NULL DEFAULT 0 CHECK (home_def_shots >= 0),
 	away_def_shots    SMALLINT    NOT NULL DEFAULT 0 CHECK (away_def_shots >= 0),
+	home_timeouts     SMALLINT    NOT NULL DEFAULT 0 CHECK (home_timeouts >= 0),
+	away_timeouts     SMALLINT    NOT NULL DEFAULT 0 CHECK (away_timeouts >= 0),
 	home_points       SMALLINT    NOT NULL DEFAULT 0,
 	away_points       SMALLINT    NOT NULL DEFAULT 0,
 	-- IN_PROGRESS (created by the put-up Confirm) or PUBLISHED, validated by the API.
@@ -505,6 +507,8 @@ CREATE TABLE IF NOT EXISTS team_match_submission_player_matches (
 	away_innings              SMALLINT    NOT NULL DEFAULT 0 CHECK (away_innings >= 0),
 	home_def_shots            SMALLINT    NOT NULL DEFAULT 0 CHECK (home_def_shots >= 0),
 	away_def_shots            SMALLINT    NOT NULL DEFAULT 0 CHECK (away_def_shots >= 0),
+	home_timeouts             SMALLINT    NOT NULL DEFAULT 0 CHECK (home_timeouts >= 0),
+	away_timeouts             SMALLINT    NOT NULL DEFAULT 0 CHECK (away_timeouts >= 0),
 	home_points               SMALLINT    NOT NULL DEFAULT 0,
 	away_points               SMALLINT    NOT NULL DEFAULT 0,
 	-- The scorekeeper who sent this result, and when.

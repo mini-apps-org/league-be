@@ -125,6 +125,8 @@ type SubmissionPlayerMatch struct {
 	AwayInnings   int16              `db:"away_innings"`
 	HomeDefShots  int16              `db:"home_def_shots"`
 	AwayDefShots  int16              `db:"away_def_shots"`
+	HomeTimeouts  int16              `db:"home_timeouts"`
+	AwayTimeouts  int16              `db:"away_timeouts"`
 	HomePoints    int16              `db:"home_points"`
 	AwayPoints    int16              `db:"away_points"`
 	EnteredBy     *string            `db:"entered_by"`
@@ -155,6 +157,8 @@ type SubmissionPlayerMatchResponse struct {
 	AwayInnings   int                      `json:"away_innings" example:"7"`
 	HomeDefShots  int                      `json:"home_def_shots" example:"1"`
 	AwayDefShots  int                      `json:"away_def_shots" example:"0"`
+	HomeTimeouts  int                      `json:"home_timeouts" example:"1"`
+	AwayTimeouts  int                      `json:"away_timeouts" example:"0"`
 	HomePoints    int                      `json:"home_points" example:"0"`
 	AwayPoints    int                      `json:"away_points" example:"2"`
 	Racks         []SubmissionRackResponse `json:"racks"`
@@ -171,6 +175,8 @@ func newSubmissionPlayerMatchResponse(submission SubmissionPlayerMatch) Submissi
 		AwayInnings:  int(submission.AwayInnings),
 		HomeDefShots: int(submission.HomeDefShots),
 		AwayDefShots: int(submission.AwayDefShots),
+		HomeTimeouts: int(submission.HomeTimeouts),
+		AwayTimeouts: int(submission.AwayTimeouts),
 		HomePoints:   int(submission.HomePoints),
 		AwayPoints:   int(submission.AwayPoints),
 		Racks:        make([]SubmissionRackResponse, 0, len(submission.Racks)),

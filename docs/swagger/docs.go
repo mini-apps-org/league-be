@@ -5026,6 +5026,10 @@ const docTemplate = `{
                     "type": "integer",
                     "example": 2
                 },
+                "away_timeouts": {
+                    "type": "integer",
+                    "example": 0
+                },
                 "home_def_shots": {
                     "type": "integer",
                     "example": 1
@@ -5041,6 +5045,10 @@ const docTemplate = `{
                 "home_points": {
                     "type": "integer",
                     "example": 0
+                },
+                "home_timeouts": {
+                    "type": "integer",
+                    "example": 1
                 },
                 "lag_winner_side": {
                     "type": "string",
@@ -5141,6 +5149,10 @@ const docTemplate = `{
                     "type": "integer",
                     "example": 7
                 },
+                "away_timeouts": {
+                    "type": "integer",
+                    "example": 0
+                },
                 "home_def_shots": {
                     "type": "integer",
                     "example": 1
@@ -5152,6 +5164,11 @@ const docTemplate = `{
                 "home_innings": {
                     "type": "integer",
                     "example": 8
+                },
+                "home_timeouts": {
+                    "description": "Time-outs each player used in the whole match; 0 when an older phone leaves them out.",
+                    "type": "integer",
+                    "example": 1
                 },
                 "lag_winner_side": {
                     "description": "Who won the lag, and the racks in the order they were played. Both optional; sent racks\nmust add up to the games.",

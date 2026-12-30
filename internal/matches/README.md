@@ -207,6 +207,8 @@ status).
 | --- | --- | --- | --- | --- |
 | `status` | TEXT | Yes | `IN_PROGRESS` | `IN_PROGRESS` (created by the put-up Confirm) or `PUBLISHED`. Validated by the API, like `team_matches.status` |
 | `first_put_up_side` | TEXT | Yes | — | Side that puts up first in this player match: `HOME` or `AWAY`, taken from `put_up_order` when the row is created |
+| `home_timeouts` | SMALLINT | Yes | 0 | Time-outs the home player used in the whole match, copied at publish (`20261223-3`) |
+| `away_timeouts` | SMALLINT | Yes | 0 | Same for the away player |
 
 Migration 8 drops the `status IN ('pending', 'complete')` check, turns `'complete'` into
 `PUBLISHED` and `'pending'` into `IN_PROGRESS`, and upper-cases `first_put_up`
@@ -308,6 +310,8 @@ The same columns as `player_matches`, holding one team's version of one finished
 | `away_innings` | SMALLINT | Yes | 0 | Visits to the table by the away player in the match |
 | `home_def_shots` | SMALLINT | Yes | 0 | Defensive shots by the home player in the match |
 | `away_def_shots` | SMALLINT | Yes | 0 | Defensive shots by the away player in the match |
+| `home_timeouts` | SMALLINT | Yes | 0 | Time-outs the home player used in the whole match (`20261223-3`) |
+| `away_timeouts` | SMALLINT | Yes | 0 | Same for the away player |
 | `home_points` | SMALLINT | Yes | 0 | Match points the home team earned from this match |
 | `away_points` | SMALLINT | Yes | 0 | Match points the away team earned from this match |
 | `entered_by` | TEXT → `users.id` | No | — | Scorekeeper who sent this result |
@@ -872,8 +876,8 @@ roster as the built submission route does, so no path carries a `{teamId}`.
 | `POST …/player-matches/{match_order}/takeover-requests` | Team roster, not the scorekeeper | — | 201 + the request, `expires_at` | 400, 403, 404 not put up, `409003` nobody holds it, `409005` one pending, 409 locked |
 | `GET …/takeover-requests/{request_id}` | Requester, scorekeeper | — | 200: the request, and `handoff_draft` for the requester while it waits | 403, 404 |
 | `PATCH …/takeover-requests/{request_id}` | Scorekeeper (`RELEASE` + draft, `DECLINE`), requester (`CANCEL`, `HANDOFF_RECEIVED`) | `decision`, `draft`, `schema_version` | 200 + the request | 400, 403 not allowed for that decision, 404, `409004`, `409006` not pending or expired |
-| `PUT /team-matches/{id}/submission/player-matches/{match_order}` | The match's scorekeeper for the caller's team | `home_games`, `away_games`, `total_innings`, `home_innings`, `away_innings`, `home_def_shots`, `away_def_shots`, `scorekeeper_version`, optional `lag_winner_side` and `racks[]` | 200 + the player match | 400 result does not fit the races, racks do not add up to the games, or no `scorekeeper_version`, 403, 404 not put up, `409003` nobody holds it, `409004` stale version, `409012` locked |
-| `GET /team-matches/{id}/submission/player-matches/{match_order}` | Team roster | — | 200: the team's sent version with `lag_winner_side` and `racks[]` | 403, 404 not sent |
+| `PUT /team-matches/{id}/submission/player-matches/{match_order}` | The match's scorekeeper for the caller's team | `home_games`, `away_games`, `total_innings`, `home_innings`, `away_innings`, `home_def_shots`, `away_def_shots`, `scorekeeper_version`, optional `home_timeouts` / `away_timeouts` (whole match, >= 0), `lag_winner_side` and `racks[]` | 200 + the player match | 400 result does not fit the races, a negative count, racks do not add up to the games, or no `scorekeeper_version`, 403, 404 not put up, `409003` nobody holds it, `409004` stale version, `409012` locked |
+| `GET /team-matches/{id}/submission/player-matches/{match_order}` | Team roster | — | 200: the team's sent version with `lag_winner_side`, time-outs and `racks[]` | 403, 404 not sent |
 | `PUT …/player-matches/{match_order}/reset` | The team's scorekeeper of the match (anyone on the team while unclaimed) | — | 200 + the team match, the match and its replay requests gone, `last_reset` set | 403, 404, `409014` a team has sent its result |
 | `PUT …/player-matches/{match_order}/forfeit` | The put-up lock holder | `forfeiting_side`, `winner_player_id` | 200 + the player match, `outcome` `FORFEIT_HOME`/`FORFEIT_AWAY`, both submissions written (2–0 points) | 400, 403, 404, `409008`, `409010`, `409011`, `409013` the team still has a fresh player or an unasked replay player |
 | `PUT …/player-matches/{match_order}/replay-request` | The put-up lock holder | `player_id`, `is_agreed` | 200 + the team match, the player's answer upserted in `replay_requests` (`AGREED`/`DECLINED`) | 400 not on a roster, 403, 404, `409008`, `409010`, 409 player has not played or team not short |

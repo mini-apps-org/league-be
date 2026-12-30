@@ -145,6 +145,8 @@ type PlayerMatchResult struct {
 	AwayInnings  int
 	HomeDefShots int
 	AwayDefShots int
+	HomeTimeouts int
+	AwayTimeouts int
 	// Left out by an older phone. Named apart from the request's fields, which are copied by
 	// name.
 	LagWinner   *MatchSide
@@ -176,6 +178,9 @@ type SubmitPlayerMatchResultRequest struct {
 	AwayInnings  int `json:"away_innings" example:"7"`
 	HomeDefShots int `json:"home_def_shots" example:"1"`
 	AwayDefShots int `json:"away_def_shots" example:"0"`
+	// Time-outs each player used in the whole match; 0 when an older phone leaves them out.
+	HomeTimeouts int `json:"home_timeouts" example:"1"`
+	AwayTimeouts int `json:"away_timeouts" example:"0"`
 	// The version the phone scores with, from the claim or the take-over. Required.
 	ScorekeeperVersion *int `json:"scorekeeper_version" example:"1"`
 	// Who won the lag, and the racks in the order they were played. Both optional; sent racks
@@ -197,8 +202,9 @@ func scorePlayerMatchResult(playerMatch PlayerMatch, result PlayerMatchResult) (
 	switch {
 	case result.HomeGames < 0 || result.AwayGames < 0 || result.TotalInnings < 0 ||
 		result.HomeInnings < 0 || result.AwayInnings < 0 ||
-		result.HomeDefShots < 0 || result.AwayDefShots < 0:
-		return PlayerMatchPoints{}, errInvalidPlayerMatchResult("games, innings and defensive shots must not be negative")
+		result.HomeDefShots < 0 || result.AwayDefShots < 0 ||
+		result.HomeTimeouts < 0 || result.AwayTimeouts < 0:
+		return PlayerMatchPoints{}, errInvalidPlayerMatchResult("games, innings, defensive shots and time-outs must not be negative")
 	case result.HomeGames > homeRace || result.AwayGames > awayRace:
 		return PlayerMatchPoints{}, errInvalidPlayerMatchResult(
 			fmt.Sprintf("games must not pass the races, %d for home and %d for away", homeRace, awayRace))

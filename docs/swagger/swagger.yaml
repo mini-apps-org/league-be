@@ -838,6 +838,9 @@ definitions:
       away_points:
         example: 2
         type: integer
+      away_timeouts:
+        example: 0
+        type: integer
       home_def_shots:
         example: 1
         type: integer
@@ -849,6 +852,9 @@ definitions:
         type: integer
       home_points:
         example: 0
+        type: integer
+      home_timeouts:
+        example: 1
         type: integer
       lag_winner_side:
         enum:
@@ -922,6 +928,9 @@ definitions:
       away_innings:
         example: 7
         type: integer
+      away_timeouts:
+        example: 0
+        type: integer
       home_def_shots:
         example: 1
         type: integer
@@ -930,6 +939,11 @@ definitions:
         type: integer
       home_innings:
         example: 8
+        type: integer
+      home_timeouts:
+        description: Time-outs each player used in the whole match; 0 when an older
+          phone leaves them out.
+        example: 1
         type: integer
       lag_winner_side:
         description: |-

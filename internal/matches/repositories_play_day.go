@@ -59,6 +59,7 @@ SELECT team_match_submission_player_matches.id, team_match_submission_player_mat
        team_match_submission_player_matches.total_innings,
        team_match_submission_player_matches.home_innings, team_match_submission_player_matches.away_innings,
        team_match_submission_player_matches.home_def_shots, team_match_submission_player_matches.away_def_shots,
+       team_match_submission_player_matches.home_timeouts, team_match_submission_player_matches.away_timeouts,
        team_match_submission_player_matches.home_points, team_match_submission_player_matches.away_points,
        team_match_submission_player_matches.entered_by, team_match_submission_player_matches.updated_at
 FROM team_match_submissions
