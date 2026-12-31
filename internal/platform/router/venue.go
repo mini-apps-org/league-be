@@ -20,4 +20,5 @@ func (r *Router) registerVenueRoute(api *mux.Router, mw middleware.Middleware) {
 	}
 
 	api.Handle("/venues", guard(config.PermissionFeatureVenues, venueHandler.ListVenues)).Methods(http.MethodGet)
+	api.Handle("/venues/{id}", guard(config.PermissionFeatureVenues, venueHandler.UpdateVenueByID)).Methods(http.MethodPatch)
 }
