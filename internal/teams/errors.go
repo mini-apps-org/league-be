@@ -15,6 +15,7 @@ var (
 	ErrVenueNotFound      = errors.New("teams: venue not found")
 	ErrTeamHasMatches     = errors.New("teams: team has matches")
 	ErrTeamNotInDivision  = errors.New("teams: team not in division")
+	ErrSchedulePublished  = errors.New("teams: team is in a published schedule")
 
 	// Players: the captain_player_id a team names must exist.
 	ErrPlayerNotFound = errors.New("teams: player not found")
@@ -30,6 +31,7 @@ var teamErrorMappings = []handler.ErrorMapping{
 	{Sentinel: ErrDuplicateTeamCode, Code: handler.CodeConflict, Message: "a team with that team_code already exists"},
 	{Sentinel: ErrTeamNotSoftDeleted, Code: handler.CodeConflict, Message: "delete the team before deleting it permanently"},
 	{Sentinel: ErrTeamHasMatches, Code: handler.CodeConflict, Message: "the team has scheduled or played matches"},
+	{Sentinel: ErrSchedulePublished, Code: handler.CodeScheduleIsPublished, Message: "the team is in a published schedule; change it on the schedule page"},
 
 	// Players
 	{Sentinel: ErrPlayerNotFound, Code: handler.CodeNotFound, Message: "player not found"},

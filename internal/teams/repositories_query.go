@@ -145,3 +145,47 @@ func teamSortColumn(field string) (column, columnType string) {
 		return "team_code", "text"
 	}
 }
+
+// LockDivisionsByTeamIDs holds the teams' divisions against a schedule write, which locks the
+// division FOR UPDATE, until the transaction ends. Call it with a txCtx, before
+// ListPublishedScheduleTeamIDs: that later statement then sees a publish this one waited for.
+func (r *repository) LockDivisionsByTeamIDs(ctx context.Context, teamIDs []string) error {
+	const query = `
+SELECT id FROM divisions
+WHERE id IN (SELECT division_id FROM teams WHERE id = ANY($1::uuid[]))
+ORDER BY id
+FOR SHARE`
+	args := []any{
+		teamIDs,
+	}
+
+	if _, err := r.conn(ctx).Exec(ctx, query, args...); err != nil {
+		return fmt.Errorf("teams: lock divisions of teams: %w", err)
+	}
+	return nil
+}
+
+// ListPublishedScheduleTeamIDs is which of the live teams have a match or a bye in a published
+// schedule.
+func (r *repository) ListPublishedScheduleTeamIDs(ctx context.Context, teamIDs []string) ([]string, error) {
+	const query = `
+SELECT teams.id::text
+FROM teams
+JOIN division_schedules ON division_schedules.division_id = teams.division_id
+                       AND division_schedules.status = 'PUBLISHED'
+WHERE teams.id = ANY($1::uuid[]) AND NOT teams.is_deleted
+  AND EXISTS (
+      SELECT 1 FROM team_matches
+      WHERE team_matches.division_id = teams.division_id
+        AND teams.id IN (team_matches.home_team_id, team_matches.away_team_id)
+  )`
+	args := []any{
+		teamIDs,
+	}
+
+	ids, err := repo.QueryStrings(ctx, r.conn(ctx), query, args...)
+	if err != nil {
+		return nil, fmt.Errorf("teams: list teams in a published schedule: %w", err)
+	}
+	return ids, nil
+}

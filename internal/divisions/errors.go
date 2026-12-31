@@ -15,6 +15,7 @@ var (
 	ErrStartTimeWithoutPlayDay = errors.New("divisions: start time without play day")
 	ErrDivisionHasTeams        = errors.New("divisions: division has teams")
 	ErrDivisionHasResults      = errors.New("divisions: division has results")
+	ErrSchedulePublished       = errors.New("divisions: schedule is published")
 )
 
 // divisionErrorMappings serves each sentinel the repository returns.
@@ -27,4 +28,5 @@ var divisionErrorMappings = []handler.ErrorMapping{
 	{Sentinel: ErrStartTimeWithoutPlayDay, Code: handler.CodeValidationFailed, Message: "start_time needs a play_day"},
 	{Sentinel: ErrDivisionHasTeams, Code: handler.CodeConflict, Message: "the division still has teams"},
 	{Sentinel: ErrDivisionHasResults, Code: handler.CodeConflict, Message: "the division has matches or stats, so it can't be deleted permanently"},
+	{Sentinel: ErrSchedulePublished, Code: handler.CodeScheduleIsPublished, Message: "the schedule is published, so play_day and start_time can't change"},
 }

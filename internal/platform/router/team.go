@@ -6,13 +6,14 @@ import (
 	"github.com/gorilla/mux"
 
 	"github.com/nguyentanvinh/league-be/internal/platform/config"
+	"github.com/nguyentanvinh/league-be/internal/platform/db"
 	"github.com/nguyentanvinh/league-be/internal/platform/middleware"
 	"github.com/nguyentanvinh/league-be/internal/teams"
 )
 
 func (r *Router) registerTeamRoute(api *mux.Router, mw middleware.Middleware) {
 	teamRepo := teams.NewRepo(r.Pool, r.Logger)
-	teamService := teams.NewService(teamRepo, r.Logger)
+	teamService := teams.NewService(teamRepo, db.NewTransactor(r.Pool), r.Logger)
 	teamHandler := teams.NewHandler(r.Config, teamService)
 
 	guard := func(feature config.PermissionFeature, next http.HandlerFunc) http.Handler {

@@ -5,11 +5,13 @@ import (
 	"fmt"
 	"log/slog"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
 
 	"github.com/nguyentanvinh/league-be/internal/common"
+	"github.com/nguyentanvinh/league-be/internal/platform/db"
 	"github.com/nguyentanvinh/league-be/internal/platform/handler"
 	"github.com/nguyentanvinh/league-be/internal/platform/model"
 )
@@ -35,14 +37,16 @@ type Service interface {
 }
 
 type service struct {
-	repo   Repository
-	logger *slog.Logger
+	repo       Repository
+	transactor db.Transactor
+	logger     *slog.Logger
 }
 
-func NewService(repo Repository, logger *slog.Logger) Service {
+func NewService(repo Repository, transactor db.Transactor, logger *slog.Logger) Service {
 	return &service{
-		repo:   repo,
-		logger: logger.With(slog.String("component", "teams.service")),
+		repo:       repo,
+		transactor: transactor,
+		logger:     logger.With(slog.String("component", "teams.service")),
 	}
 }
 
@@ -138,20 +142,75 @@ func (s *service) UpdateTeamByID(ctx context.Context, id string, params UpdateTe
 		}
 	}
 
-	team, err := s.repo.UpdateTeamByID(ctx, id, params)
-	return team, handler.MapFeatureError(err, teamErrorMappings)
+	if params.VenueID == nil {
+		team, err := s.repo.UpdateTeamByID(ctx, id, params)
+		return team, handler.MapFeatureError(err, teamErrorMappings)
+	}
+
+	var team *Team
+	err := s.transactor.RunInTransaction(ctx, func(txCtx context.Context) error {
+		if err := s.checkTeamVenueChange(txCtx, id, *params.VenueID); err != nil {
+			return err
+		}
+		var err error
+		team, err = s.repo.UpdateTeamByID(txCtx, id, params)
+		return err
+	})
+	if err != nil {
+		return nil, handler.MapFeatureError(err, teamErrorMappings)
+	}
+	return team, nil
+}
+
+// checkTeamVenueChange refuses a new venue for a team in a published schedule: its home
+// matches would stay at the old one.
+func (s *service) checkTeamVenueChange(ctx context.Context, id, venueID string) error {
+	publishedIDs, err := s.lockPublishedScheduleTeamIDs(ctx, []string{id})
+	if err != nil {
+		return err
+	}
+	if len(publishedIDs) == 0 {
+		return nil
+	}
+	current, err := s.repo.GetTeamByID(ctx, id)
+	if err != nil {
+		return err
+	}
+	if current.VenueID != nil && strings.EqualFold(*current.VenueID, venueID) {
+		return nil
+	}
+	return ErrSchedulePublished
+}
+
+// lockPublishedScheduleTeamIDs is which of the teams are in a published schedule. No schedule
+// can be published, and no team join one, until the transaction ends.
+func (s *service) lockPublishedScheduleTeamIDs(ctx context.Context, ids []string) ([]string, error) {
+	if err := s.repo.LockDivisionsByTeamIDs(ctx, ids); err != nil {
+		return nil, err
+	}
+	return s.repo.ListPublishedScheduleTeamIDs(ctx, ids)
 }
 
 func (s *service) DeleteTeamByID(ctx context.Context, id string) error {
-	return handler.MapFeatureError(s.repo.SoftDeleteTeam(ctx, id), teamErrorMappings)
+	err := s.transactor.RunInTransaction(ctx, func(txCtx context.Context) error {
+		publishedIDs, err := s.lockPublishedScheduleTeamIDs(txCtx, []string{id})
+		if err != nil {
+			return err
+		}
+		if len(publishedIDs) > 0 {
+			return ErrSchedulePublished
+		}
+		return s.repo.SoftDeleteTeam(txCtx, id)
+	})
+	return handler.MapFeatureError(err, teamErrorMappings)
 }
 
 func (s *service) PermanentDeleteTeam(ctx context.Context, id string) error {
 	return handler.MapFeatureError(s.repo.PermanentDeleteTeam(ctx, id), teamErrorMappings)
 }
 
-// BulkSoftDeleteTeams soft-deletes the teams in one statement, best effort: a team that
-// cannot be deleted is reported with the error DeleteTeamByID would return, and the rest
+// BulkSoftDeleteTeams soft-deletes the teams in one transaction, best effort: a team that
+// cannot be deleted, such as one in a published schedule, is reported with the error DeleteTeamByID would return, and the rest
 // still are.
 func (s *service) BulkSoftDeleteTeams(ctx context.Context, ids []string) (*BulkDeleteTeamsResult, error) {
 	ids, err := normaliseBulkTeamIDs(ids)
@@ -159,7 +218,32 @@ func (s *service) BulkSoftDeleteTeams(ctx context.Context, ids []string) (*BulkD
 		return nil, err
 	}
 
-	result, err := s.repo.BulkSoftDeleteTeams(ctx, ids)
+	var result *BulkDeleteTeamsResult
+	err = s.transactor.RunInTransaction(ctx, func(txCtx context.Context) error {
+		publishedIDs, err := s.lockPublishedScheduleTeamIDs(txCtx, ids)
+		if err != nil {
+			return err
+		}
+		deletableIDs := slices.DeleteFunc(slices.Clone(ids), func(id string) bool {
+			return slices.Contains(publishedIDs, id)
+		})
+		deleted, err := s.repo.BulkSoftDeleteTeams(txCtx, deletableIDs)
+		if err != nil {
+			return err
+		}
+
+		failures := make(map[string]error, len(deleted.Failures))
+		for _, failure := range deleted.Failures {
+			failures[failure.TeamID] = failure.Err
+		}
+		result = newBulkDeleteTeamsResult(ids, deleted.DeletedIDs, func(id string) error {
+			if slices.Contains(publishedIDs, id) {
+				return ErrSchedulePublished
+			}
+			return failures[id]
+		})
+		return nil
+	})
 	if err != nil {
 		return nil, handler.MapFeatureError(err, teamErrorMappings)
 	}

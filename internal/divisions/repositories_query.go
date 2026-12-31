@@ -53,9 +53,9 @@ func (r *repository) GetDivisionByID(ctx context.Context, id string) (*Division,
 	return division, nil
 }
 
-// HasMatchesByID is whether any fixture was generated for the division; its format is then fixed.
+// HasMatchesByID is whether the division has any published fixture; its format is then fixed.
 func (r *repository) HasMatchesByID(ctx context.Context, id string) (bool, error) {
-	const query = `SELECT EXISTS (SELECT 1 FROM team_matches WHERE division_id = $1)`
+	const query = `SELECT EXISTS (SELECT 1 FROM team_matches WHERE division_id = $1 AND status <> 'DRAFT')`
 	args := []any{
 		id,
 	}
@@ -65,6 +65,19 @@ func (r *repository) HasMatchesByID(ctx context.Context, id string) (bool, error
 		return false, fmt.Errorf("divisions: check matches of division %s: %w", id, err)
 	}
 	return hasMatches, nil
+}
+
+func (r *repository) HasPublishedScheduleByID(ctx context.Context, id string) (bool, error) {
+	const query = `SELECT EXISTS (SELECT 1 FROM division_schedules WHERE division_id = $1 AND status = 'PUBLISHED')`
+	args := []any{
+		id,
+	}
+
+	var hasPublishedSchedule bool
+	if err := r.conn(ctx).QueryRow(ctx, query, args...).Scan(&hasPublishedSchedule); err != nil {
+		return false, fmt.Errorf("divisions: check published schedule of division %s: %w", id, err)
+	}
+	return hasPublishedSchedule, nil
 }
 
 // HasClashPlayersByPlayDay is whether any of the division's active players is also on an

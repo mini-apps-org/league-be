@@ -34,6 +34,37 @@ type fakeRepository struct {
 	softDeletes      fakeBulkDeletes
 	permanentDeletes fakeBulkDeletes
 	updated          bool
+	venueID          *string
+	softDeleted      bool
+	publishedIDs     []string // teams in a published schedule
+	divisionsLocked  bool
+}
+
+type fakeTransactor struct{}
+
+func (fakeTransactor) RunInTransaction(ctx context.Context, fn func(txCtx context.Context) error) error {
+	return fn(ctx)
+}
+
+func (f *fakeRepository) LockDivisionsByTeamIDs(context.Context, []string) error {
+	f.divisionsLocked = true
+	return nil
+}
+
+func (f *fakeRepository) ListPublishedScheduleTeamIDs(context.Context, []string) ([]string, error) {
+	if !f.divisionsLocked {
+		return nil, errors.New("read before the divisions were locked")
+	}
+	return f.publishedIDs, nil
+}
+
+func (f *fakeRepository) GetTeamByID(_ context.Context, id string) (*Team, error) {
+	return &Team{ID: id, VenueID: f.venueID}, nil
+}
+
+func (f *fakeRepository) SoftDeleteTeam(context.Context, string) error {
+	f.softDeleted = true
+	return nil
 }
 
 func newFakeRepository() *fakeRepository {
@@ -121,7 +152,7 @@ func TestCreateTeamValidatesTeamCode(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.teamCode, func(t *testing.T) {
 			repo := newFakeRepository()
-			_, err := NewService(repo, testLogger).CreateTeam(context.Background(), CreateTeamServiceParams{
+			_, err := NewService(repo, fakeTransactor{}, testLogger).CreateTeam(context.Background(), CreateTeamServiceParams{
 				DivisionID: testDivisionID,
 				TeamCode:   tt.teamCode,
 				Name:       "Cue Masters",
@@ -154,7 +185,7 @@ func TestUpdateTeamCaptainMustBeOnRoster(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			repo := newFakeRepository()
-			_, err := NewService(repo, testLogger).UpdateTeamByID(context.Background(), testTeamID, UpdateTeamServiceParams{
+			_, err := NewService(repo, fakeTransactor{}, testLogger).UpdateTeamByID(context.Background(), testTeamID, UpdateTeamServiceParams{
 				CaptainPlayerID: &tt.playerID,
 			})
 
@@ -217,7 +248,7 @@ func TestListFiltersAreValidated(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			repo := newFakeRepository()
-			_, err := NewService(repo, testLogger).ListTeams(context.Background(), tt.params)
+			_, err := NewService(repo, fakeTransactor{}, testLogger).ListTeams(context.Background(), tt.params)
 
 			if got := errorCode(err); got != tt.wantCode {
 				t.Fatalf("error code = %d, want %d (err: %v)", got, tt.wantCode, err)
@@ -256,7 +287,7 @@ func TestListCursorIsValidated(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			repo := newFakeRepository()
-			_, err := NewService(repo, testLogger).ListTeams(context.Background(), ListTeamsServiceParams{
+			_, err := NewService(repo, fakeTransactor{}, testLogger).ListTeams(context.Background(), ListTeamsServiceParams{
 				Sort: byCreatedAt,
 				Page: model.CursorParams{Cursor: tt.cursor},
 			})
@@ -280,7 +311,7 @@ func TestListTeamsNextCursor(t *testing.T) {
 	}
 
 	byNameDesc := model.SortParams{Field: TeamSortByName, Desc: true}
-	page, err := NewService(repo, testLogger).ListTeams(context.Background(), ListTeamsServiceParams{Sort: byNameDesc})
+	page, err := NewService(repo, fakeTransactor{}, testLogger).ListTeams(context.Background(), ListTeamsServiceParams{Sort: byNameDesc})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -310,7 +341,7 @@ func TestListTeamsHonoursLimit(t *testing.T) {
 		repo.teamRows = append(repo.teamRows, Team{ID: string(rune('a' + i)), TeamCode: string(rune('A' + i))})
 	}
 
-	page, err := NewService(repo, testLogger).ListTeams(context.Background(), ListTeamsServiceParams{
+	page, err := NewService(repo, fakeTransactor{}, testLogger).ListTeams(context.Background(), ListTeamsServiceParams{
 		Page: model.CursorParams{Limit: 5},
 	})
 	if err != nil {
@@ -343,7 +374,7 @@ func TestListTotalOnFirstPageOnly(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			repo := newFakeRepository()
-			page, err := NewService(repo, testLogger).ListTeams(context.Background(), ListTeamsServiceParams{
+			page, err := NewService(repo, fakeTransactor{}, testLogger).ListTeams(context.Background(), ListTeamsServiceParams{
 				Sort: sort,
 				Page: model.CursorParams{Cursor: tt.cursor},
 			})
@@ -378,7 +409,7 @@ func TestCreateTeamRequiresDivision(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			repo := newFakeRepository()
-			_, err := NewService(repo, testLogger).CreateTeam(context.Background(), CreateTeamServiceParams{
+			_, err := NewService(repo, fakeTransactor{}, testLogger).CreateTeam(context.Background(), CreateTeamServiceParams{
 				DivisionID: tt.divisionID,
 				TeamCode:   "41503",
 				Name:       "Cue Masters",
@@ -427,7 +458,7 @@ func TestBulkDeleteTeamsRequestIsValidated(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			repo := newFakeRepository()
-			_, err := NewService(repo, testLogger).BulkSoftDeleteTeams(context.Background(), tt.ids)
+			_, err := NewService(repo, fakeTransactor{}, testLogger).BulkSoftDeleteTeams(context.Background(), tt.ids)
 
 			if got := errorCode(err); got != tt.wantCode {
 				t.Fatalf("error code = %d, want %d (err: %v)", got, tt.wantCode, err)
@@ -440,7 +471,7 @@ func TestBulkDeleteTeamsRequestIsValidated(t *testing.T) {
 
 	t.Run("ids reach the repository canonical", func(t *testing.T) {
 		repo := newFakeRepository()
-		_, err := NewService(repo, testLogger).
+		_, err := NewService(repo, fakeTransactor{}, testLogger).
 			BulkSoftDeleteTeams(context.Background(), []string{strings.ToUpper(testTeamID), "{" + testOtherTeam + "}"})
 		if err != nil {
 			t.Fatal(err)
@@ -462,7 +493,7 @@ func TestBulkDeleteTeamsIsBestEffort(t *testing.T) {
 		repo := newFakeRepository()
 		repo.softDeletes.failures = map[string]error{missingID: ErrTeamNotFound}
 
-		result, err := NewService(repo, testLogger).
+		result, err := NewService(repo, fakeTransactor{}, testLogger).
 			BulkSoftDeleteTeams(context.Background(), []string{testTeamID, missingID, testOtherTeam})
 		if err != nil {
 			t.Fatal(err)
@@ -484,7 +515,7 @@ func TestBulkDeleteTeamsIsBestEffort(t *testing.T) {
 			testTeamID: ErrTeamHasMatches,
 		}
 
-		result, err := NewService(repo, testLogger).
+		result, err := NewService(repo, fakeTransactor{}, testLogger).
 			BulkPermanentDeleteTeams(context.Background(), []string{testTeamID, missingID, liveID, testOtherTeam})
 		if err != nil {
 			t.Fatal(err)
@@ -506,7 +537,7 @@ func TestBulkDeleteTeamsIsBestEffort(t *testing.T) {
 		repo := newFakeRepository()
 		repo.softDeletes.err = errors.New("teams: bulk soft delete teams: connection reset by peer")
 
-		_, err := NewService(repo, testLogger).
+		_, err := NewService(repo, fakeTransactor{}, testLogger).
 			BulkSoftDeleteTeams(context.Background(), []string{testTeamID})
 		if got := handler.AsAPIError(err); got.Code != handler.CodeInternal || strings.Contains(got.Message, "connection reset") {
 			t.Errorf("error = %d %q, want %d without its cause", got.Code, got.Message, handler.CodeInternal)
@@ -529,4 +560,74 @@ func TestNewBulkDeleteTeamsResult(t *testing.T) {
 	if got := strings.Join(failed, ","); got != "a,c" {
 		t.Errorf("failed = %s, want a,c", got)
 	}
+}
+
+// A team changed behind a published schedule would leave its matches at the old venue, or
+// with an opponent that no longer exists.
+func TestPublishedScheduleGuardsTeams(t *testing.T) {
+	const (
+		currentVenueID = "55555555-5555-4555-8555-555555555555"
+		newVenueID     = "66666666-6666-4666-8666-666666666666"
+	)
+	newPublishedRepository := func() *fakeRepository {
+		repo := newFakeRepository()
+		venueID := currentVenueID
+		repo.venueID = &venueID
+		repo.publishedIDs = []string{testTeamID}
+		return repo
+	}
+	wantPublished := func(t *testing.T, err error) {
+		t.Helper()
+		if code := handler.AsAPIError(err).Code; err == nil || code != handler.CodeScheduleIsPublished {
+			t.Errorf("err = %v, want code %d", err, handler.CodeScheduleIsPublished)
+		}
+	}
+
+	t.Run("a new venue is refused", func(t *testing.T) {
+		repo := newPublishedRepository()
+		venueID := newVenueID
+		_, err := NewService(repo, fakeTransactor{}, testLogger).UpdateTeamByID(context.Background(), testTeamID, UpdateTeamServiceParams{VenueID: &venueID})
+		wantPublished(t, err)
+		if repo.updated {
+			t.Error("the team was updated")
+		}
+	})
+
+	t.Run("sending the same venue again is not a change", func(t *testing.T) {
+		repo := newPublishedRepository()
+		venueID := currentVenueID
+		if _, err := NewService(repo, fakeTransactor{}, testLogger).UpdateTeamByID(context.Background(), testTeamID, UpdateTeamServiceParams{VenueID: &venueID}); err != nil {
+			t.Fatal(err)
+		}
+	})
+
+	t.Run("a new name is allowed", func(t *testing.T) {
+		name := "New name"
+		if _, err := NewService(newPublishedRepository(), fakeTransactor{}, testLogger).UpdateTeamByID(context.Background(), testTeamID, UpdateTeamServiceParams{Name: &name}); err != nil {
+			t.Fatal(err)
+		}
+	})
+
+	t.Run("a delete is refused", func(t *testing.T) {
+		repo := newPublishedRepository()
+		wantPublished(t, NewService(repo, fakeTransactor{}, testLogger).DeleteTeamByID(context.Background(), testTeamID))
+		if repo.softDeleted {
+			t.Error("the team was deleted")
+		}
+	})
+
+	t.Run("a bulk delete skips it and deletes the rest", func(t *testing.T) {
+		repo := newPublishedRepository()
+		result, err := NewService(repo, fakeTransactor{}, testLogger).BulkSoftDeleteTeams(context.Background(), []string{testTeamID, testOtherTeam})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(result.DeletedIDs) != 1 || result.DeletedIDs[0] != testOtherTeam {
+			t.Errorf("deleted = %v, want only %s", result.DeletedIDs, testOtherTeam)
+		}
+		if len(result.Failures) != 1 || result.Failures[0].TeamID != testTeamID {
+			t.Fatalf("failures = %v, want only %s", result.Failures, testTeamID)
+		}
+		wantPublished(t, result.Failures[0].Err)
+	})
 }

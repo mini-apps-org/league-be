@@ -35,8 +35,9 @@ func (r *repository) CreateDivision(ctx context.Context, params CreateDivisionSe
 	const query = `
 WITH inserted AS (
     INSERT INTO divisions (session_id, name, format, play_day, start_time, max_teams,
-                           roster_min_players, roster_max_players, skill_level_cap)
-    SELECT id, $2, $3, $4::smallint, $5::text::time, $6::smallint, $7::smallint, $8::smallint, $9::smallint
+                           roster_min_players, roster_max_players, skill_level_cap, bye_points)
+    SELECT id, $2, $3, $4::smallint, $5::text::time, $6::smallint, $7::smallint, $8::smallint, $9::smallint,
+           $10::smallint
     FROM league_sessions
     WHERE id = $1 AND NOT is_deleted
     RETURNING *
@@ -52,6 +53,7 @@ SELECT ` + divisionColumns + ` FROM inserted AS divisions ` + divisionSessionJoi
 		params.RosterMinPlayers, // $7 roster_min_players
 		params.RosterMaxPlayers, // $8 roster_max_players
 		params.SkillLevelCap,    // $9 skill_level_cap
+		params.ByePoints,        // $10 bye_points, NULL: not decided
 	}
 
 	division, err := repo.QueryOne[Division](ctx, r.conn(ctx), query, args...)
@@ -92,7 +94,7 @@ FOR UPDATE OF divisions`
 }
 
 // UpdateDivisionByID is one statement: COALESCE leaves a column alone when its argument is
-// NULL, and the two clearable columns take a flag saying whether to write theirs.
+// NULL, and the clearable columns take a flag saying whether to write theirs.
 func (r *repository) UpdateDivisionByID(ctx context.Context, id string, params UpdateDivisionServiceParams) (*Division, error) {
 	const query = `
 WITH updated AS (
@@ -106,6 +108,7 @@ WITH updated AS (
         roster_max_players = COALESCE($10::smallint, roster_max_players),
         skill_level_cap    = COALESCE($11::smallint, skill_level_cap),
         status             = COALESCE($12, status),
+        bye_points         = CASE WHEN $13::boolean THEN $14::smallint ELSE bye_points END,
         updated_at         = now()
     WHERE id = $1 AND NOT is_deleted
       AND session_id IN (SELECT id FROM league_sessions WHERE NOT is_deleted)
@@ -125,6 +128,8 @@ SELECT ` + divisionColumns + ` FROM updated AS divisions ` + divisionSessionJoin
 		params.RosterMaxPlayers, // $10 roster_max_players, NULL leaves it
 		params.SkillLevelCap,    // $11 skill_level_cap, NULL leaves it
 		params.Status,           // $12 status, NULL leaves it
+		params.ByePoints.Set,    // $13 whether to write bye_points
+		params.ByePoints.Value,  // $14 bye_points, NULL clears it
 	}
 
 	division, err := repo.QueryOne[Division](ctx, r.conn(ctx), query, args...)
@@ -147,7 +152,7 @@ type divisionDeleteState struct {
 	DivisionExists bool   `db:"division_exists"`
 	IsDeleted      bool   `db:"is_deleted"`
 	HasTeams       bool   `db:"has_teams"`   // teams not deleted
-	HasResults     bool   `db:"has_results"` // fixtures or player stats
+	HasResults     bool   `db:"has_results"` // published fixtures or player stats
 }
 
 // softDeleteFailure is why a soft delete left the division, as of the state query.
@@ -188,7 +193,10 @@ SELECT
         SELECT 1 FROM teams
         WHERE teams.division_id = requested.id AND NOT teams.is_deleted
     )                                     AS has_teams,
-    EXISTS (SELECT 1 FROM team_matches WHERE team_matches.division_id = requested.id)
+    EXISTS (
+        SELECT 1 FROM team_matches
+        WHERE team_matches.division_id = requested.id AND team_matches.status <> 'DRAFT'
+    )
         OR EXISTS (SELECT 1 FROM players_stats WHERE players_stats.division_id = requested.id)
                                           AS has_results
 FROM unnest($1::uuid[]) AS requested (id)
@@ -237,8 +245,8 @@ RETURNING id`
 }
 
 // BulkPermanentDeleteDivisions removes every soft-deleted division in ids that has no live
-// team, fixture or player stats, together with its deleted teams, their rosters and roster
-// log, then reads why each other one stayed (permanentDeleteFailure). Results are never
+// team, published fixture or player stats, together with its schedule and drafts, its deleted
+// teams, their rosters and roster log, then reads why each other one stayed (permanentDeleteFailure). Results are never
 // removed: a division with any stays. ids must be canonical uuids.
 func (r *repository) BulkPermanentDeleteDivisions(ctx context.Context, ids []string) (*BulkDeleteDivisionsResult, error) {
 	// Nothing cascades, so the statement names every row it removes. A fixture of one of
@@ -254,8 +262,22 @@ WITH doomed AS (
           SELECT 1 FROM teams
           WHERE teams.division_id = divisions.id AND NOT teams.is_deleted
       )
-      AND NOT EXISTS (SELECT 1 FROM team_matches WHERE team_matches.division_id = divisions.id)
+      AND NOT EXISTS (
+          SELECT 1 FROM team_matches
+          WHERE team_matches.division_id = divisions.id AND team_matches.status <> 'DRAFT'
+      )
       AND NOT EXISTS (SELECT 1 FROM players_stats WHERE players_stats.division_id = divisions.id)
+), removed_draft_team_matches AS (
+    DELETE FROM team_matches
+    WHERE division_id IN (SELECT id FROM doomed) AND status = 'DRAFT'
+), removed_schedule_changes AS (
+    DELETE FROM schedule_changes WHERE division_id IN (SELECT id FROM doomed)
+), removed_schedule_weeks AS (
+    DELETE FROM schedule_weeks WHERE division_id IN (SELECT id FROM doomed)
+), removed_division_schedules AS (
+    DELETE FROM division_schedules WHERE division_id IN (SELECT id FROM doomed)
+), removed_division_no_play_dates AS (
+    DELETE FROM division_no_play_dates WHERE division_id IN (SELECT id FROM doomed)
 ), removed_team_roster_events AS (
     DELETE FROM team_roster_events WHERE division_id IN (SELECT id FROM doomed)
 ), removed_team_rosters AS (

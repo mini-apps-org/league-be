@@ -54,6 +54,17 @@ const (
 	CodeForfeitNotAllowed     ErrorCode = 409013
 	CodePlayerMatchHasResult  ErrorCode = 409014
 	CodeReplayNotAgreed       ErrorCode = 409015
+	// Generating, publishing and changing a division's schedule (internal/schedules).
+	CodeScheduleVersionStale    ErrorCode = 409016
+	CodeScheduleHasIssues       ErrorCode = 409017
+	CodeScheduleMatchLocked     ErrorCode = 409018
+	CodeSchedulePreviewStale    ErrorCode = 409019
+	CodeScheduleReasonRequired  ErrorCode = 409020
+	CodeScheduleTeamClash       ErrorCode = 409021
+	CodeScheduleRebuildRequired ErrorCode = 409022
+	CodeScheduleIsPublished     ErrorCode = 409023
+	// Starting a play day before its date (internal/matches).
+	CodeTeamMatchTooEarly ErrorCode = 409024
 
 	// 5xx
 	CodeInternal ErrorCode = 500001
@@ -94,6 +105,15 @@ var errorDetails = map[ErrorCode]errorDetail{
 	CodeForfeitNotAllowed:       {"FORFEIT_NOT_ALLOWED", "The team still has a player who can play this match."},
 	CodePlayerMatchHasResult:    {"PLAYER_MATCH_HAS_RESULT", "A result for this match has already been sent, so it can't be reset."},
 	CodeReplayNotAgreed:         {"REPLAY_NOT_AGREED", "A player who already played must agree before playing again."},
+	CodeScheduleVersionStale:    {"SCHEDULE_VERSION_STALE", "Someone else changed this schedule. Reload it and try again."},
+	CodeScheduleHasIssues:       {"SCHEDULE_HAS_ISSUES", "The schedule has issues that must be fixed before publishing."},
+	CodeScheduleMatchLocked:     {"SCHEDULE_MATCH_LOCKED", "That match has started, so it can no longer change."},
+	CodeSchedulePreviewStale:    {"SCHEDULE_PREVIEW_STALE", "The schedule changed since the preview. Preview it again."},
+	CodeScheduleReasonRequired:  {"SCHEDULE_REASON_REQUIRED", "That change breaks a scheduling rule, so it needs a reason."},
+	CodeScheduleTeamClash:       {"SCHEDULE_TEAM_CLASH", "One of the teams already plays on that date."},
+	CodeScheduleRebuildRequired: {"SCHEDULE_REBUILD_REQUIRED", "That change needs the later weeks to be rebuilt."},
+	CodeScheduleIsPublished:     {"SCHEDULE_IS_PUBLISHED", "The schedule is published. Make that change on the schedule page."},
+	CodeTeamMatchTooEarly:       {"TEAM_MATCH_TOO_EARLY", "This match can't start before its date."},
 
 	CodeInternal: {"INTERNAL", "Something went wrong. Please try again."},
 }
