@@ -113,6 +113,9 @@ CREATE TABLE IF NOT EXISTS divisions (
 	-- How many teams the division takes. NULL: no limit set.
 	max_teams        SMALLINT
 		CONSTRAINT divisions_max_teams_check CHECK (max_teams > 0),
+	-- What a team gets for a bye, prefilled by the API from format. NULL: not decided.
+	bye_points       SMALLINT
+		CONSTRAINT divisions_bye_points_check CHECK (bye_points >= 0),
 	-- DRAFT, OPEN (taking teams), IN_PLAY or COMPLETED, validated by the API. Not a delete.
 	status           TEXT        NOT NULL DEFAULT 'DRAFT',
 	-- DELETE /divisions sets it; DELETE /divisions/permanent removes only a row already marked.
@@ -133,6 +136,8 @@ CREATE TABLE IF NOT EXISTS venues (
 	league_id   UUID        REFERENCES leagues (id) ON DELETE SET NULL,
 	name        TEXT        NOT NULL,
 	address     TEXT,
+	-- How many matches fit in one night, across divisions. NULL: not checked.
+	matches_per_night  SMALLINT  CHECK (matches_per_night > 0),
 	created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
 	updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
@@ -297,6 +302,86 @@ ON CONFLICT (skill_level_a, skill_level_b) DO NOTHING;
 
 
 -- -----------------------------------------------------------------------------
+-- Schedules
+-- -----------------------------------------------------------------------------
+
+-- Schedule settings and state. No row: the division is not scheduled.
+CREATE TABLE IF NOT EXISTS division_schedules (
+	division_id      UUID        PRIMARY KEY REFERENCES divisions (id),
+	-- DRAFT or PUBLISHED, validated by the API.
+	status           TEXT        NOT NULL DEFAULT 'DRAFT',
+	first_play_date  DATE        NOT NULL,
+	night_count      SMALLINT    NOT NULL CHECK (night_count BETWEEN 1 AND 60),
+	-- Copied from the division when generated, to notice a later change.
+	play_day         SMALLINT    NOT NULL CHECK (play_day BETWEEN 1 AND 7),
+	start_time       TIME        NOT NULL,
+	seed             BIGINT      NOT NULL,
+	-- +1 on every write. Clients send it back; a mismatch is a 409016.
+	version          INTEGER     NOT NULL DEFAULT 1,
+	published_at     TIMESTAMPTZ,
+	published_by     TEXT        REFERENCES users (id) ON DELETE SET NULL,
+	created_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
+	updated_at       TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- The calendar as applied. A NO_PLAY night has no week number.
+CREATE TABLE IF NOT EXISTS schedule_weeks (
+	id           UUID        PRIMARY KEY DEFAULT uuid_generate_v4(),
+	division_id  UUID        NOT NULL REFERENCES division_schedules (division_id),
+	kind         TEXT        NOT NULL CHECK (kind IN ('REGULAR', 'NO_PLAY')),
+	week_no      SMALLINT    CHECK (week_no > 0),
+	play_date    DATE        NOT NULL,
+	reason       TEXT,
+	created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+
+	CONSTRAINT schedule_weeks_division_id_play_date_key UNIQUE (division_id, play_date),
+	CONSTRAINT schedule_weeks_kind_week_no_check CHECK ((kind = 'NO_PLAY') = (week_no IS NULL))
+);
+CREATE UNIQUE INDEX IF NOT EXISTS schedule_weeks_division_id_week_no_key
+	ON schedule_weeks (division_id, week_no) WHERE week_no IS NOT NULL;
+
+CREATE TABLE IF NOT EXISTS session_no_play_dates (
+	session_id  UUID        NOT NULL REFERENCES league_sessions (id),
+	play_date   DATE        NOT NULL,
+	reason      TEXT        NOT NULL,
+	created_by  TEXT        REFERENCES users (id) ON DELETE SET NULL,
+	created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+	PRIMARY KEY (session_id, play_date)
+);
+
+CREATE TABLE IF NOT EXISTS division_no_play_dates (
+	division_id      UUID        NOT NULL REFERENCES divisions (id),
+	play_date        DATE        NOT NULL,
+	-- true: this division plays although the session is closed. false: an extra closed night.
+	is_play_allowed  BOOLEAN     NOT NULL DEFAULT false,
+	reason           TEXT,
+	created_by       TEXT        REFERENCES users (id) ON DELETE SET NULL,
+	created_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
+	PRIMARY KEY (division_id, play_date),
+	CONSTRAINT division_no_play_dates_reason_check CHECK (is_play_allowed OR reason IS NOT NULL)
+);
+
+-- Log of changes to a published schedule.
+CREATE TABLE IF NOT EXISTS schedule_changes (
+	id                   UUID        PRIMARY KEY DEFAULT uuid_generate_v4(),
+	division_id          UUID        NOT NULL REFERENCES division_schedules (division_id),
+	-- No foreign key: the log outlives a match that a rebuild removes.
+	team_match_id        UUID,
+	-- PUBLISH, MATCH_UPDATE, MATCH_ADD, MATCH_DELETE, REBUILD, TEAM_LEAVE, TEAM_JOIN or
+	-- TEAM_VENUE, validated by the API.
+	action               TEXT        NOT NULL,
+	before               JSONB,
+	after                JSONB,
+	reason               TEXT,
+	overridden_warnings  TEXT[]      NOT NULL DEFAULT '{}',
+	changed_by           TEXT        REFERENCES users (id) ON DELETE SET NULL,
+	created_at           TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS schedule_changes_division_id_created_at_idx
+	ON schedule_changes (division_id, created_at DESC);
+
+
+-- -----------------------------------------------------------------------------
 -- Matches
 -- -----------------------------------------------------------------------------
 
@@ -306,10 +391,13 @@ CREATE TABLE IF NOT EXISTS team_matches (
 	division_id   UUID        NOT NULL REFERENCES divisions (id),
 	week_no       SMALLINT    NOT NULL,
 	home_team_id  UUID        NOT NULL REFERENCES teams (id),
-	away_team_id  UUID        NOT NULL REFERENCES teams (id),
+	away_team_id  UUID        REFERENCES teams (id),  -- NULL: the home team has a bye
 	venue_id      UUID        REFERENCES venues (id),
 	scheduled_at  TIMESTAMPTZ NOT NULL,
-	-- SCHEDULED, IN_PROGRESS, PENDING_VERIFICATION or PUBLISHED, validated by the API.
+	-- The first published date and time; a move never changes it.
+	original_scheduled_at  TIMESTAMPTZ,
+	-- DRAFT, SCHEDULED, BYE, IN_PROGRESS, PENDING_VERIFICATION or PUBLISHED, validated by the
+	-- API. A DRAFT is never shown to players.
 	status        VARCHAR(20) NOT NULL DEFAULT 'SCHEDULED',
 	-- The player matches' points plus the bonus, summed by matches.UpdateTeamMatchPublished in the
 	-- publish transaction. 0 until PUBLISHED.
@@ -346,11 +434,19 @@ CREATE TABLE IF NOT EXISTS team_matches (
 		FOREIGN KEY (home_team_id, division_id) REFERENCES teams (id, division_id),
 	CONSTRAINT team_matches_away_division_team_fkey
 		FOREIGN KEY (away_team_id, division_id) REFERENCES teams (id, division_id),
+	CONSTRAINT team_matches_bye_check CHECK (
+		(away_team_id IS NOT NULL OR status IN ('DRAFT', 'BYE'))
+		AND (status <> 'BYE' OR away_team_id IS NULL)
+	),
 	CHECK (home_team_id <> away_team_id)
 );
 
 CREATE INDEX IF NOT EXISTS team_matches_division_id_week_no_idx
 	ON team_matches (division_id, week_no);
+
+-- Venue capacity counts matches per venue and night, across divisions.
+CREATE INDEX IF NOT EXISTS team_matches_venue_id_scheduled_at_idx
+	ON team_matches (venue_id, scheduled_at) WHERE venue_id IS NOT NULL;
 
 -- One player against one player, Match 1..5 of a team night: the official, published result.
 -- Snapshot skill levels and race values at put-up to preserve match history.
@@ -689,6 +785,11 @@ INSERT INTO permissions (code, name, description) VALUES
 	('match.create',              'Create matches',        'Schedule a team match; claim scoring for a team and request a take-over.'),
 	('match.update',              'Update matches',        'Put players up, set the first put-up, answer or cancel a take-over, save the draft and submit the team scorecard.'),
 	('match.delete',              'Delete matches',        'Remove a scheduled match, or clear a first put-up saved by mistake.'),
+
+	('schedule.read',             'View schedules',        'See draft and published schedules, their checks and change log.'),
+	('schedule.create',           'Create schedules',      'Add a match, preview and apply a rebuild or a team change.'),
+	('schedule.update',           'Update schedules',      'Generate, publish, move matches and set no-play nights.'),
+	('schedule.delete',           'Delete schedules',      'Discard a draft or delete a match.'),
 
 	('user.read',                 'View users',            'See the accounts that can sign in.'),
 	('user.create',               'Create users',          'Create an account outside the Google sign-in flow.'),
