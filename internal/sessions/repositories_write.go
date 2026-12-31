@@ -199,7 +199,8 @@ RETURNING id`
 // each other one stayed. ids must be canonical uuids.
 func (r *repository) BulkPermanentDeleteSessions(ctx context.Context, leagueID string, ids []string) (*BulkDeleteSessionsResult, error) {
 	// Nothing cascades, so this statement deletes everything under the sessions: divisions,
-	// fixtures and matches, stats, rosters and their log, and teams (each in one division).
+	// schedules, fixtures and matches, stats, rosters and their log, and teams (each in one
+	// division).
 	const deleteQuery = `
 WITH doomed_sessions AS (
     SELECT ls.id FROM league_sessions ls
@@ -239,6 +240,16 @@ WITH doomed_sessions AS (
     DELETE FROM player_matches WHERE team_match_id IN (SELECT id FROM doomed_team_matches)
 ), removed_team_matches AS (
     DELETE FROM team_matches WHERE division_id IN (SELECT id FROM doomed_divisions)
+), removed_schedule_changes AS (
+    DELETE FROM schedule_changes WHERE division_id IN (SELECT id FROM doomed_divisions)
+), removed_schedule_weeks AS (
+    DELETE FROM schedule_weeks WHERE division_id IN (SELECT id FROM doomed_divisions)
+), removed_division_schedules AS (
+    DELETE FROM division_schedules WHERE division_id IN (SELECT id FROM doomed_divisions)
+), removed_division_no_play_dates AS (
+    DELETE FROM division_no_play_dates WHERE division_id IN (SELECT id FROM doomed_divisions)
+), removed_session_no_play_dates AS (
+    DELETE FROM session_no_play_dates WHERE session_id IN (SELECT id FROM doomed_sessions)
 ), removed_players_stats AS (
     DELETE FROM players_stats WHERE division_id IN (SELECT id FROM doomed_divisions)
 ), removed_team_roster_events AS (

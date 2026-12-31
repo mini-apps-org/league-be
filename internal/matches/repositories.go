@@ -26,8 +26,10 @@ const teamMatchColumns = `team_matches.id, team_matches.division_id, team_matche
 
 // teamMatchTables hides the team matches of a soft-deleted division, as every read of the
 // division itself does. A soft-deleted team keeps its fixtures, so its name is still shown.
+// A draft is hidden by the first join, a bye by the away_team join.
 const teamMatchTables = `team_matches
 	JOIN divisions ON divisions.id = team_matches.division_id AND NOT divisions.is_deleted
+	              AND team_matches.status <> 'DRAFT'
 	JOIN teams home_team ON home_team.id = team_matches.home_team_id
 	JOIN teams away_team ON away_team.id = team_matches.away_team_id
 	LEFT JOIN users put_up_locker ON put_up_locker.id = team_matches.put_up_locked_by`

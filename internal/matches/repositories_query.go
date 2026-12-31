@@ -37,7 +37,8 @@ SELECT EXISTS (
                      AND team_rosters.team_id IN (team_matches.home_team_id, team_matches.away_team_id)
                      AND team_rosters.left_at IS NULL
     JOIN players      ON players.id = team_rosters.player_id AND NOT players.is_deleted
-    WHERE team_matches.id = $1 AND players.user_id = $2
+    WHERE team_matches.id = $1 AND team_matches.status NOT IN ('DRAFT', 'BYE')
+      AND players.user_id = $2
 )`
 	args := []any{
 		teamMatchID, // $1
@@ -62,7 +63,8 @@ JOIN team_rosters ON team_rosters.division_id = team_matches.division_id
                  AND team_rosters.team_id IN (team_matches.home_team_id, team_matches.away_team_id)
                  AND team_rosters.left_at IS NULL
 JOIN players      ON players.id = team_rosters.player_id AND NOT players.is_deleted
-WHERE team_matches.id = $1 AND ($3 OR players.user_id = $2)
+WHERE team_matches.id = $1 AND team_matches.status NOT IN ('DRAFT', 'BYE')
+  AND ($3 OR players.user_id = $2)
 ORDER BY team_rosters.team_id = team_matches.home_team_id DESC
 LIMIT 1`
 	args := []any{
