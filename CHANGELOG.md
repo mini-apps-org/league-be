@@ -11,6 +11,19 @@
   - fix(match): require both teams' results before the next put-up
   - feat(claude-code): tighten `db-readonly-guard` hook
 
+- [#TBD](https://github.com/mini-apps-org/league-be/pull/TBD)
+  - feat(migration): add `division_schedules`, `schedule_weeks`, `session_no_play_dates`, `division_no_play_dates`, `schedule_changes`, byes and drafts in `team_matches`, `divisions.bye_points`, `venues.matches_per_night` and the `schedule.*` permissions
+  - feat(schedule): generate, read, discard and publish a division's season (`/divisions/{id}/schedule`), and `GET /sessions/{id}/schedules`
+  - feat(schedule): no-play dates for a session and a division (`/sessions/{id}/no-play-dates`, `/divisions/{id}/no-play-dates`)
+  - feat(schedule): `GET /me/schedule` and `GET /divisions/{id}/team-matches` for players
+  - feat(schedule): change a published season: add, change, check and delete a match (`/divisions/{id}/schedule/matches`), and preview and apply a rebuild or a team leaving, joining or changing venue (`/divisions/{id}/schedule/change-previews`, `/divisions/{id}/schedule/changes`)
+  - feat(schedule): `GET /divisions/{id}/schedule/changes` lists who changed what, and why
+  - feat(venue): `PATCH /venues/{id}` sets `matches_per_night`
+  - feat(match): refuse the first put-up before the match's date, except for an admin (409024)
+  - feat(division): add `bye_points`
+  - feat(division, team): refuse a new night, start time or venue, and a team delete, while the schedule is published (409023)
+  - fix(match, session): hide draft matches and byes from existing reads
+
 ## [TBD](https://github.com/mini-apps-org/league-be/releases/tag/TBD) - 2026-12-20
 
 - [#PR21](https://github.com/mini-apps-org/league-be/pull/21)

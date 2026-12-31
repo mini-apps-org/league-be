@@ -102,6 +102,10 @@ definitions:
     type: object
   divisions.DivisionResponse:
     properties:
+      bye_points:
+        description: 'what a team gets for a bye; null: not decided'
+        example: 8
+        type: integer
       created_at:
         type: string
       format:
@@ -159,6 +163,9 @@ definitions:
     type: object
   divisions.UpdateDivisionRequest:
     properties:
+      bye_points:
+        example: 8
+        type: integer
       format:
         enum:
         - 8-ball
@@ -232,6 +239,15 @@ definitions:
     - 409013
     - 409014
     - 409015
+    - 409016
+    - 409017
+    - 409018
+    - 409019
+    - 409020
+    - 409021
+    - 409022
+    - 409023
+    - 409024
     - 500001
     format: int64
     type: integer
@@ -258,6 +274,15 @@ definitions:
     - CodeForfeitNotAllowed
     - CodePlayerMatchHasResult
     - CodeReplayNotAgreed
+    - CodeScheduleVersionStale
+    - CodeScheduleHasIssues
+    - CodeScheduleMatchLocked
+    - CodeSchedulePreviewStale
+    - CodeScheduleReasonRequired
+    - CodeScheduleTeamClash
+    - CodeScheduleRebuildRequired
+    - CodeScheduleIsPublished
+    - CodeTeamMatchTooEarly
     - CodeInternal
   github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse:
     properties:
@@ -333,6 +358,50 @@ definitions:
       data:
         items:
           $ref: '#/definitions/roles.RoleResponse'
+        type: array
+      metadata:
+        allOf:
+        - $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.Metadata'
+        description: lists only; nil for a single item
+    type: object
+  github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-array_schedules_DivisionNoPlayDateResponse:
+    properties:
+      data:
+        items:
+          $ref: '#/definitions/schedules.DivisionNoPlayDateResponse'
+        type: array
+      metadata:
+        allOf:
+        - $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.Metadata'
+        description: lists only; nil for a single item
+    type: object
+  github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-array_schedules_ScheduleChangeResponse:
+    properties:
+      data:
+        items:
+          $ref: '#/definitions/schedules.ScheduleChangeResponse'
+        type: array
+      metadata:
+        allOf:
+        - $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.Metadata'
+        description: lists only; nil for a single item
+    type: object
+  github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-array_schedules_SessionNoPlayDateResponse:
+    properties:
+      data:
+        items:
+          $ref: '#/definitions/schedules.SessionNoPlayDateResponse'
+        type: array
+      metadata:
+        allOf:
+        - $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.Metadata'
+        description: lists only; nil for a single item
+    type: object
+  github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-array_schedules_SessionScheduleResponse:
+    properties:
+      data:
+        items:
+          $ref: '#/definitions/schedules.SessionScheduleResponse'
         type: array
       metadata:
         allOf:
@@ -549,6 +618,60 @@ definitions:
         - $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.Metadata'
         description: lists only; nil for a single item
     type: object
+  github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-schedules_DivisionScheduleResponse:
+    properties:
+      data:
+        $ref: '#/definitions/schedules.DivisionScheduleResponse'
+      metadata:
+        allOf:
+        - $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.Metadata'
+        description: lists only; nil for a single item
+    type: object
+  github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-schedules_DivisionSeasonResponse:
+    properties:
+      data:
+        $ref: '#/definitions/schedules.DivisionSeasonResponse'
+      metadata:
+        allOf:
+        - $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.Metadata'
+        description: lists only; nil for a single item
+    type: object
+  github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-schedules_MatchChecksResponse:
+    properties:
+      data:
+        $ref: '#/definitions/schedules.MatchChecksResponse'
+      metadata:
+        allOf:
+        - $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.Metadata'
+        description: lists only; nil for a single item
+    type: object
+  github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-schedules_PlayerScheduleResponse:
+    properties:
+      data:
+        $ref: '#/definitions/schedules.PlayerScheduleResponse'
+      metadata:
+        allOf:
+        - $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.Metadata'
+        description: lists only; nil for a single item
+    type: object
+  github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-schedules_ReplaceSessionNoPlayDatesResponse:
+    properties:
+      data:
+        $ref: '#/definitions/schedules.ReplaceSessionNoPlayDatesResponse'
+      metadata:
+        allOf:
+        - $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.Metadata'
+        description: lists only; nil for a single item
+    type: object
+  github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-schedules_SeasonChangePreviewResponse:
+    properties:
+      data:
+        $ref: '#/definitions/schedules.SeasonChangePreviewResponse'
+      metadata:
+        allOf:
+        - $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.Metadata'
+        description: lists only; nil for a single item
+    type: object
   github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-sessions_BulkDeleteSessionsResponse:
     properties:
       data:
@@ -598,6 +721,15 @@ definitions:
     properties:
       data:
         $ref: '#/definitions/teams.TeamResponse'
+      metadata:
+        allOf:
+        - $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.Metadata'
+        description: lists only; nil for a single item
+    type: object
+  github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-venues_VenueResponse:
+    properties:
+      data:
+        $ref: '#/definitions/venues.VenueResponse'
       metadata:
         allOf:
         - $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.Metadata'
@@ -1586,6 +1718,820 @@ definitions:
         example: Team Captain
         type: string
     type: object
+  schedules.ActiveSessionResponse:
+    properties:
+      id:
+        format: uuid
+        type: string
+      name:
+        example: Spring 2027
+        type: string
+      timezone:
+        example: Asia/Ho_Chi_Minh
+        type: string
+    type: object
+  schedules.AdminMatchResponse:
+    properties:
+      away_team:
+        $ref: '#/definitions/schedules.ScheduleTeamResponse'
+      home_team:
+        $ref: '#/definitions/schedules.ScheduleTeamResponse'
+      id:
+        format: uuid
+        type: string
+      is_locked:
+        description: 'the night has started: no more changes'
+        type: boolean
+      is_makeup:
+        description: moved to another date after publishing
+        type: boolean
+      original_scheduled_at:
+        type: string
+      scheduled_at:
+        type: string
+      status:
+        enum:
+        - DRAFT
+        - SCHEDULED
+        - IN_PROGRESS
+        - PENDING_VERIFICATION
+        - PUBLISHED
+        example: DRAFT
+        type: string
+      venue:
+        $ref: '#/definitions/schedules.ScheduleVenueResponse'
+      week_no:
+        example: 5
+        type: integer
+    type: object
+  schedules.AffectedDivisionResponse:
+    properties:
+      division_id:
+        format: uuid
+        type: string
+      division_name:
+        example: 415 · Tuesday 8-Ball
+        type: string
+      play_dates:
+        example:
+        - "2027-02-09"
+        items:
+          type: string
+        type: array
+      schedule_state:
+        enum:
+        - NONE
+        - DRAFT
+        - PUBLISHED
+        example: PUBLISHED
+        type: string
+    type: object
+  schedules.ApplySeasonChangeRequest:
+    properties:
+      change:
+        allOf:
+        - $ref: '#/definitions/schedules.SeasonChangeRequest'
+        description: as previewed
+      preview_hash:
+        description: from the preview
+        type: string
+      reason:
+        example: Team withdrew
+        type: string
+      version:
+        example: 5
+        type: integer
+    type: object
+  schedules.ChangedRowResponse:
+    properties:
+      after:
+        $ref: '#/definitions/schedules.PreviewRowResponse'
+      before:
+        $ref: '#/definitions/schedules.PreviewRowResponse'
+    type: object
+  schedules.ClashingPlayerResponse:
+    properties:
+      full_name:
+        example: Le Minh Quan
+        type: string
+      id:
+        format: uuid
+        type: string
+    type: object
+  schedules.CreateMatchRequest:
+    properties:
+      away_team_id:
+        format: uuid
+        type: string
+      captains_agreed:
+        type: boolean
+      home_team_id:
+        format: uuid
+        type: string
+      reason:
+        example: Make-up for the late team
+        type: string
+      scheduled_date:
+        description: the week's night when absent
+        example: "2027-03-04"
+        format: date
+        type: string
+      start_time:
+        description: the schedule's when absent
+        example: "19:30"
+        type: string
+      venue_id:
+        description: the home team's when absent
+        format: uuid
+        type: string
+      version:
+        example: 4
+        type: integer
+      week_no:
+        example: 5
+        type: integer
+    type: object
+  schedules.DeleteMatchRequest:
+    properties:
+      reason:
+        description: required once published
+        example: Both teams withdrew from the night
+        type: string
+      version:
+        example: 4
+        type: integer
+    type: object
+  schedules.DivisionNoPlayDateRequest:
+    properties:
+      is_play_allowed:
+        example: false
+        type: boolean
+      play_date:
+        example: "2027-02-09"
+        format: date
+        type: string
+      reason:
+        example: Venue closed
+        type: string
+    type: object
+  schedules.DivisionNoPlayDateResponse:
+    properties:
+      is_play_allowed:
+        description: the division plays although the session is closed
+        type: boolean
+      play_date:
+        example: "2027-02-09"
+        format: date
+        type: string
+      reason:
+        example: Tết
+        type: string
+      source:
+        enum:
+        - SESSION
+        - DIVISION
+        example: SESSION
+        type: string
+    type: object
+  schedules.DivisionScheduleResponse:
+    properties:
+      byes:
+        items:
+          $ref: '#/definitions/schedules.ScheduleByeResponse'
+        type: array
+      calendar:
+        items:
+          $ref: '#/definitions/schedules.ScheduleWeekResponse'
+        type: array
+      division_id:
+        format: uuid
+        type: string
+      first_play_date:
+        example: "2027-01-12"
+        format: date
+        type: string
+      issues:
+        items:
+          $ref: '#/definitions/schedules.ScheduleIssueResponse'
+        type: array
+      matches:
+        items:
+          $ref: '#/definitions/schedules.AdminMatchResponse'
+        type: array
+      night_count:
+        example: 16
+        type: integer
+      published_at:
+        type: string
+      seed:
+        example: 1
+        type: integer
+      state:
+        enum:
+        - NONE
+        - DRAFT
+        - PUBLISHED
+        example: DRAFT
+        type: string
+      team_count:
+        description: active teams
+        example: 10
+        type: integer
+      timezone:
+        example: Asia/Ho_Chi_Minh
+        type: string
+      version:
+        description: send it back with the next write
+        example: 3
+        type: integer
+    type: object
+  schedules.DivisionSeasonResponse:
+    properties:
+      byes:
+        items:
+          $ref: '#/definitions/schedules.SeasonByeResponse'
+        type: array
+      calendar:
+        items:
+          $ref: '#/definitions/schedules.ScheduleWeekResponse'
+        type: array
+      current_week_no:
+        example: 5
+        type: integer
+      division_id:
+        format: uuid
+        type: string
+      is_published:
+        type: boolean
+      matches:
+        items:
+          $ref: '#/definitions/schedules.SeasonMatchResponse'
+        type: array
+      timezone:
+        example: Asia/Ho_Chi_Minh
+        type: string
+    type: object
+  schedules.GenerateScheduleRequest:
+    properties:
+      first_play_date:
+        example: "2027-01-12"
+        format: date
+        type: string
+      night_count:
+        example: 16
+        maximum: 60
+        minimum: 1
+        type: integer
+      seed:
+        description: another seed gives another schedule
+        example: 1
+        type: integer
+      version:
+        example: 3
+        type: integer
+    type: object
+  schedules.MatchChecksResponse:
+    properties:
+      blocks:
+        example:
+        - TEAM_CLASH
+        items:
+          enum:
+          - TEAM_CLASH
+          - DATE_IN_PAST
+          - OUTSIDE_SESSION
+          type: string
+        type: array
+      clashing_players:
+        description: behind PLAYER_CLASH
+        items:
+          $ref: '#/definitions/schedules.ClashingPlayerResponse'
+        type: array
+      swap:
+        $ref: '#/definitions/schedules.ChangedRowResponse'
+      warnings:
+        example:
+        - MAKEUP_WINDOW
+        items:
+          enum:
+          - MAKEUP_WINDOW
+          - MAKEUP_LAST_WEEKS
+          - MAKEUP_NOTICE
+          - CAPTAINS_NOT_AGREED
+          - PLAYER_CLASH
+          - VENUE_OVER_CAPACITY
+          type: string
+        type: array
+    type: object
+  schedules.NextMatchResponse:
+    properties:
+      away_points:
+        example: 6
+        type: integer
+      away_team:
+        $ref: '#/definitions/schedules.ScheduleTeamResponse'
+      division_id:
+        format: uuid
+        type: string
+      home_points:
+        example: 9
+        type: integer
+      home_team:
+        $ref: '#/definitions/schedules.ScheduleTeamResponse'
+      id:
+        format: uuid
+        type: string
+      is_makeup:
+        type: boolean
+      player_team_id:
+        description: the caller's side
+        format: uuid
+        type: string
+      scheduled_at:
+        type: string
+      status:
+        enum:
+        - SCHEDULED
+        - IN_PROGRESS
+        - PENDING_VERIFICATION
+        - PUBLISHED
+        example: SCHEDULED
+        type: string
+      venue:
+        $ref: '#/definitions/schedules.ScheduleVenueResponse'
+      week_no:
+        example: 5
+        type: integer
+    type: object
+  schedules.PlayerScheduleResponse:
+    properties:
+      next_match:
+        $ref: '#/definitions/schedules.NextMatchResponse'
+      session:
+        $ref: '#/definitions/schedules.ActiveSessionResponse'
+      teams:
+        items:
+          $ref: '#/definitions/schedules.PlayerTeamResponse'
+        type: array
+      this_week:
+        items:
+          $ref: '#/definitions/schedules.TeamWeekResponse'
+        type: array
+    type: object
+  schedules.PlayerTeamResponse:
+    properties:
+      code:
+        example: "41501"
+        type: string
+      division_id:
+        format: uuid
+        type: string
+      division_name:
+        example: 415 · Tuesday 8-Ball
+        type: string
+      id:
+        format: uuid
+        type: string
+      is_schedule_published:
+        type: boolean
+      name:
+        example: Corner Pocket Crew
+        type: string
+    type: object
+  schedules.PreviewRowResponse:
+    properties:
+      away_team:
+        $ref: '#/definitions/schedules.ScheduleTeamResponse'
+      home_team:
+        $ref: '#/definitions/schedules.ScheduleTeamResponse'
+      id:
+        description: null for a match that would be added
+        format: uuid
+        type: string
+      is_makeup:
+        type: boolean
+      scheduled_at:
+        type: string
+      status:
+        enum:
+        - DRAFT
+        - SCHEDULED
+        - BYE
+        example: SCHEDULED
+        type: string
+      venue:
+        $ref: '#/definitions/schedules.ScheduleVenueResponse'
+      week_no:
+        example: 8
+        type: integer
+    type: object
+  schedules.PreviewSeasonChangeRequest:
+    properties:
+      change:
+        $ref: '#/definitions/schedules.SeasonChangeRequest'
+      version:
+        example: 5
+        type: integer
+    type: object
+  schedules.PublishScheduleRequest:
+    properties:
+      version:
+        example: 3
+        type: integer
+    type: object
+  schedules.ReplaceDivisionNoPlayDatesRequest:
+    properties:
+      dates:
+        items:
+          $ref: '#/definitions/schedules.DivisionNoPlayDateRequest'
+        type: array
+    type: object
+  schedules.ReplaceSessionNoPlayDatesRequest:
+    properties:
+      dates:
+        items:
+          $ref: '#/definitions/schedules.SessionNoPlayDateRequest'
+        type: array
+    type: object
+  schedules.ReplaceSessionNoPlayDatesResponse:
+    properties:
+      affected_divisions:
+        items:
+          $ref: '#/definitions/schedules.AffectedDivisionResponse'
+        type: array
+      dates:
+        items:
+          $ref: '#/definitions/schedules.SessionNoPlayDateResponse'
+        type: array
+    type: object
+  schedules.ScheduleByeResponse:
+    properties:
+      id:
+        format: uuid
+        type: string
+      team:
+        $ref: '#/definitions/schedules.ScheduleTeamResponse'
+      week_no:
+        example: 5
+        type: integer
+    type: object
+  schedules.ScheduleChangeResponse:
+    properties:
+      action:
+        enum:
+        - PUBLISH
+        - MATCH_UPDATE
+        - MATCH_ADD
+        - MATCH_DELETE
+        - REBUILD
+        - TEAM_LEAVE
+        - TEAM_JOIN
+        - TEAM_VENUE
+        example: MATCH_UPDATE
+        type: string
+      after:
+        type: object
+      before:
+        type: object
+      changed_by:
+        type: string
+      changed_by_name:
+        example: Dev Admin
+        type: string
+      created_at:
+        type: string
+      id:
+        format: uuid
+        type: string
+      overridden_warnings:
+        example:
+        - MAKEUP_WINDOW
+        items:
+          type: string
+        type: array
+      reason:
+        example: Venue flooded
+        type: string
+      team_match_id:
+        description: the match may be gone
+        format: uuid
+        type: string
+      week_no:
+        example: 5
+        type: integer
+    type: object
+  schedules.ScheduleIssueResponse:
+    properties:
+      code:
+        enum:
+        - TEAM_TWICE
+        - TEAM_CLASH
+        - TEAM_MISSING
+        - TWO_BYES
+        - VENUE_MISSING
+        - OUTSIDE_SESSION
+        - SETTINGS_CHANGED
+        - NO_PLAY_CHANGED
+        - VENUE_OVER_CAPACITY
+        - LONG_RUN
+        - HOME_AWAY_UNEVEN
+        example: VENUE_MISSING
+        type: string
+      match_id:
+        format: uuid
+        type: string
+      play_date:
+        example: "2027-02-02"
+        format: date
+        type: string
+      severity:
+        enum:
+        - BLOCKING
+        - WARNING
+        example: BLOCKING
+        type: string
+      team_ids:
+        items:
+          type: string
+        type: array
+      venue_id:
+        format: uuid
+        type: string
+      week_no:
+        example: 4
+        type: integer
+    type: object
+  schedules.ScheduleTeamResponse:
+    properties:
+      code:
+        example: "41501"
+        type: string
+      id:
+        format: uuid
+        type: string
+      name:
+        example: Corner Pocket Crew
+        type: string
+    type: object
+  schedules.ScheduleVenueResponse:
+    properties:
+      address:
+        example: 12 Nguyen Hue, District 1
+        type: string
+      id:
+        format: uuid
+        type: string
+      name:
+        example: The Rack Room
+        type: string
+    type: object
+  schedules.ScheduleWeekResponse:
+    properties:
+      kind:
+        enum:
+        - REGULAR
+        - NO_PLAY
+        example: REGULAR
+        type: string
+      play_date:
+        example: "2027-02-02"
+        format: date
+        type: string
+      reason:
+        example: Tết
+        type: string
+      week_no:
+        description: null for NO_PLAY
+        example: 5
+        type: integer
+    type: object
+  schedules.SeasonByeResponse:
+    properties:
+      team:
+        $ref: '#/definitions/schedules.ScheduleTeamResponse'
+      week_no:
+        example: 5
+        type: integer
+    type: object
+  schedules.SeasonChangePreviewResponse:
+    properties:
+      added:
+        items:
+          $ref: '#/definitions/schedules.PreviewRowResponse'
+        type: array
+      allowed_modes:
+        description: for TEAM_LEAVE and TEAM_JOIN
+        items:
+          type: string
+        type: array
+      calendar:
+        items:
+          $ref: '#/definitions/schedules.ScheduleWeekResponse'
+        type: array
+      changed:
+        items:
+          $ref: '#/definitions/schedules.ChangedRowResponse'
+        type: array
+      issues:
+        description: of the season after the change; TEAM_CLASH can't be applied
+        items:
+          $ref: '#/definitions/schedules.ScheduleIssueResponse'
+        type: array
+      kept_through_week:
+        example: 6
+        type: integer
+      night_count:
+        example: 16
+        type: integer
+      preview_hash:
+        type: string
+      removed:
+        items:
+          $ref: '#/definitions/schedules.PreviewRowResponse'
+        type: array
+    type: object
+  schedules.SeasonChangeRequest:
+    properties:
+      kind:
+        enum:
+        - REBUILD
+        - TEAM_LEAVE
+        - TEAM_JOIN
+        - TEAM_VENUE
+        example: TEAM_LEAVE
+        type: string
+      mode:
+        enum:
+        - BYES
+        - FILL_BYES
+        - REBUILD
+        example: BYES
+        type: string
+      night_count:
+        example: 16
+        type: integer
+      seed:
+        example: 1
+        type: integer
+      team_id:
+        format: uuid
+        type: string
+      venue_id:
+        format: uuid
+        type: string
+    type: object
+  schedules.SeasonMatchResponse:
+    properties:
+      away_points:
+        example: 6
+        type: integer
+      away_team:
+        $ref: '#/definitions/schedules.ScheduleTeamResponse'
+      home_points:
+        example: 9
+        type: integer
+      home_team:
+        $ref: '#/definitions/schedules.ScheduleTeamResponse'
+      id:
+        format: uuid
+        type: string
+      is_makeup:
+        type: boolean
+      scheduled_at:
+        type: string
+      status:
+        enum:
+        - SCHEDULED
+        - IN_PROGRESS
+        - PENDING_VERIFICATION
+        - PUBLISHED
+        example: SCHEDULED
+        type: string
+      venue:
+        $ref: '#/definitions/schedules.ScheduleVenueResponse'
+      week_no:
+        example: 5
+        type: integer
+    type: object
+  schedules.SessionNoPlayDateRequest:
+    properties:
+      play_date:
+        example: "2027-02-09"
+        format: date
+        type: string
+      reason:
+        example: Tết
+        type: string
+    type: object
+  schedules.SessionNoPlayDateResponse:
+    properties:
+      play_date:
+        example: "2027-02-09"
+        format: date
+        type: string
+      reason:
+        example: Tết
+        type: string
+    type: object
+  schedules.SessionScheduleResponse:
+    properties:
+      blocking_count:
+        example: 2
+        type: integer
+      division_id:
+        format: uuid
+        type: string
+      division_name:
+        example: 415 · Tuesday 8-Ball
+        type: string
+      first_play_date:
+        example: "2027-01-12"
+        format: date
+        type: string
+      format:
+        example: 8-ball
+        type: string
+      night_count:
+        example: 16
+        type: integer
+      play_day:
+        description: ISO weekday; null until set
+        example: 2
+        maximum: 7
+        minimum: 1
+        type: integer
+      start_time:
+        example: "19:30"
+        type: string
+      state:
+        enum:
+        - NONE
+        - DRAFT
+        - PUBLISHED
+        example: DRAFT
+        type: string
+      team_count:
+        description: active teams
+        example: 10
+        type: integer
+      version:
+        example: 3
+        type: integer
+      warning_count:
+        example: 1
+        type: integer
+    type: object
+  schedules.TeamWeekResponse:
+    properties:
+      kind:
+        enum:
+        - MATCH
+        - BYE
+        - NO_PLAY
+        example: BYE
+        type: string
+      play_date:
+        example: "2027-02-02"
+        format: date
+        type: string
+      reason:
+        example: Tết
+        type: string
+      team_id:
+        format: uuid
+        type: string
+      week_no:
+        example: 5
+        type: integer
+    type: object
+  schedules.UpdateMatchRequest:
+    properties:
+      away_team_id:
+        format: uuid
+        type: string
+      captains_agreed:
+        type: boolean
+      home_team_id:
+        format: uuid
+        type: string
+      reason:
+        description: 5 to 300 characters; required when there are warnings
+        example: Venue flooded
+        type: string
+      scheduled_date:
+        example: "2027-03-04"
+        format: date
+        type: string
+      start_time:
+        example: "19:30"
+        type: string
+      venue_id:
+        format: uuid
+        type: string
+      version:
+        example: 4
+        type: integer
+    type: object
   sessions.BulkDeleteSessionFailureResponse:
     properties:
       code:
@@ -1930,6 +2876,12 @@ definitions:
       venue_id:
         type: string
     type: object
+  venues.UpdateVenueRequest:
+    properties:
+      matches_per_night:
+        example: 4
+        type: integer
+    type: object
   venues.VenueResponse:
     properties:
       address:
@@ -1943,6 +2895,10 @@ definitions:
       league_id:
         format: uuid
         type: string
+      matches_per_night:
+        description: 'null: no limit'
+        example: 4
+        type: integer
       name:
         example: Corner Pocket
         type: string
@@ -2101,7 +3057,8 @@ paths:
       - application/json
       description: A division belongs to one session for good and starts `DRAFT`.
         `name` is unique within the session. `start_time` is league-local `HH:MM`
-        and needs `play_day`; null `max_teams` sets no limit.
+        and needs `play_day`; null `max_teams` sets no limit. `bye_points` starts
+        at 8 (8-ball), 60 (9-ball) or null (10-ball).
       parameters:
       - description: division to create
         in: body
@@ -2172,12 +3129,14 @@ paths:
     patch:
       consumes:
       - application/json
-      description: 'Partial update: an absent field is left unchanged; `start_time`
-        and `max_teams` accept null to clear. A new `play_day` takes effect from the
-        next generated fixture. Refused when `max_teams` drops below `team_count`,
-        when `format` changes after fixtures exist (400001), or when some of the division''s
-        players already play the new night in another division of the session (409001).
-        Status changes are free between the four values.'
+      description: 'Partial update: an absent field is left unchanged; `start_time`,
+        `max_teams` and `bye_points` accept null to clear; a new `format` resets `bye_points`
+        unless it is sent too. `play_day` and `start_time` are fixed while the schedule
+        is published (409023). A new `play_day` takes effect from the next generated
+        fixture. Refused when `max_teams` drops below `team_count`, when `format`
+        changes after fixtures exist (400001), or when some of the division''s players
+        already play the new night in another division of the session (409001). Status
+        changes are free between the four values.'
       parameters:
       - description: division id (uuid)
         in: path
@@ -2212,7 +3171,7 @@ paths:
             $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
         "409":
           description: 409001 CONFLICT (name taken in the session, or a same-night
-            clash)
+            clash) | 409023 SCHEDULE_IS_PUBLISHED
           schema:
             $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
       security:
@@ -2220,17 +3179,710 @@ paths:
       summary: Update a division
       tags:
       - divisions
+  /divisions/{id}/no-play-dates:
+    get:
+      description: 'The session''s dates on the division''s `play_day`, merged with
+        the division''s own entries. `is_play_allowed` true: the division plays although
+        the session is closed.'
+      parameters:
+      - description: division id (uuid)
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-array_schedules_DivisionNoPlayDateResponse'
+        "400":
+          description: 400001 VALIDATION_FAILED
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "401":
+          description: 401001 SESSION_COOKIE_ABSENT | 401002 SESSION_INVALID
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "403":
+          description: 403005 PERMISSION_DENIED
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "404":
+          description: 404001 NOT_FOUND
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+      summary: List a division's no-play dates
+      tags:
+      - schedules
+    put:
+      consumes:
+      - application/json
+      description: 'Sends the division''s own entries, not the session''s dates: an
+        extra closed night (with a reason), or a session date it plays on (`is_play_allowed`
+        true). Answers the merged list. No schedule moves.'
+      parameters:
+      - description: division id (uuid)
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: request body
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/schedules.ReplaceDivisionNoPlayDatesRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-array_schedules_DivisionNoPlayDateResponse'
+        "400":
+          description: 400001 VALIDATION_FAILED
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "401":
+          description: 401001 SESSION_COOKIE_ABSENT | 401002 SESSION_INVALID
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "403":
+          description: 403001 CSRF_COOKIE_ABSENT | 403002 CSRF_TOKEN_MISMATCH | 403005
+            PERMISSION_DENIED
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "404":
+          description: 404001 NOT_FOUND
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+      security:
+      - CSRFToken: []
+      summary: Replace a division's own no-play dates
+      tags:
+      - schedules
+  /divisions/{id}/schedule:
+    delete:
+      description: 'Removes the draft''s matches and byes: the division is not scheduled
+        any more. A published schedule can''t be removed.'
+      parameters:
+      - description: division id (uuid)
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: version of the draft
+        in: query
+        name: version
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: deleted
+        "400":
+          description: 400001 VALIDATION_FAILED
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "401":
+          description: 401001 SESSION_COOKIE_ABSENT | 401002 SESSION_INVALID
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "403":
+          description: 403001 CSRF_COOKIE_ABSENT | 403002 CSRF_TOKEN_MISMATCH | 403005
+            PERMISSION_DENIED
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "404":
+          description: 404001 NOT_FOUND
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "409":
+          description: 409001 CONFLICT (already published) | 409016 SCHEDULE_VERSION_STALE
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+      security:
+      - CSRFToken: []
+      summary: Discard a division's draft schedule
+      tags:
+      - schedules
+    get:
+      description: 'For admins: drafts included. `issues` are worked out on every
+        read, blocking ones first; a `BLOCKING` one stops publishing. A division that
+        is not scheduled answers state `NONE` with empty lists. Send `version` back
+        with the next write.'
+      parameters:
+      - description: division id (uuid)
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-schedules_DivisionScheduleResponse'
+        "400":
+          description: 400001 VALIDATION_FAILED
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "401":
+          description: 401001 SESSION_COOKIE_ABSENT | 401002 SESSION_INVALID
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "403":
+          description: 403005 PERMISSION_DENIED
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "404":
+          description: 404001 NOT_FOUND
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+      summary: Get a division's schedule
+      tags:
+      - schedules
+    put:
+      consumes:
+      - application/json
+      description: Replaces the whole draft, manual edits included. `version` is null
+        for a first draft and required after that. The same inputs and `seed` give
+        the same schedule; send another `seed` to try another. Needs the division's
+        `play_day` and `start_time` and at least 2 active teams; `first_play_date`
+        must fall on `play_day`, inside the session and not on a no-play night. Players
+        never see a draft.
+      parameters:
+      - description: division id (uuid)
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: request body
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/schedules.GenerateScheduleRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-schedules_DivisionScheduleResponse'
+        "400":
+          description: 400001 VALIDATION_FAILED (an input, or too many nights for
+            the session)
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "401":
+          description: 401001 SESSION_COOKIE_ABSENT | 401002 SESSION_INVALID
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "403":
+          description: 403001 CSRF_COOKIE_ABSENT | 403002 CSRF_TOKEN_MISMATCH | 403005
+            PERMISSION_DENIED
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "404":
+          description: 404001 NOT_FOUND
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "409":
+          description: 409001 CONFLICT (already published) | 409016 SCHEDULE_VERSION_STALE
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+      security:
+      - CSRFToken: []
+      summary: Generate a division's draft schedule
+      tags:
+      - schedules
+  /divisions/{id}/schedule/change-previews:
+    post:
+      consumes:
+      - application/json
+      description: 'Works out a rebuild, or a team leaving, joining or changing venue,
+        and saves nothing. Weeks are kept up to the last one that has a started match
+        or a date of today or earlier. `BYES` is refused when a week would have two,
+        `FILL_BYES` when a later week has none (409022): use `REBUILD`.'
+      parameters:
+      - description: division id (uuid)
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: request body
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/schedules.PreviewSeasonChangeRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-schedules_SeasonChangePreviewResponse'
+        "400":
+          description: 400001 VALIDATION_FAILED
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "401":
+          description: 401001 SESSION_COOKIE_ABSENT | 401002 SESSION_INVALID
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "403":
+          description: 403001 CSRF_COOKIE_ABSENT | 403002 CSRF_TOKEN_MISMATCH | 403005
+            PERMISSION_DENIED
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "404":
+          description: 404001 NOT_FOUND (division or schedule)
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "409":
+          description: 409001 CONFLICT (still a draft) | 409016 SCHEDULE_VERSION_STALE
+            | 409022 SCHEDULE_REBUILD_REQUIRED
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+      security:
+      - CSRFToken: []
+      summary: Preview a change to the season
+      tags:
+      - schedules
+  /divisions/{id}/schedule/changes:
+    get:
+      description: 'Newest first: who, when, what, why, and the warnings that were
+        overridden.'
+      parameters:
+      - description: division id (uuid)
+        in: path
+        name: id
+        required: true
+        type: string
+      - default: 10
+        description: page size, 1 to 200
+        in: query
+        name: limit
+        type: integer
+      - description: next_cursor of the previous page
+        in: query
+        name: cursor
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-array_schedules_ScheduleChangeResponse'
+        "400":
+          description: 400001 VALIDATION_FAILED
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "401":
+          description: 401001 SESSION_COOKIE_ABSENT | 401002 SESSION_INVALID
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "403":
+          description: 403005 PERMISSION_DENIED
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "404":
+          description: 404001 NOT_FOUND
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+      summary: List what changed in a published schedule
+      tags:
+      - schedules
+    post:
+      consumes:
+      - application/json
+      description: Send the previewed `change` with its `preview_hash`. It is worked
+        out again, and refused when the result differs, as when a night started meanwhile
+        (409019), or when a kept make-up falls on a team's new night (409021). A leaving
+        team becomes `INACTIVE`. The change is logged.
+      parameters:
+      - description: division id (uuid)
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: request body
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/schedules.ApplySeasonChangeRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-schedules_DivisionScheduleResponse'
+        "400":
+          description: 400001 VALIDATION_FAILED
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "401":
+          description: 401001 SESSION_COOKIE_ABSENT | 401002 SESSION_INVALID
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "403":
+          description: 403001 CSRF_COOKIE_ABSENT | 403002 CSRF_TOKEN_MISMATCH | 403005
+            PERMISSION_DENIED
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "404":
+          description: 404001 NOT_FOUND (division or schedule)
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "409":
+          description: 409001 CONFLICT (still a draft) | 409016 SCHEDULE_VERSION_STALE
+            | 409019 SCHEDULE_PREVIEW_STALE | 409021 SCHEDULE_TEAM_CLASH | 409022
+            SCHEDULE_REBUILD_REQUIRED
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+      security:
+      - CSRFToken: []
+      summary: Apply a previewed change to the season
+      tags:
+      - schedules
+  /divisions/{id}/schedule/matches:
+    post:
+      consumes:
+      - application/json
+      description: In a draft anything goes; the issues show what it breaks. In a
+        published schedule both teams must be free that week or on a bye, which the
+        match replaces, and the make-up rules apply when the date isn't the week's
+        night. A bye is refused when the week has one already.
+      parameters:
+      - description: division id (uuid)
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: request body
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/schedules.CreateMatchRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-schedules_DivisionScheduleResponse'
+        "400":
+          description: 400001 VALIDATION_FAILED
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "401":
+          description: 401001 SESSION_COOKIE_ABSENT | 401002 SESSION_INVALID
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "403":
+          description: 403001 CSRF_COOKIE_ABSENT | 403002 CSRF_TOKEN_MISMATCH | 403005
+            PERMISSION_DENIED
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "404":
+          description: 404001 NOT_FOUND (division or schedule)
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "409":
+          description: 409016 SCHEDULE_VERSION_STALE | 409020 SCHEDULE_REASON_REQUIRED
+            | 409021 SCHEDULE_TEAM_CLASH | 409022 SCHEDULE_REBUILD_REQUIRED
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+      security:
+      - CSRFToken: []
+      summary: Add a match or a bye
+      tags:
+      - schedules
+  /divisions/{id}/schedule/matches/{match_id}:
+    delete:
+      consumes:
+      - application/json
+      description: A published match needs a `reason`, and its teams show as `TEAM_MISSING`
+        until each has a match or a bye. A published bye can't be deleted; adding
+        a match replaces it.
+      parameters:
+      - description: division id (uuid)
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: team match id (uuid)
+        in: path
+        name: match_id
+        required: true
+        type: string
+      - description: request body
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/schedules.DeleteMatchRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-schedules_DivisionScheduleResponse'
+        "400":
+          description: 400001 VALIDATION_FAILED
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "401":
+          description: 401001 SESSION_COOKIE_ABSENT | 401002 SESSION_INVALID
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "403":
+          description: 403001 CSRF_COOKIE_ABSENT | 403002 CSRF_TOKEN_MISMATCH | 403005
+            PERMISSION_DENIED
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "404":
+          description: 404001 NOT_FOUND (division, schedule or match)
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "409":
+          description: 409016 SCHEDULE_VERSION_STALE | 409018 SCHEDULE_MATCH_LOCKED
+            | 409020 SCHEDULE_REASON_REQUIRED
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+      security:
+      - CSRFToken: []
+      summary: Delete a match
+      tags:
+      - schedules
+    patch:
+      consumes:
+      - application/json
+      description: Changes the date, time, venue or a team; `week_no` never changes.
+        A new home team brings its venue unless `venue_id` is sent. In a published
+        schedule only a `SCHEDULED` match can change, a new team swaps places with
+        the one it replaces, and a broken make-up rule needs a `reason`, which is
+        logged. Check first with `POST …/checks`.
+      parameters:
+      - description: division id (uuid)
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: team match id (uuid)
+        in: path
+        name: match_id
+        required: true
+        type: string
+      - description: request body
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/schedules.UpdateMatchRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-schedules_DivisionScheduleResponse'
+        "400":
+          description: 400001 VALIDATION_FAILED
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "401":
+          description: 401001 SESSION_COOKIE_ABSENT | 401002 SESSION_INVALID
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "403":
+          description: 403001 CSRF_COOKIE_ABSENT | 403002 CSRF_TOKEN_MISMATCH | 403005
+            PERMISSION_DENIED
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "404":
+          description: 404001 NOT_FOUND (division, schedule or match)
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "409":
+          description: 409016 SCHEDULE_VERSION_STALE | 409018 SCHEDULE_MATCH_LOCKED
+            | 409020 SCHEDULE_REASON_REQUIRED | 409021 SCHEDULE_TEAM_CLASH
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+      security:
+      - CSRFToken: []
+      summary: Change a match
+      tags:
+      - schedules
+  /divisions/{id}/schedule/matches/{match_id}/checks:
+    post:
+      consumes:
+      - application/json
+      description: Takes the body of `PATCH …/matches/{match_id}` and saves nothing.
+        `blocks` would refuse it; `warnings` need a reason. Both are empty for a draft.
+      parameters:
+      - description: division id (uuid)
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: team match id (uuid)
+        in: path
+        name: match_id
+        required: true
+        type: string
+      - description: request body
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/schedules.UpdateMatchRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-schedules_MatchChecksResponse'
+        "400":
+          description: 400001 VALIDATION_FAILED
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "401":
+          description: 401001 SESSION_COOKIE_ABSENT | 401002 SESSION_INVALID
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "403":
+          description: 403001 CSRF_COOKIE_ABSENT | 403002 CSRF_TOKEN_MISMATCH | 403005
+            PERMISSION_DENIED
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "404":
+          description: 404001 NOT_FOUND (division, schedule or match)
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "409":
+          description: 409016 SCHEDULE_VERSION_STALE | 409018 SCHEDULE_MATCH_LOCKED
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+      security:
+      - CSRFToken: []
+      summary: Check a change to a match
+      tags:
+      - schedules
+  /divisions/{id}/schedule/publish:
+    put:
+      consumes:
+      - application/json
+      description: Checks the draft again, then turns its matches and byes into the
+        season in one transaction. Refused while a blocking issue exists; warnings
+        don't stop it. A published schedule can't go back to a draft.
+      parameters:
+      - description: division id (uuid)
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: request body
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/schedules.PublishScheduleRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-schedules_DivisionScheduleResponse'
+        "400":
+          description: 400001 VALIDATION_FAILED
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "401":
+          description: 401001 SESSION_COOKIE_ABSENT | 401002 SESSION_INVALID
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "403":
+          description: 403001 CSRF_COOKIE_ABSENT | 403002 CSRF_TOKEN_MISMATCH | 403005
+            PERMISSION_DENIED
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "404":
+          description: 404001 NOT_FOUND
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "409":
+          description: 409001 CONFLICT (already published) | 409016 SCHEDULE_VERSION_STALE
+            | 409017 SCHEDULE_HAS_ISSUES
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+      security:
+      - CSRFToken: []
+      summary: Publish a division's schedule
+      tags:
+      - schedules
+  /divisions/{id}/team-matches:
+    get:
+      description: 'The whole season: weeks, no-play nights, matches and byes. `is_published`
+        false has empty lists. `current_week_no` is the first week dated today or
+        later, else the last. A match moved to another date stays in its week. Points
+        are null until the result is published.'
+      parameters:
+      - description: division id (uuid)
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-schedules_DivisionSeasonResponse'
+        "400":
+          description: 400001 VALIDATION_FAILED
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "401":
+          description: 401001 SESSION_COOKIE_ABSENT | 401002 SESSION_INVALID
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "403":
+          description: 403005 PERMISSION_DENIED
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "404":
+          description: 404001 NOT_FOUND
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+      summary: Get a division's published season
+      tags:
+      - schedules
   /divisions/permanent:
     delete:
       consumes:
       - application/json
       description: 'Best effort, in one transaction: every soft-deleted division in
-        `ids` with no live team, fixture or player stats is removed, with its deleted
-        teams, their rosters and roster log. Match results are never removed. A division
-        that cannot be deleted is listed in `failed` (404001 missing, 409001 not soft-deleted
-        yet, still has teams, or has matches or stats); the others are still deleted.
-        Always 200 once the request itself is valid. 1-100 ids; repeats are ignored.
-        Cannot be undone.'
+        `ids` with no live team, published fixture or player stats is removed, with
+        its schedule and drafts, its deleted teams, their rosters and roster log.
+        Match results are never removed. A division that cannot be deleted is listed
+        in `failed` (404001 missing, 409001 not soft-deleted yet, still has teams,
+        or has matches or stats); the others are still deleted. Always 200 once the
+        request itself is valid. 1-100 ids; repeats are ignored. Cannot be undone.'
       parameters:
       - description: soft-deleted divisions to remove
         in: body
@@ -2298,6 +3950,30 @@ paths:
       summary: Current user
       tags:
       - auth
+  /me/schedule:
+    get:
+      description: The caller's teams in the active session, their next match (today
+        or later; one in progress first) and what each team does within 7 days from
+        today. `session` is null when none is active; `teams` is empty when the account
+        has no player or team.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-schedules_PlayerScheduleResponse'
+        "401":
+          description: 401001 SESSION_COOKIE_ABSENT | 401002 SESSION_INVALID
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "403":
+          description: 403005 PERMISSION_DENIED
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+      summary: Get my schedule
+      tags:
+      - schedules
   /permissions:
     get:
       description: 'The catalog is a fixed vocabulary, returned whole. It is read-only
@@ -3063,6 +4739,125 @@ paths:
       summary: Update a league session
       tags:
       - sessions
+  /sessions/{id}/no-play-dates:
+    get:
+      description: The nights the whole session is closed, by date.
+      parameters:
+      - description: session id (uuid)
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-array_schedules_SessionNoPlayDateResponse'
+        "400":
+          description: 400001 VALIDATION_FAILED
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "401":
+          description: 401001 SESSION_COOKIE_ABSENT | 401002 SESSION_INVALID
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "403":
+          description: 403005 PERMISSION_DENIED
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "404":
+          description: 404001 NOT_FOUND
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+      summary: List a session's no-play dates
+      tags:
+      - schedules
+    put:
+      consumes:
+      - application/json
+      description: 'Sends the whole list, at most 100 dates inside the session, each
+        with a reason of up to 100 characters. No schedule moves: a draft must be
+        regenerated and a published schedule rebuilt. `affected_divisions` are those
+        that play on a date just added or removed.'
+      parameters:
+      - description: session id (uuid)
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: request body
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/schedules.ReplaceSessionNoPlayDatesRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-schedules_ReplaceSessionNoPlayDatesResponse'
+        "400":
+          description: 400001 VALIDATION_FAILED
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "401":
+          description: 401001 SESSION_COOKIE_ABSENT | 401002 SESSION_INVALID
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "403":
+          description: 403001 CSRF_COOKIE_ABSENT | 403002 CSRF_TOKEN_MISMATCH | 403005
+            PERMISSION_DENIED
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "404":
+          description: 404001 NOT_FOUND
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+      security:
+      - CSRFToken: []
+      summary: Replace a session's no-play dates
+      tags:
+      - schedules
+  /sessions/{id}/schedules:
+    get:
+      description: 'Every division of the session by name, with its schedule state
+        and how many blocking issues and warnings it has. `NONE`: not scheduled yet.'
+      parameters:
+      - description: session id (uuid)
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-array_schedules_SessionScheduleResponse'
+        "400":
+          description: 400001 VALIDATION_FAILED
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "401":
+          description: 401001 SESSION_COOKIE_ABSENT | 401002 SESSION_INVALID
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "403":
+          description: 403005 PERMISSION_DENIED
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "404":
+          description: 404001 NOT_FOUND
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+      summary: List a session's schedules
+      tags:
+      - schedules
   /sessions/{id}/weeks:
     get:
       description: One row per week that has team matches, ordered by week number.
@@ -3193,7 +4988,8 @@ paths:
         sent. The play day moves from `SCHEDULED` to `IN_PROGRESS`. It is saved once:
         the phone may flip as often as it likes, then sends the final choice. A second
         save gets 409. Only a player on either team''s active roster, or an admin,
-        may save it.'
+        may save it, and only an admin before the match''s date in the league''s time
+        zone.'
       parameters:
       - description: team match id (uuid)
         in: path
@@ -3232,7 +5028,7 @@ paths:
             $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
         "409":
           description: 409001 CONFLICT (already saved, or the play day is no longer
-            SCHEDULED)
+            SCHEDULED) | 409024 TEAM_MATCH_TOO_EARLY
           schema:
             $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
       security:
@@ -4137,11 +5933,12 @@ paths:
     delete:
       consumes:
       - application/json
-      description: 'Best effort, in one statement: every live team in `ids` is soft-deleted
+      description: 'Best effort, in one transaction: every live team in `ids` is soft-deleted
         and its active roster closed, as DELETE /teams/{id} does. A team that cannot
         be deleted is listed in `failed` with the code and message the single delete
-        returns (404001 missing or already deleted); the others are still deleted.
-        Always 200 once the request itself is valid. 1-100 ids; repeats are ignored.'
+        returns (404001 missing or already deleted, 409023 in a published schedule);
+        the others are still deleted. Always 200 once the request itself is valid.
+        1-100 ids; repeats are ignored.'
       parameters:
       - description: teams to soft-delete
         in: body
@@ -4629,6 +6426,10 @@ paths:
           description: 404001 NOT_FOUND
           schema:
             $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "409":
+          description: 409023 SCHEDULE_IS_PUBLISHED
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
       security:
       - CSRFToken: []
       summary: Delete a team
@@ -4692,7 +6493,8 @@ paths:
           schema:
             $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
         "409":
-          description: 409001 CONFLICT (team_code taken)
+          description: 409001 CONFLICT (team_code taken) | 409023 SCHEDULE_IS_PUBLISHED
+            (venue_id)
           schema:
             $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
       security:
@@ -4800,6 +6602,54 @@ paths:
           schema:
             $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
       summary: List venues
+      tags:
+      - venues
+  /venues/{id}:
+    patch:
+      consumes:
+      - application/json
+      description: Sets `matches_per_night`, the most team matches the venue takes
+        on one night over every division; null for no limit. Schedules above it get
+        a `VENUE_OVER_CAPACITY` warning and nothing else changes.
+      parameters:
+      - description: venue id (uuid)
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: request body
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/venues.UpdateVenueRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-venues_VenueResponse'
+        "400":
+          description: 400001 VALIDATION_FAILED
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "401":
+          description: 401001 SESSION_COOKIE_ABSENT | 401002 SESSION_INVALID
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "403":
+          description: 403001 CSRF_COOKIE_ABSENT | 403002 CSRF_TOKEN_MISMATCH | 403005
+            PERMISSION_DENIED
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+        "404":
+          description: 404001 NOT_FOUND
+          schema:
+            $ref: '#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse'
+      security:
+      - CSRFToken: []
+      summary: Update a venue
       tags:
       - venues
 securityDefinitions:

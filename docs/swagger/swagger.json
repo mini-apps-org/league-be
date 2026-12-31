@@ -155,7 +155,7 @@
                         "CSRFToken": []
                     }
                 ],
-                "description": "A division belongs to one session for good and starts `DRAFT`. `name` is unique within the session. `start_time` is league-local `HH:MM` and needs `play_day`; null `max_teams` sets no limit.",
+                "description": "A division belongs to one session for good and starts `DRAFT`. `name` is unique within the session. `start_time` is league-local `HH:MM` and needs `play_day`; null `max_teams` sets no limit. `bye_points` starts at 8 (8-ball), 60 (9-ball) or null (10-ball).",
                 "consumes": [
                     "application/json"
                 ],
@@ -267,7 +267,7 @@
                         "CSRFToken": []
                     }
                 ],
-                "description": "Best effort, in one transaction: every soft-deleted division in `ids` with no live team, fixture or player stats is removed, with its deleted teams, their rosters and roster log. Match results are never removed. A division that cannot be deleted is listed in `failed` (404001 missing, 409001 not soft-deleted yet, still has teams, or has matches or stats); the others are still deleted. Always 200 once the request itself is valid. 1-100 ids; repeats are ignored. Cannot be undone.",
+                "description": "Best effort, in one transaction: every soft-deleted division in `ids` with no live team, published fixture or player stats is removed, with its schedule and drafts, its deleted teams, their rosters and roster log. Match results are never removed. A division that cannot be deleted is listed in `failed` (404001 missing, 409001 not soft-deleted yet, still has teams, or has matches or stats); the others are still deleted. Always 200 once the request itself is valid. 1-100 ids; repeats are ignored. Cannot be undone.",
                 "consumes": [
                     "application/json"
                 ],
@@ -380,7 +380,7 @@
                         "CSRFToken": []
                     }
                 ],
-                "description": "Partial update: an absent field is left unchanged; `start_time` and `max_teams` accept null to clear. A new `play_day` takes effect from the next generated fixture. Refused when `max_teams` drops below `team_count`, when `format` changes after fixtures exist (400001), or when some of the division's players already play the new night in another division of the session (409001). Status changes are free between the four values.",
+                "description": "Partial update: an absent field is left unchanged; `start_time`, `max_teams` and `bye_points` accept null to clear; a new `format` resets `bye_points` unless it is sent too. `play_day` and `start_time` are fixed while the schedule is published (409023). A new `play_day` takes effect from the next generated fixture. Refused when `max_teams` drops below `team_count`, when `format` changes after fixtures exist (400001), or when some of the division's players already play the new night in another division of the session (409001). Status changes are free between the four values.",
                 "consumes": [
                     "application/json"
                 ],
@@ -435,7 +435,989 @@
                         }
                     },
                     "409": {
-                        "description": "409001 CONFLICT (name taken in the session, or a same-night clash)",
+                        "description": "409001 CONFLICT (name taken in the session, or a same-night clash) | 409023 SCHEDULE_IS_PUBLISHED",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/divisions/{id}/no-play-dates": {
+            "get": {
+                "description": "The session's dates on the division's `play_day`, merged with the division's own entries. `is_play_allowed` true: the division plays although the session is closed.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "schedules"
+                ],
+                "summary": "List a division's no-play dates",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "division id (uuid)",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-array_schedules_DivisionNoPlayDateResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "400001 VALIDATION_FAILED",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "401001 SESSION_COOKIE_ABSENT | 401002 SESSION_INVALID",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "403005 PERMISSION_DENIED",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "404001 NOT_FOUND",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    }
+                }
+            },
+            "put": {
+                "security": [
+                    {
+                        "CSRFToken": []
+                    }
+                ],
+                "description": "Sends the division's own entries, not the session's dates: an extra closed night (with a reason), or a session date it plays on (`is_play_allowed` true). Answers the merged list. No schedule moves.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "schedules"
+                ],
+                "summary": "Replace a division's own no-play dates",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "division id (uuid)",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "request body",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/schedules.ReplaceDivisionNoPlayDatesRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-array_schedules_DivisionNoPlayDateResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "400001 VALIDATION_FAILED",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "401001 SESSION_COOKIE_ABSENT | 401002 SESSION_INVALID",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "403001 CSRF_COOKIE_ABSENT | 403002 CSRF_TOKEN_MISMATCH | 403005 PERMISSION_DENIED",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "404001 NOT_FOUND",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/divisions/{id}/schedule": {
+            "get": {
+                "description": "For admins: drafts included. `issues` are worked out on every read, blocking ones first; a `BLOCKING` one stops publishing. A division that is not scheduled answers state `NONE` with empty lists. Send `version` back with the next write.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "schedules"
+                ],
+                "summary": "Get a division's schedule",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "division id (uuid)",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-schedules_DivisionScheduleResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "400001 VALIDATION_FAILED",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "401001 SESSION_COOKIE_ABSENT | 401002 SESSION_INVALID",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "403005 PERMISSION_DENIED",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "404001 NOT_FOUND",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    }
+                }
+            },
+            "put": {
+                "security": [
+                    {
+                        "CSRFToken": []
+                    }
+                ],
+                "description": "Replaces the whole draft, manual edits included. `version` is null for a first draft and required after that. The same inputs and `seed` give the same schedule; send another `seed` to try another. Needs the division's `play_day` and `start_time` and at least 2 active teams; `first_play_date` must fall on `play_day`, inside the session and not on a no-play night. Players never see a draft.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "schedules"
+                ],
+                "summary": "Generate a division's draft schedule",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "division id (uuid)",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "request body",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/schedules.GenerateScheduleRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-schedules_DivisionScheduleResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "400001 VALIDATION_FAILED (an input, or too many nights for the session)",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "401001 SESSION_COOKIE_ABSENT | 401002 SESSION_INVALID",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "403001 CSRF_COOKIE_ABSENT | 403002 CSRF_TOKEN_MISMATCH | 403005 PERMISSION_DENIED",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "404001 NOT_FOUND",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "409001 CONFLICT (already published) | 409016 SCHEDULE_VERSION_STALE",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "CSRFToken": []
+                    }
+                ],
+                "description": "Removes the draft's matches and byes: the division is not scheduled any more. A published schedule can't be removed.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "schedules"
+                ],
+                "summary": "Discard a division's draft schedule",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "division id (uuid)",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "version of the draft",
+                        "name": "version",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "deleted"
+                    },
+                    "400": {
+                        "description": "400001 VALIDATION_FAILED",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "401001 SESSION_COOKIE_ABSENT | 401002 SESSION_INVALID",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "403001 CSRF_COOKIE_ABSENT | 403002 CSRF_TOKEN_MISMATCH | 403005 PERMISSION_DENIED",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "404001 NOT_FOUND",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "409001 CONFLICT (already published) | 409016 SCHEDULE_VERSION_STALE",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/divisions/{id}/schedule/change-previews": {
+            "post": {
+                "security": [
+                    {
+                        "CSRFToken": []
+                    }
+                ],
+                "description": "Works out a rebuild, or a team leaving, joining or changing venue, and saves nothing. Weeks are kept up to the last one that has a started match or a date of today or earlier. `BYES` is refused when a week would have two, `FILL_BYES` when a later week has none (409022): use `REBUILD`.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "schedules"
+                ],
+                "summary": "Preview a change to the season",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "division id (uuid)",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "request body",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/schedules.PreviewSeasonChangeRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-schedules_SeasonChangePreviewResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "400001 VALIDATION_FAILED",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "401001 SESSION_COOKIE_ABSENT | 401002 SESSION_INVALID",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "403001 CSRF_COOKIE_ABSENT | 403002 CSRF_TOKEN_MISMATCH | 403005 PERMISSION_DENIED",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "404001 NOT_FOUND (division or schedule)",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "409001 CONFLICT (still a draft) | 409016 SCHEDULE_VERSION_STALE | 409022 SCHEDULE_REBUILD_REQUIRED",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/divisions/{id}/schedule/changes": {
+            "get": {
+                "description": "Newest first: who, when, what, why, and the warnings that were overridden.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "schedules"
+                ],
+                "summary": "List what changed in a published schedule",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "division id (uuid)",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "default": 10,
+                        "description": "page size, 1 to 200",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "next_cursor of the previous page",
+                        "name": "cursor",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-array_schedules_ScheduleChangeResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "400001 VALIDATION_FAILED",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "401001 SESSION_COOKIE_ABSENT | 401002 SESSION_INVALID",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "403005 PERMISSION_DENIED",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "404001 NOT_FOUND",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "CSRFToken": []
+                    }
+                ],
+                "description": "Send the previewed `change` with its `preview_hash`. It is worked out again, and refused when the result differs, as when a night started meanwhile (409019), or when a kept make-up falls on a team's new night (409021). A leaving team becomes `INACTIVE`. The change is logged.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "schedules"
+                ],
+                "summary": "Apply a previewed change to the season",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "division id (uuid)",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "request body",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/schedules.ApplySeasonChangeRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-schedules_DivisionScheduleResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "400001 VALIDATION_FAILED",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "401001 SESSION_COOKIE_ABSENT | 401002 SESSION_INVALID",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "403001 CSRF_COOKIE_ABSENT | 403002 CSRF_TOKEN_MISMATCH | 403005 PERMISSION_DENIED",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "404001 NOT_FOUND (division or schedule)",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "409001 CONFLICT (still a draft) | 409016 SCHEDULE_VERSION_STALE | 409019 SCHEDULE_PREVIEW_STALE | 409021 SCHEDULE_TEAM_CLASH | 409022 SCHEDULE_REBUILD_REQUIRED",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/divisions/{id}/schedule/matches": {
+            "post": {
+                "security": [
+                    {
+                        "CSRFToken": []
+                    }
+                ],
+                "description": "In a draft anything goes; the issues show what it breaks. In a published schedule both teams must be free that week or on a bye, which the match replaces, and the make-up rules apply when the date isn't the week's night. A bye is refused when the week has one already.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "schedules"
+                ],
+                "summary": "Add a match or a bye",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "division id (uuid)",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "request body",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/schedules.CreateMatchRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-schedules_DivisionScheduleResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "400001 VALIDATION_FAILED",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "401001 SESSION_COOKIE_ABSENT | 401002 SESSION_INVALID",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "403001 CSRF_COOKIE_ABSENT | 403002 CSRF_TOKEN_MISMATCH | 403005 PERMISSION_DENIED",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "404001 NOT_FOUND (division or schedule)",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "409016 SCHEDULE_VERSION_STALE | 409020 SCHEDULE_REASON_REQUIRED | 409021 SCHEDULE_TEAM_CLASH | 409022 SCHEDULE_REBUILD_REQUIRED",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/divisions/{id}/schedule/matches/{match_id}": {
+            "delete": {
+                "security": [
+                    {
+                        "CSRFToken": []
+                    }
+                ],
+                "description": "A published match needs a `reason`, and its teams show as `TEAM_MISSING` until each has a match or a bye. A published bye can't be deleted; adding a match replaces it.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "schedules"
+                ],
+                "summary": "Delete a match",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "division id (uuid)",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "team match id (uuid)",
+                        "name": "match_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "request body",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/schedules.DeleteMatchRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-schedules_DivisionScheduleResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "400001 VALIDATION_FAILED",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "401001 SESSION_COOKIE_ABSENT | 401002 SESSION_INVALID",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "403001 CSRF_COOKIE_ABSENT | 403002 CSRF_TOKEN_MISMATCH | 403005 PERMISSION_DENIED",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "404001 NOT_FOUND (division, schedule or match)",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "409016 SCHEDULE_VERSION_STALE | 409018 SCHEDULE_MATCH_LOCKED | 409020 SCHEDULE_REASON_REQUIRED",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    }
+                }
+            },
+            "patch": {
+                "security": [
+                    {
+                        "CSRFToken": []
+                    }
+                ],
+                "description": "Changes the date, time, venue or a team; `week_no` never changes. A new home team brings its venue unless `venue_id` is sent. In a published schedule only a `SCHEDULED` match can change, a new team swaps places with the one it replaces, and a broken make-up rule needs a `reason`, which is logged. Check first with `POST …/checks`.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "schedules"
+                ],
+                "summary": "Change a match",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "division id (uuid)",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "team match id (uuid)",
+                        "name": "match_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "request body",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/schedules.UpdateMatchRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-schedules_DivisionScheduleResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "400001 VALIDATION_FAILED",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "401001 SESSION_COOKIE_ABSENT | 401002 SESSION_INVALID",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "403001 CSRF_COOKIE_ABSENT | 403002 CSRF_TOKEN_MISMATCH | 403005 PERMISSION_DENIED",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "404001 NOT_FOUND (division, schedule or match)",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "409016 SCHEDULE_VERSION_STALE | 409018 SCHEDULE_MATCH_LOCKED | 409020 SCHEDULE_REASON_REQUIRED | 409021 SCHEDULE_TEAM_CLASH",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/divisions/{id}/schedule/matches/{match_id}/checks": {
+            "post": {
+                "security": [
+                    {
+                        "CSRFToken": []
+                    }
+                ],
+                "description": "Takes the body of `PATCH …/matches/{match_id}` and saves nothing. `blocks` would refuse it; `warnings` need a reason. Both are empty for a draft.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "schedules"
+                ],
+                "summary": "Check a change to a match",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "division id (uuid)",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "team match id (uuid)",
+                        "name": "match_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "request body",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/schedules.UpdateMatchRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-schedules_MatchChecksResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "400001 VALIDATION_FAILED",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "401001 SESSION_COOKIE_ABSENT | 401002 SESSION_INVALID",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "403001 CSRF_COOKIE_ABSENT | 403002 CSRF_TOKEN_MISMATCH | 403005 PERMISSION_DENIED",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "404001 NOT_FOUND (division, schedule or match)",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "409016 SCHEDULE_VERSION_STALE | 409018 SCHEDULE_MATCH_LOCKED",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/divisions/{id}/schedule/publish": {
+            "put": {
+                "security": [
+                    {
+                        "CSRFToken": []
+                    }
+                ],
+                "description": "Checks the draft again, then turns its matches and byes into the season in one transaction. Refused while a blocking issue exists; warnings don't stop it. A published schedule can't go back to a draft.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "schedules"
+                ],
+                "summary": "Publish a division's schedule",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "division id (uuid)",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "request body",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/schedules.PublishScheduleRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-schedules_DivisionScheduleResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "400001 VALIDATION_FAILED",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "401001 SESSION_COOKIE_ABSENT | 401002 SESSION_INVALID",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "403001 CSRF_COOKIE_ABSENT | 403002 CSRF_TOKEN_MISMATCH | 403005 PERMISSION_DENIED",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "404001 NOT_FOUND",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "409001 CONFLICT (already published) | 409016 SCHEDULE_VERSION_STALE | 409017 SCHEDULE_HAS_ISSUES",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/divisions/{id}/team-matches": {
+            "get": {
+                "description": "The whole season: weeks, no-play nights, matches and byes. `is_published` false has empty lists. `current_week_no` is the first week dated today or later, else the last. A match moved to another date stays in its week. Points are null until the result is published.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "schedules"
+                ],
+                "summary": "Get a division's published season",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "division id (uuid)",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-schedules_DivisionSeasonResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "400001 VALIDATION_FAILED",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "401001 SESSION_COOKIE_ABSENT | 401002 SESSION_INVALID",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "403005 PERMISSION_DENIED",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "404001 NOT_FOUND",
                         "schema": {
                             "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
                         }
@@ -480,6 +1462,38 @@
                     },
                     "401": {
                         "description": "401001 SESSION_COOKIE_ABSENT | 401002 SESSION_INVALID | 401003 USER_NOT_IN_CONTEXT",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/me/schedule": {
+            "get": {
+                "description": "The caller's teams in the active session, their next match (today or later; one in progress first) and what each team does within 7 days from today. `session` is null when none is active; `teams` is empty when the account has no player or team.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "schedules"
+                ],
+                "summary": "Get my schedule",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-schedules_PlayerScheduleResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "401001 SESSION_COOKIE_ABSENT | 401002 SESSION_INVALID",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "403005 PERMISSION_DENIED",
                         "schema": {
                             "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
                         }
@@ -1651,6 +2665,180 @@
                 }
             }
         },
+        "/sessions/{id}/no-play-dates": {
+            "get": {
+                "description": "The nights the whole session is closed, by date.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "schedules"
+                ],
+                "summary": "List a session's no-play dates",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "session id (uuid)",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-array_schedules_SessionNoPlayDateResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "400001 VALIDATION_FAILED",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "401001 SESSION_COOKIE_ABSENT | 401002 SESSION_INVALID",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "403005 PERMISSION_DENIED",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "404001 NOT_FOUND",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    }
+                }
+            },
+            "put": {
+                "security": [
+                    {
+                        "CSRFToken": []
+                    }
+                ],
+                "description": "Sends the whole list, at most 100 dates inside the session, each with a reason of up to 100 characters. No schedule moves: a draft must be regenerated and a published schedule rebuilt. `affected_divisions` are those that play on a date just added or removed.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "schedules"
+                ],
+                "summary": "Replace a session's no-play dates",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "session id (uuid)",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "request body",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/schedules.ReplaceSessionNoPlayDatesRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-schedules_ReplaceSessionNoPlayDatesResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "400001 VALIDATION_FAILED",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "401001 SESSION_COOKIE_ABSENT | 401002 SESSION_INVALID",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "403001 CSRF_COOKIE_ABSENT | 403002 CSRF_TOKEN_MISMATCH | 403005 PERMISSION_DENIED",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "404001 NOT_FOUND",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/sessions/{id}/schedules": {
+            "get": {
+                "description": "Every division of the session by name, with its schedule state and how many blocking issues and warnings it has. `NONE`: not scheduled yet.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "schedules"
+                ],
+                "summary": "List a session's schedules",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "session id (uuid)",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-array_schedules_SessionScheduleResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "400001 VALIDATION_FAILED",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "401001 SESSION_COOKIE_ABSENT | 401002 SESSION_INVALID",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "403005 PERMISSION_DENIED",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "404001 NOT_FOUND",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/sessions/{id}/weeks": {
             "get": {
                 "description": "One row per week that has team matches, ordered by week number. An existing session with no matches returns an empty list.",
@@ -1764,7 +2952,7 @@
                         "CSRFToken": []
                     }
                 ],
-                "description": "Saves which side puts up first in Match 1, chosen by the coin flip on the phone; Matches 2 to 5 alternate. The coin result itself is not sent. The play day moves from `SCHEDULED` to `IN_PROGRESS`. It is saved once: the phone may flip as often as it likes, then sends the final choice. A second save gets 409. Only a player on either team's active roster, or an admin, may save it.",
+                "description": "Saves which side puts up first in Match 1, chosen by the coin flip on the phone; Matches 2 to 5 alternate. The coin result itself is not sent. The play day moves from `SCHEDULED` to `IN_PROGRESS`. It is saved once: the phone may flip as often as it likes, then sends the final choice. A second save gets 409. Only a player on either team's active roster, or an admin, may save it, and only an admin before the match's date in the league's time zone.",
                 "consumes": [
                     "application/json"
                 ],
@@ -1825,7 +3013,7 @@
                         }
                     },
                     "409": {
-                        "description": "409001 CONFLICT (already saved, or the play day is no longer SCHEDULED)",
+                        "description": "409001 CONFLICT (already saved, or the play day is no longer SCHEDULED) | 409024 TEAM_MATCH_TOO_EARLY",
                         "schema": {
                             "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
                         }
@@ -3148,7 +4336,7 @@
                         "CSRFToken": []
                     }
                 ],
-                "description": "Best effort, in one statement: every live team in `ids` is soft-deleted and its active roster closed, as DELETE /teams/{id} does. A team that cannot be deleted is listed in `failed` with the code and message the single delete returns (404001 missing or already deleted); the others are still deleted. Always 200 once the request itself is valid. 1-100 ids; repeats are ignored.",
+                "description": "Best effort, in one transaction: every live team in `ids` is soft-deleted and its active roster closed, as DELETE /teams/{id} does. A team that cannot be deleted is listed in `failed` with the code and message the single delete returns (404001 missing or already deleted, 409023 in a published schedule); the others are still deleted. Always 200 once the request itself is valid. 1-100 ids; repeats are ignored.",
                 "consumes": [
                     "application/json"
                 ],
@@ -3799,6 +4987,12 @@
                         "schema": {
                             "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
                         }
+                    },
+                    "409": {
+                        "description": "409023 SCHEDULE_IS_PUBLISHED",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
                     }
                 }
             },
@@ -3857,7 +5051,7 @@
                         }
                     },
                     "409": {
-                        "description": "409001 CONFLICT (team_code taken)",
+                        "description": "409001 CONFLICT (team_code taken) | 409023 SCHEDULE_IS_PUBLISHED (venue_id)",
                         "schema": {
                             "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
                         }
@@ -3953,6 +5147,76 @@
                     },
                     "403": {
                         "description": "403005 PERMISSION_DENIED",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/venues/{id}": {
+            "patch": {
+                "security": [
+                    {
+                        "CSRFToken": []
+                    }
+                ],
+                "description": "Sets `matches_per_night`, the most team matches the venue takes on one night over every division; null for no limit. Schedules above it get a `VENUE_OVER_CAPACITY` warning and nothing else changes.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "venues"
+                ],
+                "summary": "Update a venue",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "venue id (uuid)",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "request body",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/venues.UpdateVenueRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-venues_VenueResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "400001 VALIDATION_FAILED",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "401001 SESSION_COOKIE_ABSENT | 401002 SESSION_INVALID",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "403001 CSRF_COOKIE_ABSENT | 403002 CSRF_TOKEN_MISMATCH | 403005 PERMISSION_DENIED",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "404001 NOT_FOUND",
                         "schema": {
                             "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.ErrorResponse"
                         }
@@ -4111,6 +5375,11 @@
         "divisions.DivisionResponse": {
             "type": "object",
             "properties": {
+                "bye_points": {
+                    "description": "what a team gets for a bye; null: not decided",
+                    "type": "integer",
+                    "example": 8
+                },
                 "created_at": {
                     "type": "string"
                 },
@@ -4186,6 +5455,10 @@
         "divisions.UpdateDivisionRequest": {
             "type": "object",
             "properties": {
+                "bye_points": {
+                    "type": "integer",
+                    "example": 8
+                },
                 "format": {
                     "type": "string",
                     "enum": [
@@ -4280,6 +5553,15 @@
                 409013,
                 409014,
                 409015,
+                409016,
+                409017,
+                409018,
+                409019,
+                409020,
+                409021,
+                409022,
+                409023,
+                409024,
                 500001
             ],
             "x-enum-varnames": [
@@ -4305,6 +5587,15 @@
                 "CodeForfeitNotAllowed",
                 "CodePlayerMatchHasResult",
                 "CodeReplayNotAgreed",
+                "CodeScheduleVersionStale",
+                "CodeScheduleHasIssues",
+                "CodeScheduleMatchLocked",
+                "CodeSchedulePreviewStale",
+                "CodeScheduleReasonRequired",
+                "CodeScheduleTeamClash",
+                "CodeScheduleRebuildRequired",
+                "CodeScheduleIsPublished",
+                "CodeTeamMatchTooEarly",
                 "CodeInternal"
             ]
         },
@@ -4420,6 +5711,82 @@
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/roles.RoleResponse"
+                    }
+                },
+                "metadata": {
+                    "description": "lists only; nil for a single item",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.Metadata"
+                        }
+                    ]
+                }
+            }
+        },
+        "github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-array_schedules_DivisionNoPlayDateResponse": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/schedules.DivisionNoPlayDateResponse"
+                    }
+                },
+                "metadata": {
+                    "description": "lists only; nil for a single item",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.Metadata"
+                        }
+                    ]
+                }
+            }
+        },
+        "github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-array_schedules_ScheduleChangeResponse": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/schedules.ScheduleChangeResponse"
+                    }
+                },
+                "metadata": {
+                    "description": "lists only; nil for a single item",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.Metadata"
+                        }
+                    ]
+                }
+            }
+        },
+        "github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-array_schedules_SessionNoPlayDateResponse": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/schedules.SessionNoPlayDateResponse"
+                    }
+                },
+                "metadata": {
+                    "description": "lists only; nil for a single item",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.Metadata"
+                        }
+                    ]
+                }
+            }
+        },
+        "github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-array_schedules_SessionScheduleResponse": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/schedules.SessionScheduleResponse"
                     }
                 },
                 "metadata": {
@@ -4802,6 +6169,102 @@
                 }
             }
         },
+        "github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-schedules_DivisionScheduleResponse": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "$ref": "#/definitions/schedules.DivisionScheduleResponse"
+                },
+                "metadata": {
+                    "description": "lists only; nil for a single item",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.Metadata"
+                        }
+                    ]
+                }
+            }
+        },
+        "github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-schedules_DivisionSeasonResponse": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "$ref": "#/definitions/schedules.DivisionSeasonResponse"
+                },
+                "metadata": {
+                    "description": "lists only; nil for a single item",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.Metadata"
+                        }
+                    ]
+                }
+            }
+        },
+        "github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-schedules_MatchChecksResponse": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "$ref": "#/definitions/schedules.MatchChecksResponse"
+                },
+                "metadata": {
+                    "description": "lists only; nil for a single item",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.Metadata"
+                        }
+                    ]
+                }
+            }
+        },
+        "github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-schedules_PlayerScheduleResponse": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "$ref": "#/definitions/schedules.PlayerScheduleResponse"
+                },
+                "metadata": {
+                    "description": "lists only; nil for a single item",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.Metadata"
+                        }
+                    ]
+                }
+            }
+        },
+        "github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-schedules_ReplaceSessionNoPlayDatesResponse": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "$ref": "#/definitions/schedules.ReplaceSessionNoPlayDatesResponse"
+                },
+                "metadata": {
+                    "description": "lists only; nil for a single item",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.Metadata"
+                        }
+                    ]
+                }
+            }
+        },
+        "github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-schedules_SeasonChangePreviewResponse": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "$ref": "#/definitions/schedules.SeasonChangePreviewResponse"
+                },
+                "metadata": {
+                    "description": "lists only; nil for a single item",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.Metadata"
+                        }
+                    ]
+                }
+            }
+        },
         "github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-sessions_BulkDeleteSessionsResponse": {
             "type": "object",
             "properties": {
@@ -4887,6 +6350,22 @@
             "properties": {
                 "data": {
                     "$ref": "#/definitions/teams.TeamResponse"
+                },
+                "metadata": {
+                    "description": "lists only; nil for a single item",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_nguyentanvinh_league-be_internal_platform_handler.Metadata"
+                        }
+                    ]
+                }
+            }
+        },
+        "github_com_nguyentanvinh_league-be_internal_platform_handler.SuccessResponse-venues_VenueResponse": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "$ref": "#/definitions/venues.VenueResponse"
                 },
                 "metadata": {
                     "description": "lists only; nil for a single item",
@@ -6239,6 +7718,1140 @@
                 }
             }
         },
+        "schedules.ActiveSessionResponse": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "string",
+                    "format": "uuid"
+                },
+                "name": {
+                    "type": "string",
+                    "example": "Spring 2027"
+                },
+                "timezone": {
+                    "type": "string",
+                    "example": "Asia/Ho_Chi_Minh"
+                }
+            }
+        },
+        "schedules.AdminMatchResponse": {
+            "type": "object",
+            "properties": {
+                "away_team": {
+                    "$ref": "#/definitions/schedules.ScheduleTeamResponse"
+                },
+                "home_team": {
+                    "$ref": "#/definitions/schedules.ScheduleTeamResponse"
+                },
+                "id": {
+                    "type": "string",
+                    "format": "uuid"
+                },
+                "is_locked": {
+                    "description": "the night has started: no more changes",
+                    "type": "boolean"
+                },
+                "is_makeup": {
+                    "description": "moved to another date after publishing",
+                    "type": "boolean"
+                },
+                "original_scheduled_at": {
+                    "type": "string"
+                },
+                "scheduled_at": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string",
+                    "enum": [
+                        "DRAFT",
+                        "SCHEDULED",
+                        "IN_PROGRESS",
+                        "PENDING_VERIFICATION",
+                        "PUBLISHED"
+                    ],
+                    "example": "DRAFT"
+                },
+                "venue": {
+                    "$ref": "#/definitions/schedules.ScheduleVenueResponse"
+                },
+                "week_no": {
+                    "type": "integer",
+                    "example": 5
+                }
+            }
+        },
+        "schedules.AffectedDivisionResponse": {
+            "type": "object",
+            "properties": {
+                "division_id": {
+                    "type": "string",
+                    "format": "uuid"
+                },
+                "division_name": {
+                    "type": "string",
+                    "example": "415 · Tuesday 8-Ball"
+                },
+                "play_dates": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "example": [
+                        "2027-02-09"
+                    ]
+                },
+                "schedule_state": {
+                    "type": "string",
+                    "enum": [
+                        "NONE",
+                        "DRAFT",
+                        "PUBLISHED"
+                    ],
+                    "example": "PUBLISHED"
+                }
+            }
+        },
+        "schedules.ApplySeasonChangeRequest": {
+            "type": "object",
+            "properties": {
+                "change": {
+                    "description": "as previewed",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/schedules.SeasonChangeRequest"
+                        }
+                    ]
+                },
+                "preview_hash": {
+                    "description": "from the preview",
+                    "type": "string"
+                },
+                "reason": {
+                    "type": "string",
+                    "example": "Team withdrew"
+                },
+                "version": {
+                    "type": "integer",
+                    "example": 5
+                }
+            }
+        },
+        "schedules.ChangedRowResponse": {
+            "type": "object",
+            "properties": {
+                "after": {
+                    "$ref": "#/definitions/schedules.PreviewRowResponse"
+                },
+                "before": {
+                    "$ref": "#/definitions/schedules.PreviewRowResponse"
+                }
+            }
+        },
+        "schedules.ClashingPlayerResponse": {
+            "type": "object",
+            "properties": {
+                "full_name": {
+                    "type": "string",
+                    "example": "Le Minh Quan"
+                },
+                "id": {
+                    "type": "string",
+                    "format": "uuid"
+                }
+            }
+        },
+        "schedules.CreateMatchRequest": {
+            "type": "object",
+            "properties": {
+                "away_team_id": {
+                    "type": "string",
+                    "format": "uuid"
+                },
+                "captains_agreed": {
+                    "type": "boolean"
+                },
+                "home_team_id": {
+                    "type": "string",
+                    "format": "uuid"
+                },
+                "reason": {
+                    "type": "string",
+                    "example": "Make-up for the late team"
+                },
+                "scheduled_date": {
+                    "description": "the week's night when absent",
+                    "type": "string",
+                    "format": "date",
+                    "example": "2027-03-04"
+                },
+                "start_time": {
+                    "description": "the schedule's when absent",
+                    "type": "string",
+                    "example": "19:30"
+                },
+                "venue_id": {
+                    "description": "the home team's when absent",
+                    "type": "string",
+                    "format": "uuid"
+                },
+                "version": {
+                    "type": "integer",
+                    "example": 4
+                },
+                "week_no": {
+                    "type": "integer",
+                    "example": 5
+                }
+            }
+        },
+        "schedules.DeleteMatchRequest": {
+            "type": "object",
+            "properties": {
+                "reason": {
+                    "description": "required once published",
+                    "type": "string",
+                    "example": "Both teams withdrew from the night"
+                },
+                "version": {
+                    "type": "integer",
+                    "example": 4
+                }
+            }
+        },
+        "schedules.DivisionNoPlayDateRequest": {
+            "type": "object",
+            "properties": {
+                "is_play_allowed": {
+                    "type": "boolean",
+                    "example": false
+                },
+                "play_date": {
+                    "type": "string",
+                    "format": "date",
+                    "example": "2027-02-09"
+                },
+                "reason": {
+                    "type": "string",
+                    "example": "Venue closed"
+                }
+            }
+        },
+        "schedules.DivisionNoPlayDateResponse": {
+            "type": "object",
+            "properties": {
+                "is_play_allowed": {
+                    "description": "the division plays although the session is closed",
+                    "type": "boolean"
+                },
+                "play_date": {
+                    "type": "string",
+                    "format": "date",
+                    "example": "2027-02-09"
+                },
+                "reason": {
+                    "type": "string",
+                    "example": "Tết"
+                },
+                "source": {
+                    "type": "string",
+                    "enum": [
+                        "SESSION",
+                        "DIVISION"
+                    ],
+                    "example": "SESSION"
+                }
+            }
+        },
+        "schedules.DivisionScheduleResponse": {
+            "type": "object",
+            "properties": {
+                "byes": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/schedules.ScheduleByeResponse"
+                    }
+                },
+                "calendar": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/schedules.ScheduleWeekResponse"
+                    }
+                },
+                "division_id": {
+                    "type": "string",
+                    "format": "uuid"
+                },
+                "first_play_date": {
+                    "type": "string",
+                    "format": "date",
+                    "example": "2027-01-12"
+                },
+                "issues": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/schedules.ScheduleIssueResponse"
+                    }
+                },
+                "matches": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/schedules.AdminMatchResponse"
+                    }
+                },
+                "night_count": {
+                    "type": "integer",
+                    "example": 16
+                },
+                "published_at": {
+                    "type": "string"
+                },
+                "seed": {
+                    "type": "integer",
+                    "example": 1
+                },
+                "state": {
+                    "type": "string",
+                    "enum": [
+                        "NONE",
+                        "DRAFT",
+                        "PUBLISHED"
+                    ],
+                    "example": "DRAFT"
+                },
+                "team_count": {
+                    "description": "active teams",
+                    "type": "integer",
+                    "example": 10
+                },
+                "timezone": {
+                    "type": "string",
+                    "example": "Asia/Ho_Chi_Minh"
+                },
+                "version": {
+                    "description": "send it back with the next write",
+                    "type": "integer",
+                    "example": 3
+                }
+            }
+        },
+        "schedules.DivisionSeasonResponse": {
+            "type": "object",
+            "properties": {
+                "byes": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/schedules.SeasonByeResponse"
+                    }
+                },
+                "calendar": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/schedules.ScheduleWeekResponse"
+                    }
+                },
+                "current_week_no": {
+                    "type": "integer",
+                    "example": 5
+                },
+                "division_id": {
+                    "type": "string",
+                    "format": "uuid"
+                },
+                "is_published": {
+                    "type": "boolean"
+                },
+                "matches": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/schedules.SeasonMatchResponse"
+                    }
+                },
+                "timezone": {
+                    "type": "string",
+                    "example": "Asia/Ho_Chi_Minh"
+                }
+            }
+        },
+        "schedules.GenerateScheduleRequest": {
+            "type": "object",
+            "properties": {
+                "first_play_date": {
+                    "type": "string",
+                    "format": "date",
+                    "example": "2027-01-12"
+                },
+                "night_count": {
+                    "type": "integer",
+                    "maximum": 60,
+                    "minimum": 1,
+                    "example": 16
+                },
+                "seed": {
+                    "description": "another seed gives another schedule",
+                    "type": "integer",
+                    "example": 1
+                },
+                "version": {
+                    "type": "integer",
+                    "example": 3
+                }
+            }
+        },
+        "schedules.MatchChecksResponse": {
+            "type": "object",
+            "properties": {
+                "blocks": {
+                    "type": "array",
+                    "items": {
+                        "type": "string",
+                        "enum": [
+                            "TEAM_CLASH",
+                            "DATE_IN_PAST",
+                            "OUTSIDE_SESSION"
+                        ]
+                    },
+                    "example": [
+                        "TEAM_CLASH"
+                    ]
+                },
+                "clashing_players": {
+                    "description": "behind PLAYER_CLASH",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/schedules.ClashingPlayerResponse"
+                    }
+                },
+                "swap": {
+                    "$ref": "#/definitions/schedules.ChangedRowResponse"
+                },
+                "warnings": {
+                    "type": "array",
+                    "items": {
+                        "type": "string",
+                        "enum": [
+                            "MAKEUP_WINDOW",
+                            "MAKEUP_LAST_WEEKS",
+                            "MAKEUP_NOTICE",
+                            "CAPTAINS_NOT_AGREED",
+                            "PLAYER_CLASH",
+                            "VENUE_OVER_CAPACITY"
+                        ]
+                    },
+                    "example": [
+                        "MAKEUP_WINDOW"
+                    ]
+                }
+            }
+        },
+        "schedules.NextMatchResponse": {
+            "type": "object",
+            "properties": {
+                "away_points": {
+                    "type": "integer",
+                    "example": 6
+                },
+                "away_team": {
+                    "$ref": "#/definitions/schedules.ScheduleTeamResponse"
+                },
+                "division_id": {
+                    "type": "string",
+                    "format": "uuid"
+                },
+                "home_points": {
+                    "type": "integer",
+                    "example": 9
+                },
+                "home_team": {
+                    "$ref": "#/definitions/schedules.ScheduleTeamResponse"
+                },
+                "id": {
+                    "type": "string",
+                    "format": "uuid"
+                },
+                "is_makeup": {
+                    "type": "boolean"
+                },
+                "player_team_id": {
+                    "description": "the caller's side",
+                    "type": "string",
+                    "format": "uuid"
+                },
+                "scheduled_at": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string",
+                    "enum": [
+                        "SCHEDULED",
+                        "IN_PROGRESS",
+                        "PENDING_VERIFICATION",
+                        "PUBLISHED"
+                    ],
+                    "example": "SCHEDULED"
+                },
+                "venue": {
+                    "$ref": "#/definitions/schedules.ScheduleVenueResponse"
+                },
+                "week_no": {
+                    "type": "integer",
+                    "example": 5
+                }
+            }
+        },
+        "schedules.PlayerScheduleResponse": {
+            "type": "object",
+            "properties": {
+                "next_match": {
+                    "$ref": "#/definitions/schedules.NextMatchResponse"
+                },
+                "session": {
+                    "$ref": "#/definitions/schedules.ActiveSessionResponse"
+                },
+                "teams": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/schedules.PlayerTeamResponse"
+                    }
+                },
+                "this_week": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/schedules.TeamWeekResponse"
+                    }
+                }
+            }
+        },
+        "schedules.PlayerTeamResponse": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "type": "string",
+                    "example": "41501"
+                },
+                "division_id": {
+                    "type": "string",
+                    "format": "uuid"
+                },
+                "division_name": {
+                    "type": "string",
+                    "example": "415 · Tuesday 8-Ball"
+                },
+                "id": {
+                    "type": "string",
+                    "format": "uuid"
+                },
+                "is_schedule_published": {
+                    "type": "boolean"
+                },
+                "name": {
+                    "type": "string",
+                    "example": "Corner Pocket Crew"
+                }
+            }
+        },
+        "schedules.PreviewRowResponse": {
+            "type": "object",
+            "properties": {
+                "away_team": {
+                    "$ref": "#/definitions/schedules.ScheduleTeamResponse"
+                },
+                "home_team": {
+                    "$ref": "#/definitions/schedules.ScheduleTeamResponse"
+                },
+                "id": {
+                    "description": "null for a match that would be added",
+                    "type": "string",
+                    "format": "uuid"
+                },
+                "is_makeup": {
+                    "type": "boolean"
+                },
+                "scheduled_at": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string",
+                    "enum": [
+                        "DRAFT",
+                        "SCHEDULED",
+                        "BYE"
+                    ],
+                    "example": "SCHEDULED"
+                },
+                "venue": {
+                    "$ref": "#/definitions/schedules.ScheduleVenueResponse"
+                },
+                "week_no": {
+                    "type": "integer",
+                    "example": 8
+                }
+            }
+        },
+        "schedules.PreviewSeasonChangeRequest": {
+            "type": "object",
+            "properties": {
+                "change": {
+                    "$ref": "#/definitions/schedules.SeasonChangeRequest"
+                },
+                "version": {
+                    "type": "integer",
+                    "example": 5
+                }
+            }
+        },
+        "schedules.PublishScheduleRequest": {
+            "type": "object",
+            "properties": {
+                "version": {
+                    "type": "integer",
+                    "example": 3
+                }
+            }
+        },
+        "schedules.ReplaceDivisionNoPlayDatesRequest": {
+            "type": "object",
+            "properties": {
+                "dates": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/schedules.DivisionNoPlayDateRequest"
+                    }
+                }
+            }
+        },
+        "schedules.ReplaceSessionNoPlayDatesRequest": {
+            "type": "object",
+            "properties": {
+                "dates": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/schedules.SessionNoPlayDateRequest"
+                    }
+                }
+            }
+        },
+        "schedules.ReplaceSessionNoPlayDatesResponse": {
+            "type": "object",
+            "properties": {
+                "affected_divisions": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/schedules.AffectedDivisionResponse"
+                    }
+                },
+                "dates": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/schedules.SessionNoPlayDateResponse"
+                    }
+                }
+            }
+        },
+        "schedules.ScheduleByeResponse": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "string",
+                    "format": "uuid"
+                },
+                "team": {
+                    "$ref": "#/definitions/schedules.ScheduleTeamResponse"
+                },
+                "week_no": {
+                    "type": "integer",
+                    "example": 5
+                }
+            }
+        },
+        "schedules.ScheduleChangeResponse": {
+            "type": "object",
+            "properties": {
+                "action": {
+                    "type": "string",
+                    "enum": [
+                        "PUBLISH",
+                        "MATCH_UPDATE",
+                        "MATCH_ADD",
+                        "MATCH_DELETE",
+                        "REBUILD",
+                        "TEAM_LEAVE",
+                        "TEAM_JOIN",
+                        "TEAM_VENUE"
+                    ],
+                    "example": "MATCH_UPDATE"
+                },
+                "after": {
+                    "type": "object"
+                },
+                "before": {
+                    "type": "object"
+                },
+                "changed_by": {
+                    "type": "string"
+                },
+                "changed_by_name": {
+                    "type": "string",
+                    "example": "Dev Admin"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string",
+                    "format": "uuid"
+                },
+                "overridden_warnings": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "example": [
+                        "MAKEUP_WINDOW"
+                    ]
+                },
+                "reason": {
+                    "type": "string",
+                    "example": "Venue flooded"
+                },
+                "team_match_id": {
+                    "description": "the match may be gone",
+                    "type": "string",
+                    "format": "uuid"
+                },
+                "week_no": {
+                    "type": "integer",
+                    "example": 5
+                }
+            }
+        },
+        "schedules.ScheduleIssueResponse": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "type": "string",
+                    "enum": [
+                        "TEAM_TWICE",
+                        "TEAM_CLASH",
+                        "TEAM_MISSING",
+                        "TWO_BYES",
+                        "VENUE_MISSING",
+                        "OUTSIDE_SESSION",
+                        "SETTINGS_CHANGED",
+                        "NO_PLAY_CHANGED",
+                        "VENUE_OVER_CAPACITY",
+                        "LONG_RUN",
+                        "HOME_AWAY_UNEVEN"
+                    ],
+                    "example": "VENUE_MISSING"
+                },
+                "match_id": {
+                    "type": "string",
+                    "format": "uuid"
+                },
+                "play_date": {
+                    "type": "string",
+                    "format": "date",
+                    "example": "2027-02-02"
+                },
+                "severity": {
+                    "type": "string",
+                    "enum": [
+                        "BLOCKING",
+                        "WARNING"
+                    ],
+                    "example": "BLOCKING"
+                },
+                "team_ids": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "venue_id": {
+                    "type": "string",
+                    "format": "uuid"
+                },
+                "week_no": {
+                    "type": "integer",
+                    "example": 4
+                }
+            }
+        },
+        "schedules.ScheduleTeamResponse": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "type": "string",
+                    "example": "41501"
+                },
+                "id": {
+                    "type": "string",
+                    "format": "uuid"
+                },
+                "name": {
+                    "type": "string",
+                    "example": "Corner Pocket Crew"
+                }
+            }
+        },
+        "schedules.ScheduleVenueResponse": {
+            "type": "object",
+            "properties": {
+                "address": {
+                    "type": "string",
+                    "example": "12 Nguyen Hue, District 1"
+                },
+                "id": {
+                    "type": "string",
+                    "format": "uuid"
+                },
+                "name": {
+                    "type": "string",
+                    "example": "The Rack Room"
+                }
+            }
+        },
+        "schedules.ScheduleWeekResponse": {
+            "type": "object",
+            "properties": {
+                "kind": {
+                    "type": "string",
+                    "enum": [
+                        "REGULAR",
+                        "NO_PLAY"
+                    ],
+                    "example": "REGULAR"
+                },
+                "play_date": {
+                    "type": "string",
+                    "format": "date",
+                    "example": "2027-02-02"
+                },
+                "reason": {
+                    "type": "string",
+                    "example": "Tết"
+                },
+                "week_no": {
+                    "description": "null for NO_PLAY",
+                    "type": "integer",
+                    "example": 5
+                }
+            }
+        },
+        "schedules.SeasonByeResponse": {
+            "type": "object",
+            "properties": {
+                "team": {
+                    "$ref": "#/definitions/schedules.ScheduleTeamResponse"
+                },
+                "week_no": {
+                    "type": "integer",
+                    "example": 5
+                }
+            }
+        },
+        "schedules.SeasonChangePreviewResponse": {
+            "type": "object",
+            "properties": {
+                "added": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/schedules.PreviewRowResponse"
+                    }
+                },
+                "allowed_modes": {
+                    "description": "for TEAM_LEAVE and TEAM_JOIN",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "calendar": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/schedules.ScheduleWeekResponse"
+                    }
+                },
+                "changed": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/schedules.ChangedRowResponse"
+                    }
+                },
+                "issues": {
+                    "description": "of the season after the change; TEAM_CLASH can't be applied",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/schedules.ScheduleIssueResponse"
+                    }
+                },
+                "kept_through_week": {
+                    "type": "integer",
+                    "example": 6
+                },
+                "night_count": {
+                    "type": "integer",
+                    "example": 16
+                },
+                "preview_hash": {
+                    "type": "string"
+                },
+                "removed": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/schedules.PreviewRowResponse"
+                    }
+                }
+            }
+        },
+        "schedules.SeasonChangeRequest": {
+            "type": "object",
+            "properties": {
+                "kind": {
+                    "type": "string",
+                    "enum": [
+                        "REBUILD",
+                        "TEAM_LEAVE",
+                        "TEAM_JOIN",
+                        "TEAM_VENUE"
+                    ],
+                    "example": "TEAM_LEAVE"
+                },
+                "mode": {
+                    "type": "string",
+                    "enum": [
+                        "BYES",
+                        "FILL_BYES",
+                        "REBUILD"
+                    ],
+                    "example": "BYES"
+                },
+                "night_count": {
+                    "type": "integer",
+                    "example": 16
+                },
+                "seed": {
+                    "type": "integer",
+                    "example": 1
+                },
+                "team_id": {
+                    "type": "string",
+                    "format": "uuid"
+                },
+                "venue_id": {
+                    "type": "string",
+                    "format": "uuid"
+                }
+            }
+        },
+        "schedules.SeasonMatchResponse": {
+            "type": "object",
+            "properties": {
+                "away_points": {
+                    "type": "integer",
+                    "example": 6
+                },
+                "away_team": {
+                    "$ref": "#/definitions/schedules.ScheduleTeamResponse"
+                },
+                "home_points": {
+                    "type": "integer",
+                    "example": 9
+                },
+                "home_team": {
+                    "$ref": "#/definitions/schedules.ScheduleTeamResponse"
+                },
+                "id": {
+                    "type": "string",
+                    "format": "uuid"
+                },
+                "is_makeup": {
+                    "type": "boolean"
+                },
+                "scheduled_at": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string",
+                    "enum": [
+                        "SCHEDULED",
+                        "IN_PROGRESS",
+                        "PENDING_VERIFICATION",
+                        "PUBLISHED"
+                    ],
+                    "example": "SCHEDULED"
+                },
+                "venue": {
+                    "$ref": "#/definitions/schedules.ScheduleVenueResponse"
+                },
+                "week_no": {
+                    "type": "integer",
+                    "example": 5
+                }
+            }
+        },
+        "schedules.SessionNoPlayDateRequest": {
+            "type": "object",
+            "properties": {
+                "play_date": {
+                    "type": "string",
+                    "format": "date",
+                    "example": "2027-02-09"
+                },
+                "reason": {
+                    "type": "string",
+                    "example": "Tết"
+                }
+            }
+        },
+        "schedules.SessionNoPlayDateResponse": {
+            "type": "object",
+            "properties": {
+                "play_date": {
+                    "type": "string",
+                    "format": "date",
+                    "example": "2027-02-09"
+                },
+                "reason": {
+                    "type": "string",
+                    "example": "Tết"
+                }
+            }
+        },
+        "schedules.SessionScheduleResponse": {
+            "type": "object",
+            "properties": {
+                "blocking_count": {
+                    "type": "integer",
+                    "example": 2
+                },
+                "division_id": {
+                    "type": "string",
+                    "format": "uuid"
+                },
+                "division_name": {
+                    "type": "string",
+                    "example": "415 · Tuesday 8-Ball"
+                },
+                "first_play_date": {
+                    "type": "string",
+                    "format": "date",
+                    "example": "2027-01-12"
+                },
+                "format": {
+                    "type": "string",
+                    "example": "8-ball"
+                },
+                "night_count": {
+                    "type": "integer",
+                    "example": 16
+                },
+                "play_day": {
+                    "description": "ISO weekday; null until set",
+                    "type": "integer",
+                    "maximum": 7,
+                    "minimum": 1,
+                    "example": 2
+                },
+                "start_time": {
+                    "type": "string",
+                    "example": "19:30"
+                },
+                "state": {
+                    "type": "string",
+                    "enum": [
+                        "NONE",
+                        "DRAFT",
+                        "PUBLISHED"
+                    ],
+                    "example": "DRAFT"
+                },
+                "team_count": {
+                    "description": "active teams",
+                    "type": "integer",
+                    "example": 10
+                },
+                "version": {
+                    "type": "integer",
+                    "example": 3
+                },
+                "warning_count": {
+                    "type": "integer",
+                    "example": 1
+                }
+            }
+        },
+        "schedules.TeamWeekResponse": {
+            "type": "object",
+            "properties": {
+                "kind": {
+                    "type": "string",
+                    "enum": [
+                        "MATCH",
+                        "BYE",
+                        "NO_PLAY"
+                    ],
+                    "example": "BYE"
+                },
+                "play_date": {
+                    "type": "string",
+                    "format": "date",
+                    "example": "2027-02-02"
+                },
+                "reason": {
+                    "type": "string",
+                    "example": "Tết"
+                },
+                "team_id": {
+                    "type": "string",
+                    "format": "uuid"
+                },
+                "week_no": {
+                    "type": "integer",
+                    "example": 5
+                }
+            }
+        },
+        "schedules.UpdateMatchRequest": {
+            "type": "object",
+            "properties": {
+                "away_team_id": {
+                    "type": "string",
+                    "format": "uuid"
+                },
+                "captains_agreed": {
+                    "type": "boolean"
+                },
+                "home_team_id": {
+                    "type": "string",
+                    "format": "uuid"
+                },
+                "reason": {
+                    "description": "5 to 300 characters; required when there are warnings",
+                    "type": "string",
+                    "example": "Venue flooded"
+                },
+                "scheduled_date": {
+                    "type": "string",
+                    "format": "date",
+                    "example": "2027-03-04"
+                },
+                "start_time": {
+                    "type": "string",
+                    "example": "19:30"
+                },
+                "venue_id": {
+                    "type": "string",
+                    "format": "uuid"
+                },
+                "version": {
+                    "type": "integer",
+                    "example": 4
+                }
+            }
+        },
         "sessions.BulkDeleteSessionFailureResponse": {
             "type": "object",
             "properties": {
@@ -6729,6 +9342,15 @@
                 }
             }
         },
+        "venues.UpdateVenueRequest": {
+            "type": "object",
+            "properties": {
+                "matches_per_night": {
+                    "type": "integer",
+                    "example": 4
+                }
+            }
+        },
         "venues.VenueResponse": {
             "type": "object",
             "properties": {
@@ -6746,6 +9368,11 @@
                 "league_id": {
                     "type": "string",
                     "format": "uuid"
+                },
+                "matches_per_night": {
+                    "description": "null: no limit",
+                    "type": "integer",
+                    "example": 4
                 },
                 "name": {
                     "type": "string",

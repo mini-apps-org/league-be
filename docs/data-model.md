@@ -203,3 +203,30 @@ flowchart TD
 
 A transfer involves two teams, so a captain can only move players between teams they
 captain both of; moving a player to another captain's team is an operator's job.
+
+---
+
+## 5. A division's schedule
+
+One `division_schedules` row per scheduled division, `DRAFT` then `PUBLISHED`; no row means not
+scheduled. The code is `internal/schedules`.
+
+| Table | Holds |
+|---|---|
+| `division_schedules` | The settings the season was generated from, and `version`, which every write must send back |
+| `schedule_weeks` | Every league night: a `REGULAR` week with its `week_no`, or a `NO_PLAY` night with a reason |
+| `team_matches` | The matches. `DRAFT` until published, then `SCHEDULED`; a `BYE` has no away team and no venue |
+| `session_no_play_dates`, `division_no_play_dates` | Nights without play. A division adds its own, or opts out of one of the session's |
+| `schedule_changes` | The log of what was done to a published season, by whom and why |
+
+- **Any query on `team_matches` must decide about `DRAFT` and `BYE`.** Players never see a draft,
+  not even that one exists, and a bye has a NULL `away_team_id`.
+- Changing a no-play date moves nothing: the schedule gets a `NO_PLAY_CHANGED` issue. Issues are
+  worked out on each read (`internal/schedules/checks.go`), never stored.
+- A published season changes match by match (`edits.go`) or all its later weeks at once
+  (`changes.go`). Both plan the change from the rows read under the lock, then write only the rows
+  that differ, so an untouched match keeps its `id`. A match that has started never changes.
+- A change to the later weeks is previewed first. Applying it works it out again and compares the
+  hash, so nothing is saved that wasn't on screen.
+- `play_date` is a date in the league's time zone (`leagues.timezone`); `scheduled_at` is an instant.
+- Every schedule write locks the `divisions` row first. Adding a team waits for the same lock.
