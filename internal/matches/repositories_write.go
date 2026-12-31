@@ -10,9 +10,19 @@ import (
 	"github.com/nguyentanvinh/league-be/internal/platform/handler"
 )
 
+// teamMatchDateReached is whether a team_matches row is dated today or earlier in its league.
+const teamMatchDateReached = `(
+      SELECT (team_matches.scheduled_at AT TIME ZONE leagues.timezone)::date <= (now() AT TIME ZONE leagues.timezone)::date
+      FROM divisions
+      JOIN league_sessions ON league_sessions.id = divisions.session_id
+      JOIN leagues         ON leagues.id = league_sessions.league_id
+      WHERE divisions.id = team_matches.division_id
+  )`
+
 // UpdateTeamMatchFirstPutUp saves the coin flip's outcome and starts the play day. It is saved
 // once: the WHERE matches only a SCHEDULED play day, so two phones saving at once cannot both
-// succeed, and nothing is read before the write.
+// succeed, and nothing is read before the write. The date is checked there too, so a match that is
+// being moved is held to its new date.
 func (r *repository) UpdateTeamMatchFirstPutUp(ctx context.Context, id string, params UpdateTeamMatchFirstPutUpServiceParams) error {
 	const query = `
 UPDATE team_matches
@@ -23,6 +33,7 @@ SET first_put_up_side   = $2,
     updated_at          = now()
 WHERE id = $1
   AND status = 'SCHEDULED'
+  AND ($4::boolean OR ` + teamMatchDateReached + `)
   AND NOT EXISTS (
       SELECT 1 FROM player_matches
       WHERE player_matches.team_match_id = $1
@@ -32,6 +43,7 @@ WHERE id = $1
 		id,                     // $1 team match id
 		params.FirstPutUpSide,  // $2 first_put_up_side
 		params.FirstPutUpSetBy, // $3 first_put_up_set_by
+		params.CanStartEarly,   // $4 whether the date may be ahead
 	}
 
 	tag, err := r.conn(ctx).Exec(ctx, query, args...)
@@ -42,8 +54,29 @@ WHERE id = $1
 		return nil
 	}
 
-	if _, err := r.GetTeamMatchByID(ctx, id); err != nil {
+	teamMatch, err := r.GetTeamMatchByID(ctx, id)
+	if err != nil {
 		return err
+	}
+	if teamMatch.Status != TeamMatchStatusScheduled || params.CanStartEarly {
+		return ErrFirstPutUpAlreadySet
+	}
+	return r.scheduledTeamMatchError(ctx, id)
+}
+
+// scheduledTeamMatchError is why a SCHEDULED team match could not start.
+func (r *repository) scheduledTeamMatchError(ctx context.Context, id string) error {
+	const query = `SELECT ` + teamMatchDateReached + ` FROM team_matches WHERE id = $1`
+	args := []any{
+		id,
+	}
+
+	var isDateReached bool
+	if err := r.conn(ctx).QueryRow(ctx, query, args...).Scan(&isDateReached); err != nil {
+		return fmt.Errorf("matches: get date of team match %s: %w", id, err)
+	}
+	if !isDateReached {
+		return ErrTeamMatchTooEarly
 	}
 	return ErrFirstPutUpAlreadySet
 }

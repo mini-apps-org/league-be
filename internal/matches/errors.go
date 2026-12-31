@@ -9,6 +9,7 @@ import (
 var (
 	ErrTeamMatchNotFound    = errors.New("matches: team match not found")
 	ErrFirstPutUpAlreadySet = errors.New("matches: first put-up already set")
+	ErrTeamMatchTooEarly    = errors.New("matches: team match dated later than today")
 	ErrNotOnTeamMatchRoster = errors.New("matches: not on either roster of the team match")
 
 	ErrPlayerMatchNotFound     = errors.New("matches: player match not found")
@@ -67,5 +68,6 @@ var matchErrorMappings = []handler.ErrorMapping{
 	{Sentinel: ErrResetNotAllowed, Code: handler.CodePermissionDenied, Message: "only the scorekeeper of this match can reset it"},
 	{Sentinel: ErrReplayNotAgreed, Code: handler.CodeReplayNotAgreed},
 	{Sentinel: ErrReplayNotNeeded, Code: handler.CodeConflict, Message: "only a player who already played, on a team short of players, can be asked to replay"},
+	{Sentinel: ErrTeamMatchTooEarly, Code: handler.CodeTeamMatchTooEarly},
 	{Sentinel: ErrFirstPutUpAlreadySet, Code: handler.CodeConflict, Message: "the first put-up is already saved, or the team match is no longer SCHEDULED"},
 }

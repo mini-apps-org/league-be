@@ -49,7 +49,7 @@ func (h *Handler) GetTeamMatchByID(w http.ResponseWriter, r *http.Request) {
 }
 
 // @Summary		Save the first put-up (coin flip)
-// @Description	Saves which side puts up first in Match 1, chosen by the coin flip on the phone; Matches 2 to 5 alternate. The coin result itself is not sent. The play day moves from `SCHEDULED` to `IN_PROGRESS`. It is saved once: the phone may flip as often as it likes, then sends the final choice. A second save gets 409. Only a player on either team's active roster, or an admin, may save it.
+// @Description	Saves which side puts up first in Match 1, chosen by the coin flip on the phone; Matches 2 to 5 alternate. The coin result itself is not sent. The play day moves from `SCHEDULED` to `IN_PROGRESS`. It is saved once: the phone may flip as often as it likes, then sends the final choice. A second save gets 409. Only a player on either team's active roster, or an admin, may save it, and only an admin before the match's date in the league's time zone.
 // @Tags			team-matches
 // @Accept			json
 // @Produce		json
@@ -60,7 +60,7 @@ func (h *Handler) GetTeamMatchByID(w http.ResponseWriter, r *http.Request) {
 // @Failure		401		{object}	handler.ErrorResponse	"401001 SESSION_COOKIE_ABSENT | 401002 SESSION_INVALID"
 // @Failure		403		{object}	handler.ErrorResponse	"403001 CSRF_COOKIE_ABSENT | 403002 CSRF_TOKEN_MISMATCH | 403005 PERMISSION_DENIED (not on either roster)"
 // @Failure		404		{object}	handler.ErrorResponse	"404001 NOT_FOUND"
-// @Failure		409		{object}	handler.ErrorResponse	"409001 CONFLICT (already saved, or the play day is no longer SCHEDULED)"
+// @Failure		409		{object}	handler.ErrorResponse	"409001 CONFLICT (already saved, or the play day is no longer SCHEDULED) | 409024 TEAM_MATCH_TOO_EARLY"
 // @Security		CSRFToken
 // @Router			/team-matches/{id}/first-put-up [put]
 func (h *Handler) UpdateTeamMatchFirstPutUp(w http.ResponseWriter, r *http.Request) {
