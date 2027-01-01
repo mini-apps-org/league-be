@@ -1,8 +1,31 @@
 # Changelog
 
-## [TBD](https://github.com/mini-apps-org/league-be/releases/tag/TBD) - 2026-12-XX
+## [TBD](https://github.com/mini-apps-org/league-be/releases/tag/TBD) - 2026-12-31
 
 - [#TBD](https://github.com/mini-apps-org/league-be/pull/TBD)
+  - feat(migration): add `division_schedules`, `schedule_weeks`, `session_no_play_dates`, `division_no_play_dates`, `schedule_changes`, byes and drafts in `team_matches`, `divisions.bye_points`, `venues.matches_per_night` and the `schedule.*` permissions
+  - feat(schedule): generate, read, discard and publish a division's season (`/divisions/{id}/schedule`), and `GET /sessions/{id}/schedules`
+  - feat(schedule): no-play dates for a session and a division (`/sessions/{id}/no-play-dates`, `/divisions/{id}/no-play-dates`)
+  - feat(schedule): `GET /me/schedule` and `GET /divisions/{id}/team-matches` for players
+  - feat(schedule): add, change, check and delete a match in a published season (`/divisions/{id}/schedule/matches`)
+  - feat(schedule): preview and apply a rebuild, or a team leaving, joining or changing venue (`/divisions/{id}/schedule/change-previews`, `/divisions/{id}/schedule/changes`)
+  - feat(schedule): `GET /divisions/{id}/schedule/changes` lists who changed what, and why
+  - feat(venue): `PATCH /venues/{id}` sets `matches_per_night`
+  - feat(match): refuse the first put-up before the match's date, except for an admin (409024)
+  - feat(division): add `bye_points`
+  - feat(division, team): refuse a new night, start time or venue, and a team delete, while the schedule is published (409023)
+  - fix(match, session): hide draft matches and byes from existing reads
+
+- [#PR23](https://github.com/mini-apps-org/league-be/pull/23)
+  - feat(match): scorecards — each captain submits (`PUT submission`), both read them (`GET submissions`), the league operator publishes (`PUT publish`)
+  - feat(match): +1 bonus point to each team when both scorecards agree; team totals are summed at publish
+  - feat(match): add `home_timeouts` / `away_timeouts` to sent player matches
+  - feat(match): store when a submitted player match result was first sent (`created_at`)
+  - fix(match): put up the next match without waiting for the earlier match's results
+  - refactor(match): check the league operator by permission, and default their `viewer_side` to `HOME`
+  - refactor(router): group the match routes by step
+
+- [#PR22](https://github.com/mini-apps-org/league-be/pull/22)
   - refactor(match): split `services.go` and `services_test.go` by feature
   - feat(match): add `forfeit` function at put-up
   - feat(match): add `replay players`
@@ -11,7 +34,9 @@
   - fix(match): require both teams' results before the next put-up
   - feat(claude-code): tighten `db-readonly-guard` hook
 
-## [TBD](https://github.com/mini-apps-org/league-be/releases/tag/TBD) - 2026-12-20
+[master]
+
+- feat(migration): re-date the scorekeeping migrations so they run in the right order
 
 - [#PR21](https://github.com/mini-apps-org/league-be/pull/21)
   - feat(match): add `home_innings` / `away_innings` to player matches, racks and their submissions
@@ -19,14 +44,10 @@
   - refactor(match): rename `innings` to `total_innings`, and `player_matches.first_put_up` to `first_put_up_side`
   - refactor(match): rename `home_team_submitted` / `away_team_submitted` to `is_home_result_submitted` / `is_away_result_submitted` in the player match response
 
-## [TBD](https://github.com/mini-apps-org/league-be/releases/tag/TBD) - 2026-12-19
-
 - [#PR20](https://github.com/mini-apps-org/league-be/pull/20)
   - feat(match): add scorekeeper lock and take-over
 
-## [TBD](https://github.com/mini-apps-org/league-be/releases/tag/TBD) - 2026-12-17
-
-- feat(match): add an `id` primary key to `team_match_submission_player_matches` and its racks — a rack now links to its parent by `id`
+[master] - feat(match): add an `id` primary key to `team_match_submission_player_matches` and its racks — a rack now links to its parent by `id`
 
 - [#PR19](https://github.com/mini-apps-org/league-be/pull/19)
   - feat(match): put-up lock — one phone puts up both players while the others wait (`PUT put-up-lock`, `PUT put-up-lock/release`)
