@@ -34,6 +34,7 @@ type fakeRepository struct {
 	division         *Division // what Get… returns; nil means not found
 	hasMatches       bool
 	hasClashPlayers  bool
+	isPublished      bool // whether its schedule is published
 	softDeletes      fakeBulkDeletes
 	permanentDeletes fakeBulkDeletes
 	calls            []string
@@ -68,6 +69,11 @@ func (f *fakeRepository) LockDivisionByID(context.Context, string) error {
 func (f *fakeRepository) HasMatchesByID(context.Context, string) (bool, error) {
 	f.calls = append(f.calls, "HasMatchesByID")
 	return f.hasMatches, nil
+}
+
+func (f *fakeRepository) HasPublishedScheduleByID(context.Context, string) (bool, error) {
+	f.calls = append(f.calls, "HasPublishedScheduleByID")
+	return f.isPublished, nil
 }
 
 func (f *fakeRepository) HasClashPlayersByPlayDay(context.Context, string, int16) (bool, error) {
@@ -259,7 +265,7 @@ func TestUpdateDivisionByID(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		want := []string{"LockDivisionByID", "GetDivisionByID", "HasMatchesByID", "HasClashPlayersByPlayDay", "UpdateDivisionByID"}
+		want := []string{"LockDivisionByID", "GetDivisionByID", "HasMatchesByID", "HasPublishedScheduleByID", "HasClashPlayersByPlayDay", "UpdateDivisionByID"}
 		if strings.Join(repo.calls, ",") != strings.Join(want, ",") {
 			t.Errorf("calls = %v, want %v", repo.calls, want)
 		}
@@ -287,13 +293,72 @@ func TestUpdateDivisionByID(t *testing.T) {
 		service, _ := newTestService(repo)
 
 		_, err := service.UpdateDivisionByID(context.Background(), testDivisionID, UpdateDivisionServiceParams{
-			StartTime: Nullable[string]{Set: true},
+			StartTime: common.Nullable[string]{Set: true},
 		})
 		if err != nil {
 			t.Fatal(err)
 		}
 		if !repo.called("UpdateDivisionByID") {
 			t.Error("clearing start_time did not reach the repository")
+		}
+	})
+
+	t.Run("a published schedule fixes the night and start time only", func(t *testing.T) {
+		update := func(params UpdateDivisionServiceParams) error {
+			service, _ := newTestService(&fakeRepository{division: stored(), isPublished: true})
+			_, err := service.UpdateDivisionByID(context.Background(), testDivisionID, params)
+			return err
+		}
+		wantAPIError(t, update(UpdateDivisionServiceParams{PlayDay: common.Pointer[int16](3)}), handler.CodeScheduleIsPublished, "published")
+		wantAPIError(t, update(UpdateDivisionServiceParams{StartTime: common.Nullable[string]{Set: true, Value: common.Pointer("20:00")}}), handler.CodeScheduleIsPublished, "published")
+		if err := update(UpdateDivisionServiceParams{PlayDay: common.Pointer[int16](2), Name: common.Pointer("Open")}); err != nil {
+			t.Errorf("sending the stored play_day: %v", err)
+		}
+	})
+
+	t.Run("bye_points are limited by the format after the update", func(t *testing.T) {
+		tests := []struct {
+			current DivisionFormat
+			sent    *DivisionFormat
+			points  int16
+			isValid bool
+		}{
+			{DivisionFormat8Ball, nil, 15, true},
+			{DivisionFormat8Ball, nil, 16, false},
+			{DivisionFormat9Ball, nil, 100, true},
+			{DivisionFormat9Ball, nil, 101, false},
+			{DivisionFormat8Ball, common.Pointer(DivisionFormat9Ball), 60, true},
+			{DivisionFormat9Ball, common.Pointer(DivisionFormat8Ball), 60, false},
+		}
+		for _, tt := range tests {
+			err := checkByePointsLimit(tt.current, UpdateDivisionServiceParams{
+				Format: tt.sent, ByePoints: common.Nullable[int16]{Set: true, Value: &tt.points},
+			})
+			if (err == nil) != tt.isValid {
+				t.Errorf("%s to %v with %d points: error = %v, want valid %v", tt.current, tt.sent, tt.points, err, tt.isValid)
+			}
+		}
+	})
+
+	t.Run("a new format resets bye_points unless they are sent", func(t *testing.T) {
+		for _, tt := range []struct {
+			name   string
+			params UpdateDivisionServiceParams
+			want   *int16
+		}{
+			{"9-ball", UpdateDivisionServiceParams{Format: common.Pointer(DivisionFormat9Ball)}, common.Pointer[int16](60)},
+			{"10-ball", UpdateDivisionServiceParams{Format: common.Pointer(DivisionFormat10Ball)}, nil},
+			{"9-ball with bye_points", UpdateDivisionServiceParams{Format: common.Pointer(DivisionFormat9Ball), ByePoints: common.Nullable[int16]{Set: true, Value: common.Pointer[int16](40)}}, common.Pointer[int16](40)},
+		} {
+			repo := &fakeRepository{division: stored()}
+			service, _ := newTestService(repo)
+			if _, err := service.UpdateDivisionByID(context.Background(), testDivisionID, tt.params); err != nil {
+				t.Fatal(err)
+			}
+			got := repo.updated.ByePoints
+			if !got.Set || (got.Value == nil) != (tt.want == nil) || (got.Value != nil && *got.Value != *tt.want) {
+				t.Errorf("%s: bye_points = %+v, want %v", tt.name, got, tt.want)
+			}
 		}
 	})
 
@@ -324,10 +389,11 @@ func TestUpdateDivisionByID(t *testing.T) {
 		want   string
 	}{
 		{"blank name", UpdateDivisionServiceParams{Name: common.Pointer("  ")}, "name is required"},
+		{"negative bye points", UpdateDivisionServiceParams{ByePoints: common.Nullable[int16]{Set: true, Value: common.Pointer[int16](-1)}}, "bye_points must be at least 0"},
 		{"unknown format", UpdateDivisionServiceParams{Format: common.Pointer[DivisionFormat]("snooker")}, "format must be one of"},
 		{"unknown status", UpdateDivisionServiceParams{Status: common.Pointer[DivisionStatus]("ARCHIVED")}, "status must be one of"},
 		{"lower-case status", UpdateDivisionServiceParams{Status: common.Pointer[DivisionStatus]("open")}, "status must be one of"},
-		{"max teams 0", UpdateDivisionServiceParams{MaxTeams: Nullable[int16]{Set: true, Value: common.Pointer[int16](0)}}, "max_teams must be at least 1"},
+		{"max teams 0", UpdateDivisionServiceParams{MaxTeams: common.Nullable[int16]{Set: true, Value: common.Pointer[int16](0)}}, "max_teams must be at least 1"},
 	}
 	for _, tt := range invalid {
 		t.Run(tt.name, func(t *testing.T) {
@@ -354,7 +420,7 @@ func TestUpdateDivisionByID(t *testing.T) {
 		{
 			"max teams below the team count",
 			&fakeRepository{division: stored()},
-			UpdateDivisionServiceParams{MaxTeams: Nullable[int16]{Set: true, Value: common.Pointer[int16](5)}},
+			UpdateDivisionServiceParams{MaxTeams: common.Nullable[int16]{Set: true, Value: common.Pointer[int16](5)}},
 			handler.CodeValidationFailed, "below the division's 6 teams",
 		},
 		{
@@ -394,13 +460,13 @@ func TestUpdateDivisionByID(t *testing.T) {
 		{
 			"max teams equal to the team count",
 			&fakeRepository{division: stored()},
-			UpdateDivisionServiceParams{MaxTeams: Nullable[int16]{Set: true, Value: common.Pointer[int16](6)}},
+			UpdateDivisionServiceParams{MaxTeams: common.Nullable[int16]{Set: true, Value: common.Pointer[int16](6)}},
 			"",
 		},
 		{
 			"max teams cleared on a division with teams",
 			&fakeRepository{division: stored()},
-			UpdateDivisionServiceParams{MaxTeams: Nullable[int16]{Set: true}},
+			UpdateDivisionServiceParams{MaxTeams: common.Nullable[int16]{Set: true}},
 			"",
 		},
 		{

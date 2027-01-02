@@ -293,6 +293,7 @@ func (m TeamMatch) PutUpOrder() []MatchSide {
 type UpdateTeamMatchFirstPutUpServiceParams struct {
 	FirstPutUpSide  MatchSide
 	FirstPutUpSetBy string
+	CanStartEarly   bool // before the match's date in the league
 }
 
 type UpdateTeamMatchFirstPutUpRequest struct {

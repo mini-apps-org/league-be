@@ -86,7 +86,7 @@ func (h *Handler) GetDivisionByID(w http.ResponseWriter, r *http.Request) {
 }
 
 // @Summary		Create a division
-// @Description	A division belongs to one session for good and starts `DRAFT`. `name` is unique within the session. `start_time` is league-local `HH:MM` and needs `play_day`; null `max_teams` sets no limit.
+// @Description	A division belongs to one session for good and starts `DRAFT`. `name` is unique within the session. `start_time` is league-local `HH:MM` and needs `play_day`; null `max_teams` sets no limit. `bye_points` starts at 8 (8-ball), 60 (9-ball) or null (10-ball).
 // @Tags			divisions
 // @Accept			json
 // @Produce		json
@@ -124,7 +124,7 @@ func (h *Handler) CreateDivision(w http.ResponseWriter, r *http.Request) {
 }
 
 // @Summary		Update a division
-// @Description	Partial update: an absent field is left unchanged; `start_time` and `max_teams` accept null to clear. A new `play_day` takes effect from the next generated fixture. Refused when `max_teams` drops below `team_count`, when `format` changes after fixtures exist (400001), or when some of the division's players already play the new night in another division of the session (409001). Status changes are free between the four values.
+// @Description	Partial update: an absent field is left unchanged; `start_time`, `max_teams` and `bye_points` accept null to clear; a new `format` resets `bye_points` unless it is sent too. `play_day` and `start_time` are fixed while the schedule is published (409023). A new `play_day` takes effect from the next generated fixture. Refused when `max_teams` drops below `team_count`, when `format` changes after fixtures exist (400001), or when some of the division's players already play the new night in another division of the session (409001). Status changes are free between the four values.
 // @Tags			divisions
 // @Accept			json
 // @Produce		json
@@ -134,7 +134,7 @@ func (h *Handler) CreateDivision(w http.ResponseWriter, r *http.Request) {
 // @Failure		400		{object}	handler.ErrorResponse	"400001 VALIDATION_FAILED"
 // @Failure		403		{object}	handler.ErrorResponse	"403001 CSRF_COOKIE_ABSENT | 403002 CSRF_TOKEN_MISMATCH | 403005 PERMISSION_DENIED"
 // @Failure		404		{object}	handler.ErrorResponse	"404001 NOT_FOUND"
-// @Failure		409		{object}	handler.ErrorResponse	"409001 CONFLICT (name taken in the session, or a same-night clash)"
+// @Failure		409		{object}	handler.ErrorResponse	"409001 CONFLICT (name taken in the session, or a same-night clash) | 409023 SCHEDULE_IS_PUBLISHED"
 // @Security		CSRFToken
 // @Router			/divisions/{id} [patch]
 func (h *Handler) UpdateDivisionByID(w http.ResponseWriter, r *http.Request) {
@@ -160,6 +160,7 @@ func (h *Handler) UpdateDivisionByID(w http.ResponseWriter, r *http.Request) {
 		RosterMaxPlayers: body.RosterMaxPlayers,
 		SkillLevelCap:    body.SkillLevelCap,
 		Status:           (*DivisionStatus)(body.Status),
+		ByePoints:        body.ByePoints,
 	})
 	if err != nil {
 		h.ReturnWithError(w, r, err)
@@ -198,7 +199,7 @@ func (h *Handler) BulkSoftDeleteDivisions(w http.ResponseWriter, r *http.Request
 }
 
 // @Summary		Permanently delete several divisions
-// @Description	Best effort, in one transaction: every soft-deleted division in `ids` with no live team, fixture or player stats is removed, with its deleted teams, their rosters and roster log. Match results are never removed. A division that cannot be deleted is listed in `failed` (404001 missing, 409001 not soft-deleted yet, still has teams, or has matches or stats); the others are still deleted. Always 200 once the request itself is valid. 1-100 ids; repeats are ignored. Cannot be undone.
+// @Description	Best effort, in one transaction: every soft-deleted division in `ids` with no live team, published fixture or player stats is removed, with its schedule and drafts, its deleted teams, their rosters and roster log. Match results are never removed. A division that cannot be deleted is listed in `failed` (404001 missing, 409001 not soft-deleted yet, still has teams, or has matches or stats); the others are still deleted. Always 200 once the request itself is valid. 1-100 ids; repeats are ignored. Cannot be undone.
 // @Tags			divisions
 // @Accept			json
 // @Produce		json

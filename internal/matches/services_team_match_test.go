@@ -38,7 +38,7 @@ func TestUpdateTeamMatchFirstPutUp(t *testing.T) {
 		if err != nil {
 			t.Fatalf("err = %v", err)
 		}
-		if repo.updated == nil || repo.updated.FirstPutUpSide != MatchSideAway || repo.updated.FirstPutUpSetBy != testUserID {
+		if repo.updated == nil || repo.updated.FirstPutUpSide != MatchSideAway || repo.updated.FirstPutUpSetBy != testUserID || repo.updated.CanStartEarly {
 			t.Fatalf("updated = %+v, want AWAY set by %s", repo.updated, testUserID)
 		}
 		if teamMatch.Status != TeamMatchStatusInProgress {
@@ -60,6 +60,17 @@ func TestUpdateTeamMatchFirstPutUp(t *testing.T) {
 		if slices.Contains(repo.calls, "HasRosterUserByTeamMatchID") {
 			t.Fatalf("calls = %v, want no roster check for an admin", repo.calls)
 		}
+		if !repo.updated.CanStartEarly {
+			t.Fatal("an admin can't start the night early")
+		}
+	})
+
+	t.Run("a player can't start it before its date", func(t *testing.T) {
+		repo := &fakeRepository{teamMatch: scheduledTeamMatch(), isOnRoster: true, updateErr: ErrTeamMatchTooEarly}
+		svc := NewService(repo, grantedPermissions{"match.update"}, fakeTransactor{}, testLogger)
+
+		_, err := svc.UpdateTeamMatchFirstPutUp(context.Background(), testUserID, testTeamMatchID, MatchSideHome)
+		wantAPIError(t, err, handler.CodeTeamMatchTooEarly, "before its date")
 	})
 
 	tests := []struct {

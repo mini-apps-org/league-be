@@ -76,7 +76,8 @@ func (s *service) getViewerTeamID(ctx context.Context, userID string, teamMatch 
 }
 
 // UpdateTeamMatchFirstPutUp saves who puts up first in Match 1, chosen by the coin flip on
-// the phone. Only a player of either team, or an admin, may save it, and only once.
+// the phone. Only a player of either team, or an admin, may save it, and only once. It starts the
+// play day, so only an admin may save it before the match's date.
 func (s *service) UpdateTeamMatchFirstPutUp(ctx context.Context, userID, id string, side MatchSide) (*TeamMatchDetail, error) {
 	if !slices.Contains(matchSides, side) {
 		return nil, handler.ErrorWithMessage(handler.CodeValidationFailed,
@@ -90,9 +91,15 @@ func (s *service) UpdateTeamMatchFirstPutUp(ctx context.Context, userID, id stri
 		return nil, err
 	}
 
-	err := s.repo.UpdateTeamMatchFirstPutUp(ctx, id, UpdateTeamMatchFirstPutUpServiceParams{
+	isOperator, err := s.isLeagueOperator(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+
+	err = s.repo.UpdateTeamMatchFirstPutUp(ctx, id, UpdateTeamMatchFirstPutUpServiceParams{
 		FirstPutUpSide:  side,
 		FirstPutUpSetBy: userID,
+		CanStartEarly:   isOperator,
 	})
 	if err != nil {
 		return nil, handler.MapFeatureError(err, matchErrorMappings)

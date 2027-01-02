@@ -137,7 +137,7 @@ func (h *Handler) GetTeamByID(w http.ResponseWriter, r *http.Request) {
 // @Success		200		{object}	handler.SuccessResponse[teams.TeamResponse]
 // @Failure		400		{object}	handler.ErrorResponse	"400001 VALIDATION_FAILED"
 // @Failure		404		{object}	handler.ErrorResponse	"404001 NOT_FOUND"
-// @Failure		409		{object}	handler.ErrorResponse	"409001 CONFLICT (team_code taken)"
+// @Failure		409		{object}	handler.ErrorResponse	"409001 CONFLICT (team_code taken) | 409023 SCHEDULE_IS_PUBLISHED (venue_id)"
 // @Security		CSRFToken
 // @Router			/teams/{id} [patch]
 func (h *Handler) UpdateTeamByID(w http.ResponseWriter, r *http.Request) {
@@ -174,6 +174,7 @@ func (h *Handler) UpdateTeamByID(w http.ResponseWriter, r *http.Request) {
 // @Param			id	path	string	true	"team id (uuid)"
 // @Success		204	"deleted"
 // @Failure		404	{object}	handler.ErrorResponse	"404001 NOT_FOUND"
+// @Failure		409	{object}	handler.ErrorResponse	"409023 SCHEDULE_IS_PUBLISHED"
 // @Security		CSRFToken
 // @Router			/teams/{id} [delete]
 func (h *Handler) DeleteTeamByID(w http.ResponseWriter, r *http.Request) {
@@ -192,7 +193,7 @@ func (h *Handler) DeleteTeamByID(w http.ResponseWriter, r *http.Request) {
 }
 
 // @Summary		Soft-delete several teams
-// @Description	Best effort, in one statement: every live team in `ids` is soft-deleted and its active roster closed, as DELETE /teams/{id} does. A team that cannot be deleted is listed in `failed` with the code and message the single delete returns (404001 missing or already deleted); the others are still deleted. Always 200 once the request itself is valid. 1-100 ids; repeats are ignored.
+// @Description	Best effort, in one transaction: every live team in `ids` is soft-deleted and its active roster closed, as DELETE /teams/{id} does. A team that cannot be deleted is listed in `failed` with the code and message the single delete returns (404001 missing or already deleted, 409023 in a published schedule); the others are still deleted. Always 200 once the request itself is valid. 1-100 ids; repeats are ignored.
 // @Tags			teams
 // @Accept			json
 // @Produce		json

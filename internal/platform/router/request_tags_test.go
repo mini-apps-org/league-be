@@ -19,9 +19,11 @@ import (
 	"github.com/nguyentanvinh/league-be/internal/platform/handler"
 	"github.com/nguyentanvinh/league-be/internal/players"
 	"github.com/nguyentanvinh/league-be/internal/roles"
+	"github.com/nguyentanvinh/league-be/internal/schedules"
 	"github.com/nguyentanvinh/league-be/internal/sessions"
 	roster "github.com/nguyentanvinh/league-be/internal/team-rosters"
 	"github.com/nguyentanvinh/league-be/internal/teams"
+	"github.com/nguyentanvinh/league-be/internal/venues"
 )
 
 // requestBodies is every JSON request body. Struct types nested in a slice (racks,
@@ -46,12 +48,25 @@ var requestBodies = []any{
 	roles.UpdateRoleRequest{},
 	roster.AddRosterPlayerRequest{},
 	roster.TransferRosterPlayerRequest{},
+	schedules.ApplySeasonChangeRequest{},
+	schedules.CreateMatchRequest{},
+	schedules.DeleteMatchRequest{},
+	schedules.DivisionNoPlayDateRequest{},
+	schedules.GenerateScheduleRequest{},
+	schedules.PreviewSeasonChangeRequest{},
+	schedules.PublishScheduleRequest{},
+	schedules.ReplaceDivisionNoPlayDatesRequest{},
+	schedules.ReplaceSessionNoPlayDatesRequest{},
+	schedules.SeasonChangeRequest{},
+	schedules.SessionNoPlayDateRequest{},
+	schedules.UpdateMatchRequest{},
 	sessions.BulkDeleteSessionsRequest{},
 	sessions.CreateSessionRequest{},
 	sessions.UpdateSessionRequest{},
 	teams.BulkDeleteTeamsRequest{},
 	teams.CreateTeamRequest{},
 	teams.UpdateTeamRequest{},
+	venues.UpdateVenueRequest{},
 }
 
 // A misspelt tag (`omitempt`) compiles, and the validator panics on it the first time a

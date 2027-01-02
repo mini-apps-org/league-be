@@ -1,8 +1,6 @@
 package divisions
 
 import (
-	"bytes"
-	"encoding/json"
 	"time"
 
 	"github.com/nguyentanvinh/league-be/internal/common"
@@ -26,6 +24,7 @@ type Division struct {
 	StartTime        *string        `db:"start_time"` // "HH:MM", formatted by divisionColumns
 	MaxTeams         *int16         `db:"max_teams"`
 	Status           DivisionStatus `db:"status"`
+	ByePoints        *int16         `db:"bye_points"`
 	TeamCount        int64          `db:"team_count"`
 	CreatedAt        time.Time      `db:"created_at"`
 	UpdatedAt        time.Time      `db:"updated_at"`
@@ -56,25 +55,25 @@ const (
 	DivisionFormat10Ball DivisionFormat = "10-ball"
 )
 
-// Nullable is a PATCH field that can clear a nullable column: Set is false when the key is
-// absent, and Value is nil when it was sent as null.
-type Nullable[T any] struct {
-	Set   bool
-	Value *T
-}
-
-func (n *Nullable[T]) UnmarshalJSON(data []byte) error {
-	n.Set = true
-	if bytes.Equal(data, []byte("null")) {
-		n.Value = nil
+// defaultByePoints is what a bye is worth in a new division of the format; nil when the rules
+// don't say (10-ball).
+func (f DivisionFormat) defaultByePoints() *int16 {
+	switch f {
+	case DivisionFormat8Ball:
+		return common.Pointer[int16](8)
+	case DivisionFormat9Ball:
+		return common.Pointer[int16](60)
+	default:
 		return nil
 	}
-	var value T
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
+}
+
+// maxByePoints is the most points a night can give in the format; 10-ball has no scoring rule yet.
+func (f DivisionFormat) maxByePoints() int16 {
+	if f == DivisionFormat8Ball {
+		return 15
 	}
-	n.Value = &value
-	return nil
+	return 100
 }
 
 // CreateDivisionServiceParams creates a division in one session, for good. Status starts DRAFT.
@@ -88,27 +87,29 @@ type CreateDivisionServiceParams struct {
 	RosterMinPlayers int16
 	RosterMaxPlayers int16
 	SkillLevelCap    int16
+	ByePoints        *int16 // set by the service from Format
 }
 
 // UpdateDivisionServiceParams is a partial update: nil (or an unset Nullable) leaves a field
-// unchanged. StartTime and MaxTeams can be cleared; PlayDay can't, a night is only changed.
+// unchanged. StartTime, MaxTeams and ByePoints can be cleared; PlayDay can't, a night is only changed.
 type UpdateDivisionServiceParams struct {
 	Name             *string
 	Format           *DivisionFormat
 	PlayDay          *int16
-	StartTime        Nullable[string]
-	MaxTeams         Nullable[int16]
+	StartTime        common.Nullable[string]
+	MaxTeams         common.Nullable[int16]
 	RosterMinPlayers *int16
 	RosterMaxPlayers *int16
 	SkillLevelCap    *int16
 	Status           *DivisionStatus
+	ByePoints        common.Nullable[int16]
 }
 
 // isEmpty is whether the update changes nothing. A field added to the struct belongs here too.
 func (p UpdateDivisionServiceParams) isEmpty() bool {
 	return p.Name == nil && p.Format == nil && p.PlayDay == nil && !p.StartTime.Set &&
 		!p.MaxTeams.Set && p.RosterMinPlayers == nil && p.RosterMaxPlayers == nil &&
-		p.SkillLevelCap == nil && p.Status == nil
+		p.SkillLevelCap == nil && p.Status == nil && !p.ByePoints.Set
 }
 
 // BulkDeleteDivisionsResult is the outcome of a best-effort bulk delete: every requested
@@ -168,17 +169,19 @@ type CreateDivisionRequest struct {
 	SkillLevelCap    int16   `json:"skill_level_cap" validate:"min=1" example:"23"`
 }
 
-// UpdateDivisionRequest: send only what changes. start_time and max_teams accept null to clear.
+// UpdateDivisionRequest: send only what changes. start_time, max_teams and bye_points accept null to
+// clear.
 type UpdateDivisionRequest struct {
-	Name             *string          `json:"name,omitempty" example:"415 · Tuesday 8-Ball"`
-	Format           *string          `json:"format,omitempty" validate:"omitempty,oneof=8-ball 9-ball 10-ball" example:"8-ball" enums:"8-ball,9-ball,10-ball"`
-	PlayDay          *int16           `json:"play_day,omitempty" validate:"omitempty,min=1,max=7" example:"2" minimum:"1" maximum:"7"`
-	StartTime        Nullable[string] `json:"start_time" swaggertype:"string" example:"19:30"`
-	MaxTeams         Nullable[int16]  `json:"max_teams" swaggertype:"integer" example:"12"`
-	RosterMinPlayers *int16           `json:"roster_min_players,omitempty" validate:"omitempty,min=1" example:"5"`
-	RosterMaxPlayers *int16           `json:"roster_max_players,omitempty" validate:"omitempty,min=1" example:"8"`
-	SkillLevelCap    *int16           `json:"skill_level_cap,omitempty" validate:"omitempty,min=1" example:"23"`
-	Status           *string          `json:"status,omitempty" validate:"omitempty,oneof=DRAFT OPEN IN_PLAY COMPLETED" example:"OPEN" enums:"DRAFT,OPEN,IN_PLAY,COMPLETED"`
+	Name             *string                 `json:"name,omitempty" example:"415 · Tuesday 8-Ball"`
+	Format           *string                 `json:"format,omitempty" validate:"omitempty,oneof=8-ball 9-ball 10-ball" example:"8-ball" enums:"8-ball,9-ball,10-ball"`
+	PlayDay          *int16                  `json:"play_day,omitempty" validate:"omitempty,min=1,max=7" example:"2" minimum:"1" maximum:"7"`
+	StartTime        common.Nullable[string] `json:"start_time" swaggertype:"string" example:"19:30"`
+	MaxTeams         common.Nullable[int16]  `json:"max_teams" swaggertype:"integer" example:"12"`
+	RosterMinPlayers *int16                  `json:"roster_min_players,omitempty" validate:"omitempty,min=1" example:"5"`
+	RosterMaxPlayers *int16                  `json:"roster_max_players,omitempty" validate:"omitempty,min=1" example:"8"`
+	SkillLevelCap    *int16                  `json:"skill_level_cap,omitempty" validate:"omitempty,min=1" example:"23"`
+	Status           *string                 `json:"status,omitempty" validate:"omitempty,oneof=DRAFT OPEN IN_PLAY COMPLETED" example:"OPEN" enums:"DRAFT,OPEN,IN_PLAY,COMPLETED"`
+	ByePoints        common.Nullable[int16]  `json:"bye_points" swaggertype:"integer" example:"8"`
 }
 
 type DivisionResponse struct {
@@ -194,6 +197,7 @@ type DivisionResponse struct {
 	StartTime        *string   `json:"start_time" example:"19:30"`                   // league-local HH:MM; null until set
 	MaxTeams         *int      `json:"max_teams" example:"12"`                       // null: no limit set
 	Status           string    `json:"status" example:"IN_PLAY" enums:"DRAFT,OPEN,IN_PLAY,COMPLETED"`
+	ByePoints        *int      `json:"bye_points" example:"8"`  // what a team gets for a bye; null: not decided
 	TeamCount        int       `json:"team_count" example:"10"` // teams not deleted
 	CreatedAt        time.Time `json:"created_at"`
 	UpdatedAt        time.Time `json:"updated_at"`
@@ -213,6 +217,7 @@ func newDivisionResponse(division Division) DivisionResponse {
 		StartTime:        division.StartTime,
 		MaxTeams:         common.OptionalInt(division.MaxTeams),
 		Status:           string(division.Status),
+		ByePoints:        common.OptionalInt(division.ByePoints),
 		TeamCount:        int(division.TeamCount),
 		CreatedAt:        division.CreatedAt,
 		UpdatedAt:        division.UpdatedAt,

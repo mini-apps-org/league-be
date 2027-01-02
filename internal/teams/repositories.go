@@ -25,6 +25,9 @@ type Repository interface {
 
 	GetTeamInDivision(ctx context.Context, divisionID, teamID string) (*Team, error)
 
+	LockDivisionsByTeamIDs(ctx context.Context, teamIDs []string) error
+	ListPublishedScheduleTeamIDs(ctx context.Context, teamIDs []string) ([]string, error)
+
 	IsActiveTeamPlayer(ctx context.Context, teamID, playerID string) (bool, error)
 }
 

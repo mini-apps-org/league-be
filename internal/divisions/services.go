@@ -89,6 +89,8 @@ func (s *service) CreateDivision(ctx context.Context, params CreateDivisionServi
 		return nil, handler.MapFeatureError(ErrStartTimeWithoutPlayDay, divisionErrorMappings)
 	}
 
+	params.ByePoints = params.Format.defaultByePoints()
+
 	division, err := s.repo.CreateDivision(ctx, params)
 	return division, handler.MapFeatureError(err, divisionErrorMappings)
 }
@@ -102,7 +104,7 @@ func (s *service) CreateDivision(ctx context.Context, params CreateDivisionServi
 func (s *service) UpdateDivisionByID(ctx context.Context, id string, params UpdateDivisionServiceParams) (*Division, error) {
 	if params.isEmpty() {
 		return nil, handler.ErrorWithMessage(handler.CodeValidationFailed,
-			"supply at least one of name, format, play_day, start_time, max_teams, roster_min_players, roster_max_players, skill_level_cap or status", nil)
+			"supply at least one of name, format, play_day, start_time, max_teams, roster_min_players, roster_max_players, skill_level_cap, status or bye_points", nil)
 	}
 	if params.Name != nil {
 		trimmed := strings.TrimSpace(*params.Name)
@@ -119,6 +121,7 @@ func (s *service) UpdateDivisionByID(ctx context.Context, id string, params Upda
 		RosterMaxPlayers: params.RosterMaxPlayers,
 		SkillLevelCap:    params.SkillLevelCap,
 		Status:           params.Status,
+		ByePoints:        params.ByePoints.Value,
 	}
 	if err := fields.validate(); err != nil {
 		return nil, err
@@ -137,6 +140,13 @@ func (s *service) UpdateDivisionByID(ctx context.Context, id string, params Upda
 		if err := s.checkStoredDivisionRules(txCtx, current, params); err != nil {
 			return err
 		}
+		if err := checkByePointsLimit(current.Format, params); err != nil {
+			return err
+		}
+		// bye_points depends on the format, so a new format takes its own unless one was sent.
+		if params.Format != nil && *params.Format != current.Format && !params.ByePoints.Set {
+			params.ByePoints = common.Nullable[int16]{Set: true, Value: params.Format.defaultByePoints()}
+		}
 
 		division, err = s.repo.UpdateDivisionByID(txCtx, id, params)
 		return err
@@ -147,9 +157,23 @@ func (s *service) UpdateDivisionByID(ctx context.Context, id string, params Upda
 	return division, nil
 }
 
+// checkByePointsLimit holds bye_points to the format the division has after the update.
+func checkByePointsLimit(currentFormat DivisionFormat, params UpdateDivisionServiceParams) error {
+	format := currentFormat
+	if params.Format != nil {
+		format = *params.Format
+	}
+	if points := params.ByePoints.Value; points != nil && *points > format.maxByePoints() {
+		return handler.ErrorWithMessage(handler.CodeValidationFailed,
+			fmt.Sprintf("bye_points must be at most %d in %s", format.maxByePoints(), format), nil)
+	}
+	return nil
+}
+
 // checkStoredDivisionRules holds an update to the division as stored: max_teams not below its
-// teams, format fixed once it has matches, and a new night free of its players' other
-// divisions. Run it inside the update's transaction, after LockDivisionByID.
+// teams, format fixed once it has matches, night and start time fixed once its schedule is
+// published, and a new night free of its players' other divisions. Run it inside the update's
+// transaction, after LockDivisionByID.
 func (s *service) checkStoredDivisionRules(ctx context.Context, current *Division, params UpdateDivisionServiceParams) error {
 	if limit := params.MaxTeams.Value; limit != nil && int64(*limit) < current.TeamCount {
 		return handler.ErrorWithMessage(handler.CodeValidationFailed,
@@ -166,7 +190,19 @@ func (s *service) checkStoredDivisionRules(ctx context.Context, current *Divisio
 		}
 	}
 
-	if params.PlayDay != nil && (current.PlayDay == nil || *current.PlayDay != *params.PlayDay) {
+	hasNewPlayDay := params.PlayDay != nil && (current.PlayDay == nil || *current.PlayDay != *params.PlayDay)
+	hasNewStartTime := params.StartTime.Set && !equalStartTimes(current.StartTime, params.StartTime.Value)
+	if hasNewPlayDay || hasNewStartTime {
+		hasPublishedSchedule, err := s.repo.HasPublishedScheduleByID(ctx, current.ID)
+		if err != nil {
+			return err
+		}
+		if hasPublishedSchedule {
+			return ErrSchedulePublished
+		}
+	}
+
+	if hasNewPlayDay {
 		hasClashPlayers, err := s.repo.HasClashPlayersByPlayDay(ctx, current.ID, *params.PlayDay)
 		if err != nil {
 			return err
@@ -177,6 +213,13 @@ func (s *service) checkStoredDivisionRules(ctx context.Context, current *Divisio
 		}
 	}
 	return nil
+}
+
+func equalStartTimes(current, requested *string) bool {
+	if current == nil || requested == nil {
+		return current == requested
+	}
+	return *current == *requested
 }
 
 // BulkSoftDeleteDivisions soft-deletes the divisions without live teams, best effort: a
@@ -256,6 +299,7 @@ type divisionFields struct {
 	RosterMaxPlayers *int16
 	SkillLevelCap    *int16
 	Status           *DivisionStatus
+	ByePoints        *int16
 }
 
 // validate checks each supplied field alone, and min against max when both are supplied.
@@ -296,6 +340,9 @@ func (f divisionFields) validate() error {
 	}
 	if f.SkillLevelCap != nil && *f.SkillLevelCap < 1 {
 		return invalid("skill_level_cap must be at least 1")
+	}
+	if f.ByePoints != nil && *f.ByePoints < 0 {
+		return invalid("bye_points must be at least 0")
 	}
 	if f.Status != nil && !slices.Contains(divisionStatuses, *f.Status) {
 		return invalid("status must be one of " + common.JoinStrings(divisionStatuses, ", "))

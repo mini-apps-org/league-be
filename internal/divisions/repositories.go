@@ -15,7 +15,7 @@ const divisionColumns = `divisions.id, divisions.session_id, league_sessions.nam
 	divisions.name, divisions.format, divisions.skill_level_cap,
 	divisions.roster_min_players, divisions.roster_max_players,
 	divisions.play_day, to_char(divisions.start_time, 'HH24:MI') AS start_time,
-	divisions.max_teams, divisions.status,
+	divisions.max_teams, divisions.status, divisions.bye_points,
 	(SELECT count(*) FROM teams WHERE teams.division_id = divisions.id AND NOT teams.is_deleted) AS team_count,
 	divisions.created_at, divisions.updated_at`
 
@@ -31,6 +31,7 @@ type Repository interface {
 	GetDivisionByID(ctx context.Context, id string) (*Division, error)
 	LockDivisionByID(ctx context.Context, id string) error
 	HasMatchesByID(ctx context.Context, id string) (bool, error)
+	HasPublishedScheduleByID(ctx context.Context, id string) (bool, error)
 	HasClashPlayersByPlayDay(ctx context.Context, id string, playDay int16) (bool, error)
 	CreateDivision(ctx context.Context, params CreateDivisionServiceParams) (*Division, error)
 	UpdateDivisionByID(ctx context.Context, id string, params UpdateDivisionServiceParams) (*Division, error)

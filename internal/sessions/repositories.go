@@ -17,7 +17,7 @@ const sessionColumns = `
     ls.status, ls.is_active,
     (SELECT count(DISTINCT tm.week_no)
        FROM team_matches tm JOIN divisions d ON d.id = tm.division_id
-      WHERE d.session_id = ls.id) AS week_count,
+      WHERE d.session_id = ls.id AND tm.status <> 'DRAFT') AS week_count,
     EXISTS (SELECT 1
               FROM team_matches tm JOIN divisions d ON d.id = tm.division_id
              WHERE d.session_id = ls.id AND tm.status = 'PUBLISHED') AS has_submitted_results,

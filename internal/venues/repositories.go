@@ -2,19 +2,22 @@ package venues
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/nguyentanvinh/league-be/internal/platform/db"
 	"github.com/nguyentanvinh/league-be/internal/platform/handler/repo"
 )
 
-const venueColumns = "id, league_id, name, address, created_at, updated_at"
+const venueColumns = "id, league_id, name, address, matches_per_night, created_at, updated_at"
 
 type Repository interface {
 	ListVenues(ctx context.Context, params ListVenuesServiceParams) ([]Venue, error)
+	UpdateVenueByID(ctx context.Context, id string, params UpdateVenueServiceParams) (*Venue, error)
 }
 
 type repository struct {
@@ -50,4 +53,26 @@ func (r *repository) ListVenues(ctx context.Context, params ListVenuesServicePar
 		return nil, fmt.Errorf("venues: list venues: %w", err)
 	}
 	return venues, nil
+}
+
+func (r *repository) UpdateVenueByID(ctx context.Context, id string, params UpdateVenueServiceParams) (*Venue, error) {
+	const query = `
+UPDATE venues SET
+    matches_per_night = $2,
+    updated_at        = now()
+WHERE id = $1
+RETURNING ` + venueColumns
+	args := []any{
+		id,
+		params.MatchesPerNight.Value,
+	}
+
+	venue, err := repo.QueryOne[Venue](ctx, r.conn(ctx), query, args...)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, ErrVenueNotFound
+	}
+	if err != nil {
+		return nil, fmt.Errorf("venues: update venue %s: %w", id, err)
+	}
+	return venue, nil
 }

@@ -18,6 +18,7 @@ const (
 	PermissionFeatureVenues      PermissionFeature = "VENUE"
 	PermissionFeaturePlayers     PermissionFeature = "PLAYER"
 	PermissionFeatureMatches     PermissionFeature = "MATCH"
+	PermissionFeatureSchedules   PermissionFeature = "SCHEDULE"
 )
 
 type PermissionAction string

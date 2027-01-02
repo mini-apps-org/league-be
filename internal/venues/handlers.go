@@ -56,3 +56,38 @@ func (h *Handler) ListVenues(w http.ResponseWriter, r *http.Request) {
 		Metadata: handler.NewPageMetadata(len(items), page.Total, page.NextCursor),
 	})
 }
+
+// @Summary		Update a venue
+// @Description	Sets `matches_per_night`, the most team matches the venue takes on one night over every division; null for no limit. Schedules above it get a `VENUE_OVER_CAPACITY` warning and nothing else changes.
+// @Tags			venues
+// @Accept			json
+// @Produce		json
+// @Param			id		path		string						true	"venue id (uuid)"
+// @Param			body	body		venues.UpdateVenueRequest	true	"request body"
+// @Success		200		{object}	handler.SuccessResponse[venues.VenueResponse]
+// @Failure		400		{object}	handler.ErrorResponse	"400001 VALIDATION_FAILED"
+// @Failure		401		{object}	handler.ErrorResponse	"401001 SESSION_COOKIE_ABSENT | 401002 SESSION_INVALID"
+// @Failure		403		{object}	handler.ErrorResponse	"403001 CSRF_COOKIE_ABSENT | 403002 CSRF_TOKEN_MISMATCH | 403005 PERMISSION_DENIED"
+// @Failure		404		{object}	handler.ErrorResponse	"404001 NOT_FOUND"
+// @Security		CSRFToken
+// @Router			/venues/{id} [patch]
+func (h *Handler) UpdateVenueByID(w http.ResponseWriter, r *http.Request) {
+	id, err := handler.ParsePathUUID(r, "id")
+	if err != nil {
+		h.ReturnWithError(w, r, err)
+		return
+	}
+	var body UpdateVenueRequest
+	if err := h.DecodeJSON(w, r, &body); err != nil {
+		h.ReturnWithError(w, r, err)
+		return
+	}
+
+	venue, err := h.service.UpdateVenueByID(r.Context(), id, UpdateVenueServiceParams(body))
+	if err != nil {
+		h.ReturnWithError(w, r, err)
+		return
+	}
+
+	h.ReturnWithJSON(w, http.StatusOK, handler.SuccessResponse[VenueResponse]{Data: newVenueResponse(*venue)})
+}

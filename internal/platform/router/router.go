@@ -65,6 +65,7 @@ func (r *Router) NewRouter(ctx context.Context) (*mux.Router, error) {
 	r.registerVenueRoute(api, mw)
 	r.registerPlayerRoute(api, mw)
 	r.registerMatchRoute(api, mw, permissionService)
+	r.registerScheduleRoute(api, mw)
 
 	return router, nil
 }
