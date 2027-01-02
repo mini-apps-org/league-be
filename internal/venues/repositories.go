@@ -38,13 +38,12 @@ func (r *repository) ListVenues(ctx context.Context, params ListVenuesServicePar
 	)
 	if after := params.Page.After; after != nil {
 		args = append(args, after.LastValue, after.LastID)
-		filter = "(name, id) > ($1::text, $2::uuid)"
+		filter = "(name, id) > (?::text, ?::uuid)"
 	}
 	// Limit+1 is a lookahead: its presence tells the service a next page exists.
 	args = append(args, params.Page.Limit+1)
 
-	query := fmt.Sprintf("SELECT %s FROM venues WHERE %s ORDER BY name, id LIMIT $%d",
-		venueColumns, filter, len(args))
+	query := fmt.Sprintf("SELECT %s FROM venues WHERE %s ORDER BY name, id LIMIT ?", venueColumns, filter)
 
 	venues, err := repo.QueryAll[Venue](ctx, r.conn(ctx), query, args...)
 	if err != nil {

@@ -83,11 +83,11 @@ func (r *repository) UpdateScorekeepersLastSeenAt(ctx context.Context, teamMatch
 	const query = `
 UPDATE team_match_scorekeepers
 SET last_seen_at = now()
-WHERE team_match_id = $1 AND team_id = $2 AND scorekeeper_user_id = $3`
+WHERE team_match_id = ? AND team_id = ? AND scorekeeper_user_id = ?`
 	args := []any{
-		teamMatchID, // $1 team_match_id
-		teamID,      // $2 team_id
-		userID,      // $3 scorekeeper_user_id
+		teamMatchID, // team_match_id
+		teamID,      // team_id
+		userID,      // scorekeeper_user_id
 	}
 
 	if _, err := r.conn(ctx).Exec(ctx, query, args...); err != nil {
@@ -101,13 +101,13 @@ WHERE team_match_id = $1 AND team_id = $2 AND scorekeeper_user_id = $3`
 func (r *repository) CreateScorekeeper(ctx context.Context, key ScorekeeperKey, userID string) error {
 	const query = `
 INSERT INTO team_match_scorekeepers (team_match_id, team_id, match_order, scorekeeper_user_id)
-VALUES ($1, $2, $3, $4)
+VALUES (?, ?, ?, ?)
 ON CONFLICT (team_match_id, team_id, match_order) DO NOTHING`
 	args := []any{
-		key.TeamMatchID, // $1 team_match_id
-		key.TeamID,      // $2 team_id
-		key.MatchOrder,  // $3 match_order
-		userID,          // $4 scorekeeper_user_id
+		key.TeamMatchID, // team_match_id
+		key.TeamID,      // team_id
+		key.MatchOrder,  // match_order
+		userID,          // scorekeeper_user_id
 	}
 
 	if _, err := r.conn(ctx).Exec(ctx, query, args...); err != nil {
@@ -134,14 +134,14 @@ SELECT team_match_scorekeepers.match_order,
        now()             AS server_time
 FROM team_match_scorekeepers
 JOIN users scorekeeper ON scorekeeper.id = team_match_scorekeepers.scorekeeper_user_id
-WHERE team_match_scorekeepers.team_match_id = $1
-  AND team_match_scorekeepers.team_id = $2
-  AND team_match_scorekeepers.match_order = $3
+WHERE team_match_scorekeepers.team_match_id = ?
+  AND team_match_scorekeepers.team_id = ?
+  AND team_match_scorekeepers.match_order = ?
 FOR UPDATE OF team_match_scorekeepers`
 	args := []any{
-		key.TeamMatchID, // $1 team_match_id
-		key.TeamID,      // $2 team_id
-		key.MatchOrder,  // $3 match_order
+		key.TeamMatchID, // team_match_id
+		key.TeamID,      // team_id
+		key.MatchOrder,  // match_order
 	}
 
 	scorekeeper, err := repo.QueryOne[Scorekeeper](ctx, r.conn(ctx), query, args...)
@@ -159,20 +159,20 @@ FOR UPDATE OF team_match_scorekeepers`
 func (r *repository) UpdateScorekeeperHandover(ctx context.Context, key ScorekeeperKey, toUserID string, fromVersion int32) error {
 	const query = `
 UPDATE team_match_scorekeepers
-SET scorekeeper_user_id = $4,
+SET scorekeeper_user_id = ?,
     version             = version + 1,
     claimed_at          = now(),
     last_seen_at        = now()
-WHERE team_match_id = $1
-  AND team_id       = $2
-  AND match_order   = $3
-  AND version       = $5`
+WHERE team_match_id = ?
+  AND team_id       = ?
+  AND match_order   = ?
+  AND version       = ?`
 	args := []any{
-		key.TeamMatchID, // $1 team_match_id
-		key.TeamID,      // $2 team_id
-		key.MatchOrder,  // $3 match_order
-		toUserID,        // $4 scorekeeper_user_id
-		fromVersion,     // $5 the request's from_version
+		toUserID,        // scorekeeper_user_id
+		key.TeamMatchID, // team_match_id
+		key.TeamID,      // team_id
+		key.MatchOrder,  // match_order
+		fromVersion,     // the request's from_version
 	}
 
 	tag, err := r.conn(ctx).Exec(ctx, query, args...)
@@ -194,7 +194,7 @@ func (r *repository) UpdateExpiredTakeoverRequests(ctx context.Context, teamMatc
 WITH expired AS (
     SELECT id, team_match_id, team_id, match_order, requested_by, from_version
     FROM team_match_takeover_requests
-    WHERE team_match_id = $1 AND team_id = $2 AND status = 'PENDING' AND expires_at <= now()
+    WHERE team_match_id = ? AND team_id = ? AND status = 'PENDING' AND expires_at <= now()
     FOR UPDATE
 ), granted AS (
     UPDATE team_match_scorekeepers
@@ -216,8 +216,8 @@ SET status      = CASE WHEN team_match_takeover_requests.id IN (SELECT id FROM g
 FROM expired
 WHERE team_match_takeover_requests.id = expired.id`
 	args := []any{
-		teamMatchID, // $1 team_match_id
-		teamID,      // $2 team_id
+		teamMatchID, // team_match_id
+		teamID,      // team_id
 	}
 
 	if _, err := r.conn(ctx).Exec(ctx, query, args...); err != nil {
@@ -231,15 +231,15 @@ WHERE team_match_takeover_requests.id = expired.id`
 func (r *repository) CreateTakeoverRequest(ctx context.Context, key ScorekeeperKey, userID string, fromVersion int32) (string, error) {
 	const query = `
 INSERT INTO team_match_takeover_requests (team_match_id, team_id, match_order, requested_by, from_version, expires_at)
-VALUES ($1, $2, $3, $4, $5, now() + $6 * interval '1 second')
+VALUES (?, ?, ?, ?, ?, now() + ? * interval '1 second')
 RETURNING id`
 	args := []any{
-		key.TeamMatchID,                        // $1 team_match_id
-		key.TeamID,                             // $2 team_id
-		key.MatchOrder,                         // $3 match_order
-		userID,                                 // $4 requested_by
-		fromVersion,                            // $5 from_version
-		int(takeoverRequestDuration.Seconds()), // $6 seconds to answer
+		key.TeamMatchID,                        // team_match_id
+		key.TeamID,                             // team_id
+		key.MatchOrder,                         // match_order
+		userID,                                 // requested_by
+		fromVersion,                            // from_version
+		int(takeoverRequestDuration.Seconds()), // seconds to answer
 	}
 
 	var id string
@@ -265,13 +265,13 @@ func (r *repository) LockTakeoverRequestByID(ctx context.Context, teamMatchID, t
 
 func (r *repository) getTakeoverRequest(ctx context.Context, teamMatchID, teamID, id, lockClause string) (*TakeoverRequest, error) {
 	query := `SELECT ` + takeoverRequestColumns + ` FROM ` + takeoverRequestTables + `
-WHERE team_match_takeover_requests.id = $1
-  AND team_match_takeover_requests.team_match_id = $2
-  AND team_match_takeover_requests.team_id = $3` + lockClause
+WHERE team_match_takeover_requests.id = ?
+  AND team_match_takeover_requests.team_match_id = ?
+  AND team_match_takeover_requests.team_id = ?` + lockClause
 	args := []any{
-		id,          // $1 id
-		teamMatchID, // $2 team_match_id
-		teamID,      // $3 team_id
+		id,          // id
+		teamMatchID, // team_match_id
+		teamID,      // team_id
 	}
 
 	request, err := repo.QueryOne[TakeoverRequest](ctx, r.conn(ctx), query, args...)
@@ -289,18 +289,18 @@ WHERE team_match_takeover_requests.id = $1
 func (r *repository) UpdateTakeoverRequestResolution(ctx context.Context, id string, params ResolveTakeoverRequestServiceParams) error {
 	const query = `
 UPDATE team_match_takeover_requests
-SET status                 = $2,
-    resolved_by            = $3,
+SET status                 = ?,
+    resolved_by            = ?,
     resolved_at            = now(),
-    handoff_draft          = $4,
-    handoff_schema_version = $5
-WHERE id = $1 AND status = 'PENDING'`
+    handoff_draft          = ?,
+    handoff_schema_version = ?
+WHERE id = ? AND status = 'PENDING'`
 	args := []any{
-		id,                   // $1 id
-		params.Status,        // $2 status
-		params.ResolvedBy,    // $3 resolved_by
-		[]byte(params.Draft), // $4 handoff_draft, raw JSON or NULL
-		params.SchemaVersion, // $5 handoff_schema_version
+		params.Status,        // status
+		params.ResolvedBy,    // resolved_by
+		[]byte(params.Draft), // handoff_draft, raw JSON or NULL
+		params.SchemaVersion, // handoff_schema_version
+		id,                   // id
 	}
 
 	tag, err := r.conn(ctx).Exec(ctx, query, args...)
@@ -319,7 +319,7 @@ func (r *repository) UpdateTakeoverRequestDelivered(ctx context.Context, id stri
 	const query = `
 UPDATE team_match_takeover_requests
 SET handoff_delivered_at = now()
-WHERE id = $1 AND status = 'RELEASED' AND handoff_delivered_at IS NULL`
+WHERE id = ? AND status = 'RELEASED' AND handoff_delivered_at IS NULL`
 	args := []any{
 		id,
 	}
@@ -336,11 +336,11 @@ func (r *repository) IsSubmissionLocked(ctx context.Context, teamMatchID, teamID
 	const query = `
 SELECT EXISTS (
     SELECT 1 FROM team_match_submissions
-    WHERE team_match_id = $1 AND team_id = $2 AND is_locked
+    WHERE team_match_id = ? AND team_id = ? AND is_locked
 )`
 	args := []any{
-		teamMatchID, // $1 team_match_id
-		teamID,      // $2 team_id
+		teamMatchID, // team_match_id
+		teamID,      // team_id
 	}
 
 	var isLocked bool

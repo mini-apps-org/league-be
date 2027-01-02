@@ -34,13 +34,13 @@ var constraintErrors = map[string]error{
 func (r *repository) CreatePlayer(ctx context.Context, params CreatePlayerServiceParams) (*Player, error) {
 	const query = `
 INSERT INTO players (full_name, skill_level, is_paid, status)
-VALUES ($1, $2, $3, $4)
+VALUES (?, ?, ?, ?)
 RETURNING ` + playerColumns
 	args := []any{
-		params.FullName,   // $1 full_name
-		params.SkillLevel, // $2 skill_level
-		params.IsPaid,     // $3 is_paid
-		params.Status,     // $4 status
+		params.FullName,   // full_name
+		params.SkillLevel, // skill_level
+		params.IsPaid,     // is_paid
+		params.Status,     // status
 	}
 
 	player, err := repo.QueryOne[Player](ctx, r.conn(ctx), query, args...)
@@ -58,19 +58,19 @@ RETURNING ` + playerColumns
 func (r *repository) UpdatePlayerByID(ctx context.Context, id string, params UpdatePlayerServiceParams) (*Player, error) {
 	const query = `
 UPDATE players SET
-    full_name   = COALESCE($2, full_name),
-    skill_level = COALESCE($3, skill_level),
-    is_paid     = COALESCE($4, is_paid),
-    status      = COALESCE($5, status),
+    full_name   = COALESCE(?, full_name),
+    skill_level = COALESCE(?, skill_level),
+    is_paid     = COALESCE(?, is_paid),
+    status      = COALESCE(?, status),
     updated_at  = now()
-WHERE id = $1 AND NOT is_deleted
+WHERE id = ? AND NOT is_deleted
 RETURNING ` + playerColumns
 	args := []any{
-		id,                // $1 id
-		params.FullName,   // $2 full_name, NULL leaves it
-		params.SkillLevel, // $3 skill_level, NULL leaves it
-		params.IsPaid,     // $4 is_paid, NULL leaves it
-		params.Status,     // $5 status, NULL leaves it
+		params.FullName,   // full_name, NULL leaves it
+		params.SkillLevel, // skill_level, NULL leaves it
+		params.IsPaid,     // is_paid, NULL leaves it
+		params.Status,     // status, NULL leaves it
+		id,                // id
 	}
 
 	player, err := repo.QueryOne[Player](ctx, r.conn(ctx), query, args...)
@@ -86,13 +86,13 @@ RETURNING ` + playerColumns
 func (r *repository) CreateSkillLevelHistory(ctx context.Context, params CreateSkillLevelHistoryParams) error {
 	const query = `
 INSERT INTO skill_level_history (player_id, old_skill_level, new_skill_level, reason, changed_by)
-VALUES ($1, $2, $3, $4, $5)`
+VALUES (?, ?, ?, ?, ?)`
 	args := []any{
-		params.PlayerID,      // $1 player_id
-		params.OldSkillLevel, // $2 old_skill_level
-		params.NewSkillLevel, // $3 new_skill_level
-		params.Reason,        // $4 reason
-		params.ChangedBy,     // $5 changed_by
+		params.PlayerID,      // player_id
+		params.OldSkillLevel, // old_skill_level
+		params.NewSkillLevel, // new_skill_level
+		params.Reason,        // reason
+		params.ChangedBy,     // changed_by
 	}
 
 	if _, err := r.conn(ctx).Exec(ctx, query, args...); err != nil {
@@ -113,7 +113,7 @@ WITH player AS (
     UPDATE players SET
         is_deleted = true,
         updated_at = now()
-    WHERE id = $1 AND NOT is_deleted
+    WHERE id = ? AND NOT is_deleted
     RETURNING id
 ), closed_rosters AS (
     UPDATE team_rosters SET
@@ -123,7 +123,7 @@ WITH player AS (
     RETURNING division_id, team_id, player_id
 ), removed_events AS (
     INSERT INTO team_roster_events (division_id, team_id, player_id, event_type, changed_by)
-    SELECT division_id, team_id, player_id, 'REMOVED', $2 FROM closed_rosters
+    SELECT division_id, team_id, player_id, 'REMOVED', ? FROM closed_rosters
 ), cleared_captains AS (
     UPDATE teams SET
         captain_player_id = NULL,
@@ -132,8 +132,8 @@ WITH player AS (
 )
 SELECT count(*) FROM player`
 	args := []any{
-		id,        // $1 player id
-		changedBy, // $2 changed_by of the REMOVED events
+		id,        // player id
+		changedBy, // changed_by of the REMOVED events
 	}
 
 	var deleted int64
@@ -150,7 +150,7 @@ SELECT count(*) FROM player`
 // no child rows: a roster entry, roster event, skill level change, match or stats row
 // fails a foreign key, and the player stays (ErrPlayerHasHistory).
 func (r *repository) PermanentDeletePlayerByID(ctx context.Context, id string) error {
-	const query = `DELETE FROM players WHERE id = $1 AND is_deleted`
+	const query = `DELETE FROM players WHERE id = ? AND is_deleted`
 	args := []any{
 		id,
 	}
@@ -170,7 +170,7 @@ func (r *repository) PermanentDeletePlayerByID(ctx context.Context, id string) e
 
 // missingOrLivePlayerError explains why a permanent delete matched nothing.
 func (r *repository) missingOrLivePlayerError(ctx context.Context, id string) error {
-	const query = `SELECT EXISTS (SELECT 1 FROM players WHERE id = $1)`
+	const query = `SELECT EXISTS (SELECT 1 FROM players WHERE id = ?)`
 	args := []any{
 		id,
 	}

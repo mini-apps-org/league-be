@@ -18,17 +18,16 @@ func (r *repository) ListDivisions(ctx context.Context, params ListDivisionsServ
 	)
 	if params.SessionID != "" {
 		args = append(args, params.SessionID)
-		filters = append(filters, fmt.Sprintf("divisions.session_id = $%d", len(args)))
+		filters = append(filters, "divisions.session_id = ?")
 	}
 	if after := params.Page.After; after != nil {
 		args = append(args, after.LastValue, after.LastID)
-		filters = append(filters, fmt.Sprintf("(divisions.name, divisions.id) > ($%d::text, $%d::uuid)",
-			len(args)-1, len(args)))
+		filters = append(filters, "(divisions.name, divisions.id) > (?::text, ?::uuid)")
 	}
 	args = append(args, params.Page.Limit+1)
 
-	query := fmt.Sprintf("SELECT %s FROM %s WHERE %s ORDER BY divisions.name, divisions.id LIMIT $%d",
-		divisionColumns, divisionTables, strings.Join(filters, " AND "), len(args))
+	query := fmt.Sprintf("SELECT %s FROM %s WHERE %s ORDER BY divisions.name, divisions.id LIMIT ?",
+		divisionColumns, divisionTables, strings.Join(filters, " AND "))
 
 	divisions, err := repo.QueryAll[Division](ctx, r.conn(ctx), query, args...)
 	if err != nil {
@@ -38,7 +37,7 @@ func (r *repository) ListDivisions(ctx context.Context, params ListDivisionsServ
 }
 
 func (r *repository) GetDivisionByID(ctx context.Context, id string) (*Division, error) {
-	const query = `SELECT ` + divisionColumns + ` FROM ` + divisionTables + ` WHERE divisions.id = $1 AND NOT divisions.is_deleted`
+	const query = `SELECT ` + divisionColumns + ` FROM ` + divisionTables + ` WHERE divisions.id = ? AND NOT divisions.is_deleted`
 	args := []any{
 		id,
 	}
@@ -55,7 +54,7 @@ func (r *repository) GetDivisionByID(ctx context.Context, id string) (*Division,
 
 // HasMatchesByID is whether any fixture was generated for the division; its format is then fixed.
 func (r *repository) HasMatchesByID(ctx context.Context, id string) (bool, error) {
-	const query = `SELECT EXISTS (SELECT 1 FROM team_matches WHERE division_id = $1)`
+	const query = `SELECT EXISTS (SELECT 1 FROM team_matches WHERE division_id = ?)`
 	args := []any{
 		id,
 	}
@@ -82,13 +81,13 @@ SELECT EXISTS (
     JOIN teams their_team       ON their_team.id = theirs.team_id AND NOT their_team.is_deleted
     JOIN divisions other        ON other.id = theirs.division_id
                                AND other.session_id = this.session_id
-                               AND other.play_day = $2
+                               AND other.play_day = ?
                                AND NOT other.is_deleted
-    WHERE this.id = $1
+    WHERE this.id = ?
 )`
 	args := []any{
-		id,      // $1 division id
-		playDay, // $2 the night asked for
+		playDay, // the night asked for
+		id,      // division id
 	}
 
 	var hasClashPlayers bool
