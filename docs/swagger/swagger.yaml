@@ -49,6 +49,8 @@ definitions:
         items:
           type: string
         type: array
+    required:
+    - ids
     type: object
   divisions.BulkDeleteDivisionsResponse:
     properties:
@@ -73,6 +75,7 @@ definitions:
       max_teams:
         description: 'null: no limit'
         example: 12
+        minimum: 1
         type: integer
       name:
         example: 415 · Tuesday 8-Ball
@@ -85,20 +88,27 @@ definitions:
         type: integer
       roster_max_players:
         example: 8
+        minimum: 1
         type: integer
       roster_min_players:
         example: 5
+        minimum: 1
         type: integer
       session_id:
         format: uuid
         type: string
       skill_level_cap:
         example: 23
+        minimum: 1
         type: integer
       start_time:
         description: league-local HH:MM; needs play_day
         example: "19:30"
         type: string
+    required:
+    - format
+    - name
+    - session_id
     type: object
   divisions.DivisionResponse:
     properties:
@@ -179,12 +189,15 @@ definitions:
         type: integer
       roster_max_players:
         example: 8
+        minimum: 1
         type: integer
       roster_min_players:
         example: 5
+        minimum: 1
         type: integer
       skill_level_cap:
         example: 23
+        minimum: 1
         type: integer
       start_time:
         example: "19:30"
@@ -615,6 +628,9 @@ definitions:
         description: The other side's put-up player, credited with the win.
         format: uuid
         type: string
+    required:
+    - forfeiting_side
+    - winner_player_id
     type: object
   matches.LastResetResponse:
     properties:
@@ -757,6 +773,8 @@ definitions:
     properties:
       match_order:
         example: 2
+        maximum: 5
+        minimum: 1
         type: integer
       side:
         enum:
@@ -764,6 +782,8 @@ definitions:
         - AWAY
         example: HOME
         type: string
+    required:
+    - side
     type: object
   matches.PublishTeamMatchRequest:
     properties:
@@ -829,6 +849,9 @@ definitions:
       home_player_id:
         format: uuid
         type: string
+    required:
+    - away_player_id
+    - home_player_id
     type: object
   matches.ReplayRequestResponse:
     properties:
@@ -982,29 +1005,37 @@ definitions:
     properties:
       away_def_shots:
         example: 0
+        minimum: 0
         type: integer
       away_games:
         example: 5
+        minimum: 0
         type: integer
       away_innings:
         example: 7
+        minimum: 0
         type: integer
       away_timeouts:
         example: 0
+        minimum: 0
         type: integer
       home_def_shots:
         example: 1
+        minimum: 0
         type: integer
       home_games:
         example: 2
+        minimum: 0
         type: integer
       home_innings:
         example: 8
+        minimum: 0
         type: integer
       home_timeouts:
         description: Time-outs each player used in the whole match; 0 when an older
           phone leaves them out.
         example: 1
+        minimum: 0
         type: integer
       lag_winner_side:
         description: |-
@@ -1026,15 +1057,20 @@ definitions:
         type: integer
       total_innings:
         example: 14
+        minimum: 0
         type: integer
+    required:
+    - scorekeeper_version
     type: object
   matches.SubmitRackRequest:
     properties:
       away_def_shots:
         example: 1
+        minimum: 0
         type: integer
       away_innings:
         example: 2
+        minimum: 0
         type: integer
       breaker_side:
         enum:
@@ -1044,9 +1080,11 @@ definitions:
         type: string
       home_def_shots:
         example: 0
+        minimum: 0
         type: integer
       home_innings:
         example: 2
+        minimum: 0
         type: integer
       outcome:
         enum:
@@ -1060,9 +1098,11 @@ definitions:
         type: string
       rack_no:
         example: 1
+        minimum: 1
         type: integer
       total_innings:
         example: 3
+        minimum: 0
         type: integer
       winner_side:
         enum:
@@ -1070,6 +1110,9 @@ definitions:
         - AWAY
         example: AWAY
         type: string
+    required:
+    - breaker_side
+    - winner_side
     type: object
   matches.TakeoverRequestResponse:
     properties:
@@ -1317,6 +1360,8 @@ definitions:
         description: 'RELEASE only: the draft''s shape, owned by the FE'
         example: 1
         type: integer
+    required:
+    - decision
     type: object
   matches.UpdateTeamMatchFirstPutUpRequest:
     properties:
@@ -1326,6 +1371,8 @@ definitions:
         - AWAY
         example: HOME
         type: string
+    required:
+    - first_put_up_side
     type: object
   matches.UpsertReplayRequestRequest:
     properties:
@@ -1337,6 +1384,9 @@ definitions:
       player_id:
         format: uuid
         type: string
+    required:
+    - is_agreed
+    - player_id
     type: object
   permissions.PermissionResponse:
     properties:
@@ -1372,6 +1422,8 @@ definitions:
         type: boolean
       skill_level:
         example: 5
+        maximum: 7
+        minimum: 2
         type: integer
       status:
         enum:
@@ -1379,6 +1431,8 @@ definitions:
         - INACTIVE
         example: ACTIVE
         type: string
+    required:
+    - full_name
     type: object
   players.PlayerPastTeamResponse:
     properties:
@@ -1526,6 +1580,8 @@ definitions:
         type: boolean
       skill_level:
         example: 6
+        maximum: 7
+        minimum: 2
         type: integer
       skill_level_reason:
         example: Won the division playoffs
@@ -1548,6 +1604,9 @@ definitions:
       name:
         example: League Operator
         type: string
+    required:
+    - code
+    - name
     type: object
   roles.RoleCode:
     enum:
@@ -1606,6 +1665,8 @@ definitions:
         items:
           type: string
         type: array
+    required:
+    - ids
     type: object
   sessions.BulkDeleteSessionsResponse:
     properties:
@@ -1776,6 +1837,8 @@ definitions:
       player_id:
         example: 2d9c4b1e-8f3a-4c57-b6d2-0e7a1f5c9b30
         type: string
+    required:
+    - player_id
     type: object
   team-rosters.RosterConfirmationResponse:
     properties:
@@ -1851,6 +1914,8 @@ definitions:
       team_id:
         example: 5e8a2c1d-3b7f-4a90-8c6e-2d1f0b9a7e44
         type: string
+    required:
+    - team_id
     type: object
   teams.BulkDeleteTeamFailureResponse:
     properties:
@@ -1872,6 +1937,8 @@ definitions:
         items:
           type: string
         type: array
+    required:
+    - ids
     type: object
   teams.BulkDeleteTeamsResponse:
     properties:
@@ -1897,6 +1964,10 @@ definitions:
         type: string
       venue_id:
         type: string
+    required:
+    - division_id
+    - name
+    - team_code
     type: object
   teams.TeamResponse:
     properties:
