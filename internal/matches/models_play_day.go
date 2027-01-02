@@ -51,15 +51,15 @@ type RackResult struct {
 }
 
 type SubmitRackRequest struct {
-	RackNo       int     `json:"rack_no" example:"1"`
-	BreakerSide  string  `json:"breaker_side" example:"HOME" enums:"HOME,AWAY"`
-	WinnerSide   string  `json:"winner_side" example:"AWAY" enums:"HOME,AWAY"`
-	Outcome      *string `json:"outcome" example:"MAKE_8" enums:"MAKE_8,BREAK_AND_RUN,EIGHT_ON_BREAK,EARLY_8,SCRATCH_ON_8,WRONG_POCKET_8"`
-	TotalInnings int     `json:"total_innings" example:"3"`
-	HomeInnings  int     `json:"home_innings" example:"2"`
-	AwayInnings  int     `json:"away_innings" example:"2"`
-	HomeDefShots int     `json:"home_def_shots" example:"0"`
-	AwayDefShots int     `json:"away_def_shots" example:"1"`
+	RackNo       int     `json:"rack_no" validate:"min=1" example:"1"`
+	BreakerSide  string  `json:"breaker_side" validate:"required,oneof=HOME AWAY" example:"HOME" enums:"HOME,AWAY"`
+	WinnerSide   string  `json:"winner_side" validate:"required,oneof=HOME AWAY" example:"AWAY" enums:"HOME,AWAY"`
+	Outcome      *string `json:"outcome" validate:"omitempty,oneof=MAKE_8 BREAK_AND_RUN EIGHT_ON_BREAK EARLY_8 SCRATCH_ON_8 WRONG_POCKET_8" example:"MAKE_8" enums:"MAKE_8,BREAK_AND_RUN,EIGHT_ON_BREAK,EARLY_8,SCRATCH_ON_8,WRONG_POCKET_8"`
+	TotalInnings int     `json:"total_innings" validate:"min=0" example:"3"`
+	HomeInnings  int     `json:"home_innings" validate:"min=0" example:"2"`
+	AwayInnings  int     `json:"away_innings" validate:"min=0" example:"2"`
+	HomeDefShots int     `json:"home_def_shots" validate:"min=0" example:"0"`
+	AwayDefShots int     `json:"away_def_shots" validate:"min=0" example:"1"`
 }
 
 func newRackResults(requests []SubmitRackRequest) []RackResult {
@@ -295,9 +295,9 @@ type LastResetResponse struct {
 }
 
 type UpsertReplayRequestRequest struct {
-	PlayerID string `json:"player_id" format:"uuid"`
+	PlayerID string `json:"player_id" validate:"required,uuid" format:"uuid"`
 	// true when the player agrees to play twice, false when they decline. Required.
-	IsAgreed *bool `json:"is_agreed" example:"true"`
+	IsAgreed *bool `json:"is_agreed" validate:"required" example:"true"`
 }
 
 // ForfeitPlayerMatchServiceParams logs Match MatchOrder as forfeited by ForfeitingSide at
@@ -310,7 +310,7 @@ type ForfeitPlayerMatchServiceParams struct {
 }
 
 type ForfeitPlayerMatchRequest struct {
-	ForfeitingSide string `json:"forfeiting_side" example:"AWAY" enums:"HOME,AWAY"`
+	ForfeitingSide string `json:"forfeiting_side" validate:"required,oneof=HOME AWAY" example:"AWAY" enums:"HOME,AWAY"`
 	// The other side's put-up player, credited with the win.
-	WinnerPlayerID string `json:"winner_player_id" format:"uuid"`
+	WinnerPlayerID string `json:"winner_player_id" validate:"required,uuid" format:"uuid"`
 }

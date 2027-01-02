@@ -34,7 +34,7 @@ func (h *Handler) CreateMatch(w http.ResponseWriter, r *http.Request) {
 	}
 	var body CreateMatchRequest
 	if err := h.DecodeJSON(w, r, &body); err != nil {
-		h.ReturnWithError(w, r, handler.InvalidJSONBodyError(err))
+		h.ReturnWithError(w, r, err)
 		return
 	}
 
@@ -80,7 +80,7 @@ func (h *Handler) UpdateMatchByID(w http.ResponseWriter, r *http.Request) {
 	}
 	var body UpdateMatchRequest
 	if err := h.DecodeJSON(w, r, &body); err != nil {
-		h.ReturnWithError(w, r, handler.InvalidJSONBodyError(err))
+		h.ReturnWithError(w, r, err)
 		return
 	}
 
@@ -126,7 +126,7 @@ func (h *Handler) DeleteMatchByID(w http.ResponseWriter, r *http.Request) {
 	}
 	var body DeleteMatchRequest
 	if err := h.DecodeJSON(w, r, &body); err != nil {
-		h.ReturnWithError(w, r, handler.InvalidJSONBodyError(err))
+		h.ReturnWithError(w, r, err)
 		return
 	}
 
@@ -168,7 +168,7 @@ func (h *Handler) CheckMatchUpdate(w http.ResponseWriter, r *http.Request) {
 	}
 	var body UpdateMatchRequest
 	if err := h.DecodeJSON(w, r, &body); err != nil {
-		h.ReturnWithError(w, r, handler.InvalidJSONBodyError(err))
+		h.ReturnWithError(w, r, err)
 		return
 	}
 
@@ -204,7 +204,7 @@ func (h *Handler) PreviewSeasonChange(w http.ResponseWriter, r *http.Request) {
 	}
 	var body PreviewSeasonChangeRequest
 	if err := h.DecodeJSON(w, r, &body); err != nil {
-		h.ReturnWithError(w, r, handler.InvalidJSONBodyError(err))
+		h.ReturnWithError(w, r, err)
 		return
 	}
 
@@ -244,7 +244,7 @@ func (h *Handler) ApplySeasonChange(w http.ResponseWriter, r *http.Request) {
 	}
 	var body ApplySeasonChangeRequest
 	if err := h.DecodeJSON(w, r, &body); err != nil {
-		h.ReturnWithError(w, r, handler.InvalidJSONBodyError(err))
+		h.ReturnWithError(w, r, err)
 		return
 	}
 

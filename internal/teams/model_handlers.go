@@ -8,17 +8,17 @@ import (
 )
 
 type CreateTeamRequest struct {
-	DivisionID string  `json:"division_id" example:"7b1f0a52-2c6e-4d0a-9a3e-1f0c2b9d4e11"`
-	TeamCode   string  `json:"team_code" example:"41503"`
-	Name       string  `json:"name" example:"Cue Masters"`
-	VenueID    *string `json:"venue_id,omitempty"`
+	DivisionID string  `json:"division_id" validate:"required,uuid" example:"7b1f0a52-2c6e-4d0a-9a3e-1f0c2b9d4e11"`
+	TeamCode   string  `json:"team_code" validate:"required" example:"41503"`
+	Name       string  `json:"name" validate:"required" example:"Cue Masters"`
+	VenueID    *string `json:"venue_id,omitempty" validate:"omitempty,uuid"`
 }
 
 type UpdateTeamRequest struct {
 	TeamCode        *string `json:"team_code,omitempty" example:"41503"`
 	Name            *string `json:"name,omitempty" example:"Cue Masters"`
-	CaptainPlayerID *string `json:"captain_player_id,omitempty"`
-	VenueID         *string `json:"venue_id,omitempty"`
+	CaptainPlayerID *string `json:"captain_player_id,omitempty" validate:"omitempty,uuid"`
+	VenueID         *string `json:"venue_id,omitempty" validate:"omitempty,uuid"`
 }
 
 type TeamResponse struct {
@@ -36,7 +36,7 @@ type TeamResponse struct {
 // rename leaves a response field unfilled.
 
 type BulkDeleteTeamsRequest struct {
-	IDs []string `json:"ids" example:"5e8a2c1d-3b7f-4a90-8c6e-2d1f0b9a7e44"`
+	IDs []string `json:"ids" validate:"required,dive,uuid" example:"5e8a2c1d-3b7f-4a90-8c6e-2d1f0b9a7e44"`
 }
 
 // BulkDeleteTeamsResponse lists every requested team once: deleted, or failed with the

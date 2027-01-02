@@ -14,7 +14,7 @@ import (
 func (r *Router) registerScheduleRoute(api *mux.Router, mw middleware.Middleware) {
 	scheduleRepo := schedules.NewRepo(r.Pool, r.Logger)
 	scheduleService := schedules.NewService(scheduleRepo, db.NewTransactor(r.Pool), r.Logger)
-	scheduleHandler := schedules.NewHandler(r.Config, scheduleService)
+	scheduleHandler := schedules.NewHandler(r.Config, r.Logger, scheduleService)
 
 	guard := func(feature config.PermissionFeature, next http.HandlerFunc) http.Handler {
 		return mw.RequireSession(mw.RequirePermission(feature, next))

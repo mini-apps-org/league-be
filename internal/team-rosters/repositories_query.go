@@ -43,21 +43,16 @@ func (r *repository) ListRosterPlayersByTeamID(ctx context.Context, params ListR
 	column, columnType := rosterSortColumn(params.Sort.Field)
 	if after := params.Page.After; after != nil {
 		args = append(args, after.LastValue, after.LastID)
-		var (
-			operator             = params.Sort.KeysetOperator() // ">" ascending, "<" descending
-			lastValuePlaceholder = len(args) - 1                // $n of after.LastValue
-			lastIDPlaceholder    = len(args)                    // $n of after.LastID
-		)
-		// Rows after the cursor's row in this sort, e.g. (p.full_name, p.id) > ($3::text, $4::uuid).
-		keysetFilter := fmt.Sprintf("(%s, p.id) %s ($%d::%s, $%d::uuid)",
-			column, operator, lastValuePlaceholder, columnType, lastIDPlaceholder)
+		operator := params.Sort.KeysetOperator() // ">" ascending, "<" descending
+		// Rows after the cursor's row in this sort, e.g. (p.full_name, p.id) > (?::text, ?::uuid).
+		keysetFilter := fmt.Sprintf("(%s, p.id) %s (?::%s, ?::uuid)", column, operator, columnType)
 		filters = append(filters, keysetFilter)
 	}
 	args = append(args, params.Page.Limit+1)
 
-	query := fmt.Sprintf("%s\n  AND %s\nORDER BY %s %s, p.id %s\nLIMIT $%d",
+	query := fmt.Sprintf("%s\n  AND %s\nORDER BY %s %s, p.id %s\nLIMIT ?",
 		rosterPlayerSelect, strings.Join(filters, " AND "),
-		column, params.Sort.Direction(), params.Sort.Direction(), len(args))
+		column, params.Sort.Direction(), params.Sort.Direction())
 
 	players, err := repo.QueryAll[RosterPlayer](ctx, r.conn(ctx), query, args...)
 	if err != nil {
@@ -87,28 +82,29 @@ func (r *repository) CountRosterPlayersByTeamID(ctx context.Context, params List
 
 // rosterListFilters builds the WHERE clauses and args of the roster list and its count.
 func rosterListFilters(params ListRosterPlayersServiceParams) (filters []string, args []any) {
-	add := func(clause string, value any) {
-		args = append(args, value)
-		filters = append(filters, fmt.Sprintf(clause, len(args)))
+	add := func(clause string, values ...any) {
+		args = append(args, values...)
+		filters = append(filters, clause)
 	}
 
-	add("tr.division_id = $%d", params.DivisionID)
-	add("tr.team_id = $%d", params.TeamID)
+	add("tr.division_id = ?", params.DivisionID)
+	add("tr.team_id = ?", params.TeamID)
 	if params.Query != "" {
-		add(`(p.full_name ILIKE '%%' || $%[1]d || '%%' OR p.member_id LIKE '%%' || $%[1]d || '%%')`, common.EscapeLike(params.Query))
+		search := common.EscapeLike(params.Query)
+		add(`(p.full_name ILIKE '%' || ? || '%' OR p.member_id LIKE '%' || ? || '%')`, search, search)
 	}
 	return filters, args
 }
 
 func (r *repository) GetRosterPlayer(ctx context.Context, params RosterEntryServiceParams) (*RosterPlayer, error) {
 	const query = rosterPlayerSelect + `
-  AND tr.division_id = $1
-  AND tr.team_id = $2
-  AND tr.player_id = $3`
+  AND tr.division_id = ?
+  AND tr.team_id = ?
+  AND tr.player_id = ?`
 	args := []any{
-		params.DivisionID, // $1 division_id
-		params.TeamID,     // $2 team_id
-		params.PlayerID,   // $3 player_id
+		params.DivisionID, // division_id
+		params.TeamID,     // team_id
+		params.PlayerID,   // player_id
 	}
 
 	player, err := repo.QueryOne[RosterPlayer](ctx, r.conn(ctx), query, args...)
@@ -123,7 +119,7 @@ func (r *repository) GetRosterPlayer(ctx context.Context, params RosterEntryServ
 
 // GetPlayerIDByUserID returns the player linked to an account, or ErrPlayerNotFound.
 func (r *repository) GetPlayerIDByUserID(ctx context.Context, userID string) (string, error) {
-	const query = `SELECT id FROM players WHERE user_id = $1`
+	const query = `SELECT id FROM players WHERE user_id = ?`
 	args := []any{
 		userID,
 	}
@@ -141,7 +137,7 @@ func (r *repository) GetPlayerIDByUserID(ctx context.Context, userID string) (st
 
 func (r *repository) IsPaidPlayer(ctx context.Context, playerID string) (bool, error) {
 	// A soft-deleted player is not found, so they cannot be added to a roster.
-	const query = `SELECT is_paid FROM players WHERE id = $1 AND NOT is_deleted`
+	const query = `SELECT is_paid FROM players WHERE id = ? AND NOT is_deleted`
 	args := []any{
 		playerID,
 	}
@@ -181,16 +177,16 @@ func rosterSortColumn(field string) (column, columnType string) {
 // ListRosterEventsByTeamID pages a team's history in a division, newest first; id breaks ties.
 func (r *repository) ListRosterEventsByTeamID(ctx context.Context, params ListRosterEventsServiceParams) ([]RosterEvent, error) {
 	args := []any{
-		params.DivisionID, // $1 division_id
-		params.TeamID,     // $2 team_id
+		params.DivisionID, // division_id
+		params.TeamID,     // team_id
 	}
 	keysetFilter := ""
 	if after := params.Page.After; after != nil {
 		args = append(args,
-			after.LastValue, // $3 created_at of the cursor's row
-			after.LastID,    // $4 id of the cursor's row
+			after.LastValue, // created_at of the cursor's row
+			after.LastID,    // id of the cursor's row
 		)
-		keysetFilter = "\n  AND (e.created_at, e.id) < ($3::timestamptz, $4::uuid)"
+		keysetFilter = "\n  AND (e.created_at, e.id) < (?::timestamptz, ?::uuid)"
 	}
 	args = append(args, params.Page.Limit+1)
 
@@ -209,10 +205,10 @@ SELECT
 FROM team_roster_events e
 LEFT JOIN players p ON p.id = e.player_id
 LEFT JOIN users u   ON u.id = e.changed_by
-WHERE e.division_id = $1
-  AND e.team_id = $2%s
+WHERE e.division_id = ?
+  AND e.team_id = ?%s
 ORDER BY e.created_at DESC, e.id DESC
-LIMIT $%d`, keysetFilter, len(args))
+LIMIT ?`, keysetFilter)
 
 	events, err := repo.QueryAll[RosterEvent](ctx, r.conn(ctx), query, args...)
 	if err != nil {
@@ -229,12 +225,12 @@ SELECT
     count(*) FILTER (WHERE NOT p.is_paid)  AS unpaid_players
 FROM team_rosters tr
 JOIN players p ON p.id = tr.player_id
-WHERE tr.division_id = $1
-  AND tr.team_id = $2
+WHERE tr.division_id = ?
+  AND tr.team_id = ?
   AND tr.left_at IS NULL`
 	args := []any{
-		divisionID, // $1 division_id
-		teamID,     // $2 team_id
+		divisionID, // division_id
+		teamID,     // team_id
 	}
 
 	summary, err := repo.QueryOne[RosterSummary](ctx, r.conn(ctx), query, args...)
@@ -260,12 +256,12 @@ LEFT JOIN LATERAL (
     WHERE e.division_id = t.division_id AND e.team_id = t.id
     ORDER BY e.created_at DESC, e.id DESC
     LIMIT 1
-) latest ON latest.event_type = $3
-WHERE t.division_id = $1 AND t.id = $2 AND NOT t.is_deleted`
+) latest ON latest.event_type = ?
+WHERE t.division_id = ? AND t.id = ? AND NOT t.is_deleted`
 	args := []any{
-		divisionID,           // $1 division_id
-		teamID,               // $2 team_id
-		RosterEventConfirmed, // $3 event_type
+		RosterEventConfirmed, // event_type
+		divisionID,           // division_id
+		teamID,               // team_id
 	}
 
 	confirmation, err := repo.QueryOne[RosterConfirmation](ctx, r.conn(ctx), query, args...)

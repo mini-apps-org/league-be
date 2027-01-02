@@ -5299,6 +5299,9 @@ const docTemplate = `{
         },
         "divisions.BulkDeleteDivisionsRequest": {
             "type": "object",
+            "required": [
+                "ids"
+            ],
             "properties": {
                 "ids": {
                     "type": "array",
@@ -5330,6 +5333,11 @@ const docTemplate = `{
         },
         "divisions.CreateDivisionRequest": {
             "type": "object",
+            "required": [
+                "format",
+                "name",
+                "session_id"
+            ],
             "properties": {
                 "format": {
                     "type": "string",
@@ -5343,6 +5351,7 @@ const docTemplate = `{
                 "max_teams": {
                     "description": "null: no limit",
                     "type": "integer",
+                    "minimum": 1,
                     "example": 12
                 },
                 "name": {
@@ -5358,10 +5367,12 @@ const docTemplate = `{
                 },
                 "roster_max_players": {
                     "type": "integer",
+                    "minimum": 1,
                     "example": 8
                 },
                 "roster_min_players": {
                     "type": "integer",
+                    "minimum": 1,
                     "example": 5
                 },
                 "session_id": {
@@ -5370,6 +5381,7 @@ const docTemplate = `{
                 },
                 "skill_level_cap": {
                     "type": "integer",
+                    "minimum": 1,
                     "example": 23
                 },
                 "start_time": {
@@ -5491,14 +5503,17 @@ const docTemplate = `{
                 },
                 "roster_max_players": {
                     "type": "integer",
+                    "minimum": 1,
                     "example": 8
                 },
                 "roster_min_players": {
                     "type": "integer",
+                    "minimum": 1,
                     "example": 5
                 },
                 "skill_level_cap": {
                     "type": "integer",
+                    "minimum": 1,
                     "example": 23
                 },
                 "start_time": {
@@ -6386,6 +6401,10 @@ const docTemplate = `{
         },
         "matches.ForfeitPlayerMatchRequest": {
             "type": "object",
+            "required": [
+                "forfeiting_side",
+                "winner_player_id"
+            ],
             "properties": {
                 "forfeiting_side": {
                     "type": "string",
@@ -6590,9 +6609,14 @@ const docTemplate = `{
         },
         "matches.PublishChosenSubmissionRequest": {
             "type": "object",
+            "required": [
+                "side"
+            ],
             "properties": {
                 "match_order": {
                     "type": "integer",
+                    "maximum": 5,
+                    "minimum": 1,
                     "example": 2
                 },
                 "side": {
@@ -6675,6 +6699,10 @@ const docTemplate = `{
         },
         "matches.PutUpPlayerMatchRequest": {
             "type": "object",
+            "required": [
+                "away_player_id",
+                "home_player_id"
+            ],
             "properties": {
                 "away_player_id": {
                     "type": "string",
@@ -6894,38 +6922,49 @@ const docTemplate = `{
         },
         "matches.SubmitPlayerMatchResultRequest": {
             "type": "object",
+            "required": [
+                "scorekeeper_version"
+            ],
             "properties": {
                 "away_def_shots": {
                     "type": "integer",
+                    "minimum": 0,
                     "example": 0
                 },
                 "away_games": {
                     "type": "integer",
+                    "minimum": 0,
                     "example": 5
                 },
                 "away_innings": {
                     "type": "integer",
+                    "minimum": 0,
                     "example": 7
                 },
                 "away_timeouts": {
                     "type": "integer",
+                    "minimum": 0,
                     "example": 0
                 },
                 "home_def_shots": {
                     "type": "integer",
+                    "minimum": 0,
                     "example": 1
                 },
                 "home_games": {
                     "type": "integer",
+                    "minimum": 0,
                     "example": 2
                 },
                 "home_innings": {
                     "type": "integer",
+                    "minimum": 0,
                     "example": 8
                 },
                 "home_timeouts": {
                     "description": "Time-outs each player used in the whole match; 0 when an older phone leaves them out.",
                     "type": "integer",
+                    "minimum": 0,
                     "example": 1
                 },
                 "lag_winner_side": {
@@ -6950,19 +6989,26 @@ const docTemplate = `{
                 },
                 "total_innings": {
                     "type": "integer",
+                    "minimum": 0,
                     "example": 14
                 }
             }
         },
         "matches.SubmitRackRequest": {
             "type": "object",
+            "required": [
+                "breaker_side",
+                "winner_side"
+            ],
             "properties": {
                 "away_def_shots": {
                     "type": "integer",
+                    "minimum": 0,
                     "example": 1
                 },
                 "away_innings": {
                     "type": "integer",
+                    "minimum": 0,
                     "example": 2
                 },
                 "breaker_side": {
@@ -6975,10 +7021,12 @@ const docTemplate = `{
                 },
                 "home_def_shots": {
                     "type": "integer",
+                    "minimum": 0,
                     "example": 0
                 },
                 "home_innings": {
                     "type": "integer",
+                    "minimum": 0,
                     "example": 2
                 },
                 "outcome": {
@@ -6995,10 +7043,12 @@ const docTemplate = `{
                 },
                 "rack_no": {
                     "type": "integer",
+                    "minimum": 1,
                     "example": 1
                 },
                 "total_innings": {
                     "type": "integer",
+                    "minimum": 0,
                     "example": 3
                 },
                 "winner_side": {
@@ -7315,6 +7365,9 @@ const docTemplate = `{
         },
         "matches.UpdateTakeoverRequestRequest": {
             "type": "object",
+            "required": [
+                "decision"
+            ],
             "properties": {
                 "decision": {
                     "type": "string",
@@ -7339,6 +7392,9 @@ const docTemplate = `{
         },
         "matches.UpdateTeamMatchFirstPutUpRequest": {
             "type": "object",
+            "required": [
+                "first_put_up_side"
+            ],
             "properties": {
                 "first_put_up_side": {
                     "type": "string",
@@ -7352,6 +7408,10 @@ const docTemplate = `{
         },
         "matches.UpsertReplayRequestRequest": {
             "type": "object",
+            "required": [
+                "is_agreed",
+                "player_id"
+            ],
             "properties": {
                 "is_agreed": {
                     "description": "true when the player agrees to play twice, false when they decline. Required.",
@@ -7403,6 +7463,9 @@ const docTemplate = `{
         },
         "players.CreatePlayerRequest": {
             "type": "object",
+            "required": [
+                "full_name"
+            ],
             "properties": {
                 "full_name": {
                     "type": "string",
@@ -7414,6 +7477,8 @@ const docTemplate = `{
                 },
                 "skill_level": {
                     "type": "integer",
+                    "maximum": 7,
+                    "minimum": 2,
                     "example": 5
                 },
                 "status": {
@@ -7638,6 +7703,8 @@ const docTemplate = `{
                 },
                 "skill_level": {
                     "type": "integer",
+                    "maximum": 7,
+                    "minimum": 2,
                     "example": 6
                 },
                 "skill_level_reason": {
@@ -7656,6 +7723,10 @@ const docTemplate = `{
         },
         "roles.CreateRoleRequest": {
             "type": "object",
+            "required": [
+                "code",
+                "name"
+            ],
             "properties": {
                 "code": {
                     "type": "string",
@@ -8881,6 +8952,9 @@ const docTemplate = `{
         },
         "sessions.BulkDeleteSessionsRequest": {
             "type": "object",
+            "required": [
+                "ids"
+            ],
             "properties": {
                 "ids": {
                     "type": "array",
@@ -9111,6 +9185,9 @@ const docTemplate = `{
         },
         "team-rosters.AddRosterPlayerRequest": {
             "type": "object",
+            "required": [
+                "player_id"
+            ],
             "properties": {
                 "player_id": {
                     "type": "string",
@@ -9223,6 +9300,9 @@ const docTemplate = `{
         },
         "team-rosters.TransferRosterPlayerRequest": {
             "type": "object",
+            "required": [
+                "team_id"
+            ],
             "properties": {
                 "team_id": {
                     "type": "string",
@@ -9252,6 +9332,9 @@ const docTemplate = `{
         },
         "teams.BulkDeleteTeamsRequest": {
             "type": "object",
+            "required": [
+                "ids"
+            ],
             "properties": {
                 "ids": {
                     "type": "array",
@@ -9283,6 +9366,11 @@ const docTemplate = `{
         },
         "teams.CreateTeamRequest": {
             "type": "object",
+            "required": [
+                "division_id",
+                "name",
+                "team_code"
+            ],
             "properties": {
                 "division_id": {
                     "type": "string",

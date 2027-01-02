@@ -1,6 +1,7 @@
 package divisions
 
 import (
+	"log/slog"
 	"net/http"
 
 	"github.com/nguyentanvinh/league-be/internal/platform/config"
@@ -13,8 +14,8 @@ type Handler struct {
 	service Service
 }
 
-func NewHandler(cfg *config.Config, service Service) Handler {
-	return Handler{Handler: handler.Handler{Config: cfg}, service: service}
+func NewHandler(cfg *config.Config, logger *slog.Logger, service Service) Handler {
+	return Handler{Handler: handler.New(cfg, logger), service: service}
 }
 
 // @Summary		List divisions
@@ -99,7 +100,7 @@ func (h *Handler) GetDivisionByID(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) CreateDivision(w http.ResponseWriter, r *http.Request) {
 	var body CreateDivisionRequest
 	if err := h.DecodeJSON(w, r, &body); err != nil {
-		h.ReturnWithError(w, r, handler.InvalidJSONBodyError(err))
+		h.ReturnWithError(w, r, err)
 		return
 	}
 
@@ -145,7 +146,7 @@ func (h *Handler) UpdateDivisionByID(w http.ResponseWriter, r *http.Request) {
 
 	var body UpdateDivisionRequest
 	if err := h.DecodeJSON(w, r, &body); err != nil {
-		h.ReturnWithError(w, r, handler.InvalidJSONBodyError(err))
+		h.ReturnWithError(w, r, err)
 		return
 	}
 
@@ -184,7 +185,7 @@ func (h *Handler) UpdateDivisionByID(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) BulkSoftDeleteDivisions(w http.ResponseWriter, r *http.Request) {
 	var body BulkDeleteDivisionsRequest
 	if err := h.DecodeJSON(w, r, &body); err != nil {
-		h.ReturnWithError(w, r, handler.InvalidJSONBodyError(err))
+		h.ReturnWithError(w, r, err)
 		return
 	}
 
@@ -213,7 +214,7 @@ func (h *Handler) BulkSoftDeleteDivisions(w http.ResponseWriter, r *http.Request
 func (h *Handler) BulkPermanentDeleteDivisions(w http.ResponseWriter, r *http.Request) {
 	var body BulkDeleteDivisionsRequest
 	if err := h.DecodeJSON(w, r, &body); err != nil {
-		h.ReturnWithError(w, r, handler.InvalidJSONBodyError(err))
+		h.ReturnWithError(w, r, err)
 		return
 	}
 

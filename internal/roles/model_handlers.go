@@ -3,8 +3,8 @@ package roles
 import "time"
 
 type CreateRoleRequest struct {
-	Code        string  `json:"code" example:"LEAGUE_OPERATOR"`
-	Name        string  `json:"name" example:"League Operator"`
+	Code        string  `json:"code" validate:"required" example:"LEAGUE_OPERATOR"`
+	Name        string  `json:"name" validate:"required" example:"League Operator"`
 	Description *string `json:"description,omitempty" example:"Runs the leagues they are assigned to."`
 }
 

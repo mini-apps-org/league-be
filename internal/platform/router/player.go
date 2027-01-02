@@ -14,7 +14,7 @@ import (
 func (r *Router) registerPlayerRoute(api *mux.Router, mw middleware.Middleware) {
 	playerRepo := players.NewRepo(r.Pool, r.Logger)
 	playerService := players.NewService(playerRepo, db.NewTransactor(r.Pool), r.Logger)
-	playerHandler := players.NewHandler(r.Config, playerService)
+	playerHandler := players.NewHandler(r.Config, r.Logger, playerService)
 
 	guard := func(feature config.PermissionFeature, next http.HandlerFunc) http.Handler {
 		return mw.RequireSession(mw.RequirePermission(feature, next))

@@ -59,7 +59,7 @@ func (h *Handler) ReplaceSessionNoPlayDates(w http.ResponseWriter, r *http.Reque
 	}
 	var body ReplaceSessionNoPlayDatesRequest
 	if err := h.DecodeJSON(w, r, &body); err != nil {
-		h.ReturnWithError(w, r, handler.InvalidJSONBodyError(err))
+		h.ReturnWithError(w, r, err)
 		return
 	}
 
@@ -129,7 +129,7 @@ func (h *Handler) ReplaceDivisionNoPlayDates(w http.ResponseWriter, r *http.Requ
 	}
 	var body ReplaceDivisionNoPlayDatesRequest
 	if err := h.DecodeJSON(w, r, &body); err != nil {
-		h.ReturnWithError(w, r, handler.InvalidJSONBodyError(err))
+		h.ReturnWithError(w, r, err)
 		return
 	}
 

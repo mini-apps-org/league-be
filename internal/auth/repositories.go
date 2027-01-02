@@ -117,7 +117,7 @@ SELECT ` + userColumns + `,
 	          JOIN permissions p        ON p.id = rp.permission_id
 	          WHERE ur.user_id = users.id), '{}') AS permissions
 FROM users
-WHERE id = $1`
+WHERE id = ?`
 	args := []any{
 		id,
 	}
@@ -136,14 +136,14 @@ WHERE id = $1`
 // overwrites the previous row, so its sid stops resolving.
 func (r *repository) ReplaceSession(ctx context.Context, session Session) error {
 	const query = `
-INSERT INTO users_sessions (id, user_id) VALUES ($1, $2)
+INSERT INTO users_sessions (id, user_id) VALUES (?, ?)
 ON CONFLICT (user_id) DO UPDATE SET
     id           = EXCLUDED.id,
     created_at   = now(),
     last_seen_at = now()`
 	args := []any{
-		session.ID,     // $1 id
-		session.UserID, // $2 user_id
+		session.ID,     // id
+		session.UserID, // user_id
 	}
 
 	if _, err := r.conn(ctx).Exec(ctx, query, args...); err != nil {
@@ -156,11 +156,11 @@ func (r *repository) GetSession(ctx context.Context, id string, absoluteCutoff, 
 	const query = `
 SELECT id, user_id, created_at, last_seen_at
 FROM users_sessions
-WHERE id = $1 AND created_at > $2 AND last_seen_at > $3`
+WHERE id = ? AND created_at > ? AND last_seen_at > ?`
 	args := []any{
-		id,             // $1 id
-		absoluteCutoff, // $2 created_at floor
-		idleCutoff,     // $3 last_seen_at floor
+		id,             // id
+		absoluteCutoff, // created_at floor
+		idleCutoff,     // last_seen_at floor
 	}
 
 	session, err := repo.QueryOne[Session](ctx, r.conn(ctx), query, args...)
@@ -174,7 +174,7 @@ WHERE id = $1 AND created_at > $2 AND last_seen_at > $3`
 }
 
 func (r *repository) UpdateSessionLastSeenAt(ctx context.Context, id string) error {
-	const query = `UPDATE users_sessions SET last_seen_at = now() WHERE id = $1`
+	const query = `UPDATE users_sessions SET last_seen_at = now() WHERE id = ?`
 	args := []any{
 		id,
 	}
@@ -186,7 +186,7 @@ func (r *repository) UpdateSessionLastSeenAt(ctx context.Context, id string) err
 }
 
 func (r *repository) DeleteSession(ctx context.Context, id string) error {
-	const query = `DELETE FROM users_sessions WHERE id = $1`
+	const query = `DELETE FROM users_sessions WHERE id = ?`
 	args := []any{
 		id,
 	}
@@ -198,7 +198,7 @@ func (r *repository) DeleteSession(ctx context.Context, id string) error {
 }
 
 func (r *repository) DeleteUserSessions(ctx context.Context, userID string) error {
-	const query = `DELETE FROM users_sessions WHERE user_id = $1`
+	const query = `DELETE FROM users_sessions WHERE user_id = ?`
 	args := []any{
 		userID,
 	}
@@ -210,10 +210,10 @@ func (r *repository) DeleteUserSessions(ctx context.Context, userID string) erro
 }
 
 func (r *repository) DeleteExpiredSessions(ctx context.Context, absoluteCutoff, idleCutoff time.Time) (int64, error) {
-	const query = `DELETE FROM users_sessions WHERE created_at <= $1 OR last_seen_at <= $2`
+	const query = `DELETE FROM users_sessions WHERE created_at <= ? OR last_seen_at <= ?`
 	args := []any{
-		absoluteCutoff, // $1 created_at ceiling
-		idleCutoff,     // $2 last_seen_at ceiling
+		absoluteCutoff, // created_at ceiling
+		idleCutoff,     // last_seen_at ceiling
 	}
 
 	tag, err := r.conn(ctx).Exec(ctx, query, args...)

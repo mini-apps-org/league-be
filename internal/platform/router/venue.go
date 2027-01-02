@@ -13,7 +13,7 @@ import (
 func (r *Router) registerVenueRoute(api *mux.Router, mw middleware.Middleware) {
 	venueRepo := venues.NewRepo(r.Pool, r.Logger)
 	venueService := venues.NewService(venueRepo, r.Logger)
-	venueHandler := venues.NewHandler(r.Config, venueService)
+	venueHandler := venues.NewHandler(r.Config, r.Logger, venueService)
 
 	guard := func(feature config.PermissionFeature, next http.HandlerFunc) http.Handler {
 		return mw.RequireSession(mw.RequirePermission(feature, next))

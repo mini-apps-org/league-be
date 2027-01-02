@@ -37,7 +37,7 @@ func (r *Router) NewRouter(ctx context.Context) (*mux.Router, error) {
 
 	permissionService := permissions.NewService(permissions.NewRepo(r.Pool, r.Logger), r.Logger)
 
-	mw := middleware.New(r.Config, auth.CSRFCookieName(r.Config), authHandler, permissionService)
+	mw := middleware.New(r.Config, auth.CSRFCookieName(r.Config), authHandler, permissionService, r.Logger)
 
 	router := mux.NewRouter()
 	router.Use(mw.Trace)

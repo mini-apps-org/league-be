@@ -36,24 +36,24 @@ func (r *repository) CreateDivision(ctx context.Context, params CreateDivisionSe
 WITH inserted AS (
     INSERT INTO divisions (session_id, name, format, play_day, start_time, max_teams,
                            roster_min_players, roster_max_players, skill_level_cap, bye_points)
-    SELECT id, $2, $3, $4::smallint, $5::text::time, $6::smallint, $7::smallint, $8::smallint, $9::smallint,
-           $10::smallint
+    SELECT id, ?, ?, ?::smallint, ?::text::time, ?::smallint, ?::smallint, ?::smallint, ?::smallint,
+           ?::smallint
     FROM league_sessions
-    WHERE id = $1 AND NOT is_deleted
+    WHERE id = ? AND NOT is_deleted
     RETURNING *
 )
 SELECT ` + divisionColumns + ` FROM inserted AS divisions ` + divisionSessionJoin
 	args := []any{
-		params.SessionID,        // $1 session_id
-		params.Name,             // $2 name
-		params.Format,           // $3 format
-		params.PlayDay,          // $4 play_day, NULL: no night yet
-		params.StartTime,        // $5 start_time "HH:MM", NULL: none
-		params.MaxTeams,         // $6 max_teams, NULL: no limit
-		params.RosterMinPlayers, // $7 roster_min_players
-		params.RosterMaxPlayers, // $8 roster_max_players
-		params.SkillLevelCap,    // $9 skill_level_cap
-		params.ByePoints,        // $10 bye_points, NULL: not decided
+		params.Name,             // name
+		params.Format,           // format
+		params.PlayDay,          // play_day, NULL: no night yet
+		params.StartTime,        // start_time "HH:MM", NULL: none
+		params.MaxTeams,         // max_teams, NULL: no limit
+		params.RosterMinPlayers, // roster_min_players
+		params.RosterMaxPlayers, // roster_max_players
+		params.SkillLevelCap,    // skill_level_cap
+		params.ByePoints,        // bye_points, NULL: not decided
+		params.SessionID,        // session_id
 	}
 
 	division, err := repo.QueryOne[Division](ctx, r.conn(ctx), query, args...)
@@ -76,7 +76,7 @@ func (r *repository) LockDivisionByID(ctx context.Context, id string) error {
 	const query = `
 SELECT divisions.id
 FROM ` + divisionTables + `
-WHERE divisions.id = $1 AND NOT divisions.is_deleted
+WHERE divisions.id = ? AND NOT divisions.is_deleted
 FOR UPDATE OF divisions`
 	args := []any{
 		id,
@@ -99,37 +99,37 @@ func (r *repository) UpdateDivisionByID(ctx context.Context, id string, params U
 	const query = `
 WITH updated AS (
     UPDATE divisions SET
-        name               = COALESCE($2, name),
-        format             = COALESCE($3, format),
-        play_day           = COALESCE($4::smallint, play_day),
-        start_time         = CASE WHEN $5::boolean THEN $6::text::time ELSE start_time END,
-        max_teams          = CASE WHEN $7::boolean THEN $8::smallint ELSE max_teams END,
-        roster_min_players = COALESCE($9::smallint, roster_min_players),
-        roster_max_players = COALESCE($10::smallint, roster_max_players),
-        skill_level_cap    = COALESCE($11::smallint, skill_level_cap),
-        status             = COALESCE($12, status),
-        bye_points         = CASE WHEN $13::boolean THEN $14::smallint ELSE bye_points END,
+        name               = COALESCE(?, name),
+        format             = COALESCE(?, format),
+        play_day           = COALESCE(?::smallint, play_day),
+        start_time         = CASE WHEN ?::boolean THEN ?::text::time ELSE start_time END,
+        max_teams          = CASE WHEN ?::boolean THEN ?::smallint ELSE max_teams END,
+        roster_min_players = COALESCE(?::smallint, roster_min_players),
+        roster_max_players = COALESCE(?::smallint, roster_max_players),
+        skill_level_cap    = COALESCE(?::smallint, skill_level_cap),
+        status             = COALESCE(?, status),
+        bye_points         = CASE WHEN ?::boolean THEN ?::smallint ELSE bye_points END,
         updated_at         = now()
-    WHERE id = $1 AND NOT is_deleted
+    WHERE id = ? AND NOT is_deleted
       AND session_id IN (SELECT id FROM league_sessions WHERE NOT is_deleted)
     RETURNING *
 )
 SELECT ` + divisionColumns + ` FROM updated AS divisions ` + divisionSessionJoin
 	args := []any{
-		id,                      // $1 id
-		params.Name,             // $2 name, NULL leaves it
-		params.Format,           // $3 format, NULL leaves it
-		params.PlayDay,          // $4 play_day, NULL leaves it
-		params.StartTime.Set,    // $5 whether to write start_time
-		params.StartTime.Value,  // $6 start_time, NULL clears it
-		params.MaxTeams.Set,     // $7 whether to write max_teams
-		params.MaxTeams.Value,   // $8 max_teams, NULL clears it
-		params.RosterMinPlayers, // $9 roster_min_players, NULL leaves it
-		params.RosterMaxPlayers, // $10 roster_max_players, NULL leaves it
-		params.SkillLevelCap,    // $11 skill_level_cap, NULL leaves it
-		params.Status,           // $12 status, NULL leaves it
-		params.ByePoints.Set,    // $13 whether to write bye_points
-		params.ByePoints.Value,  // $14 bye_points, NULL clears it
+		params.Name,             // name, NULL leaves it
+		params.Format,           // format, NULL leaves it
+		params.PlayDay,          // play_day, NULL leaves it
+		params.StartTime.Set,    // whether to write start_time
+		params.StartTime.Value,  // start_time, NULL clears it
+		params.MaxTeams.Set,     // whether to write max_teams
+		params.MaxTeams.Value,   // max_teams, NULL clears it
+		params.RosterMinPlayers, // roster_min_players, NULL leaves it
+		params.RosterMaxPlayers, // roster_max_players, NULL leaves it
+		params.SkillLevelCap,    // skill_level_cap, NULL leaves it
+		params.Status,           // status, NULL leaves it
+		params.ByePoints.Set,    // whether to write bye_points
+		params.ByePoints.Value,  // bye_points, NULL clears it
+		id,                      // id
 	}
 
 	division, err := repo.QueryOne[Division](ctx, r.conn(ctx), query, args...)
@@ -183,7 +183,7 @@ func (state divisionDeleteState) permanentDeleteFailure() error {
 	}
 }
 
-// divisionDeleteStateQuery reads a divisionDeleteState for each id in $1.
+// divisionDeleteStateQuery reads a divisionDeleteState for each id in the ids argument.
 const divisionDeleteStateQuery = `
 SELECT
     requested.id                          AS id,
@@ -199,7 +199,7 @@ SELECT
     )
         OR EXISTS (SELECT 1 FROM players_stats WHERE players_stats.division_id = requested.id)
                                           AS has_results
-FROM unnest($1::uuid[]) AS requested (id)
+FROM unnest(?::uuid[]) AS requested (id)
 LEFT JOIN divisions ON divisions.id = requested.id
     AND divisions.session_id IN (SELECT id FROM league_sessions WHERE NOT is_deleted)`
 
@@ -215,14 +215,14 @@ func (r *repository) BulkSoftDeleteDivisions(ctx context.Context, ids []string) 
 	// Ordered, so two overlapping bulk deletes take their locks in the same order.
 	const lockQuery = `
 SELECT id FROM divisions
-WHERE id = ANY($1::uuid[]) AND NOT is_deleted
+WHERE id = ANY(?::uuid[]) AND NOT is_deleted
 ORDER BY id
 FOR UPDATE`
 	const deleteQuery = `
 UPDATE divisions SET
     is_deleted = true,
     updated_at = now()
-WHERE id = ANY($1::uuid[])
+WHERE id = ANY(?::uuid[])
   AND NOT is_deleted
   AND session_id IN (SELECT id FROM league_sessions WHERE NOT is_deleted)
   AND NOT EXISTS (
@@ -231,7 +231,7 @@ WHERE id = ANY($1::uuid[])
   )
 RETURNING id`
 	args := []any{
-		ids, // $1 division ids
+		ids, // division ids
 	}
 
 	deletedIDs, states, err := r.bulkDeleteDivisions(ctx, lockQuery, deleteQuery, args)
@@ -255,7 +255,7 @@ func (r *repository) BulkPermanentDeleteDivisions(ctx context.Context, ids []str
 	const deleteQuery = `
 WITH doomed AS (
     SELECT divisions.id FROM divisions
-    WHERE divisions.id = ANY($1::uuid[])
+    WHERE divisions.id = ANY(?::uuid[])
       AND divisions.is_deleted
       AND divisions.session_id IN (SELECT id FROM league_sessions WHERE NOT is_deleted)
       AND NOT EXISTS (
@@ -289,7 +289,7 @@ DELETE FROM divisions
 WHERE id IN (SELECT id FROM doomed)
 RETURNING id`
 	args := []any{
-		ids, // $1 division ids
+		ids, // division ids
 	}
 
 	deletedIDs, states, err := r.bulkDeleteDivisions(ctx, "", deleteQuery, args)

@@ -16,9 +16,9 @@ import (
 func (r *repository) ReplaceSubmissionRacks(ctx context.Context, submissionPlayerMatchID string, racks []RackResult) error {
 	const deleteQuery = `
 DELETE FROM team_match_submission_player_matches_racks
-WHERE team_match_submission_player_match_id = $1`
+WHERE team_match_submission_player_match_id = ?`
 	deleteArgs := []any{
-		submissionPlayerMatchID, // $1 team_match_submission_player_match_id
+		submissionPlayerMatchID, // team_match_submission_player_match_id
 	}
 	if _, err := r.conn(ctx).Exec(ctx, deleteQuery, deleteArgs...); err != nil {
 		return fmt.Errorf("matches: delete racks of submission player match %s: %w", submissionPlayerMatchID, err)
@@ -28,19 +28,19 @@ WHERE team_match_submission_player_match_id = $1`
 INSERT INTO team_match_submission_player_matches_racks (
     team_match_submission_player_match_id, rack_no, breaker_side, winner_side, outcome,
     total_innings, home_innings, away_innings, home_def_shots, away_def_shots)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
 	for _, rack := range racks {
 		args := []any{
-			submissionPlayerMatchID, // $1 team_match_submission_player_match_id
-			rack.RackNo,             // $2 rack_no
-			rack.BreakerSide,        // $3 breaker_side
-			rack.WinnerSide,         // $4 winner_side
-			rack.Outcome,            // $5 outcome
-			rack.TotalInnings,       // $6 total_innings
-			rack.HomeInnings,        // $7 home_innings
-			rack.AwayInnings,        // $8 away_innings
-			rack.HomeDefShots,       // $9 home_def_shots
-			rack.AwayDefShots,       // $10 away_def_shots
+			submissionPlayerMatchID, // team_match_submission_player_match_id
+			rack.RackNo,             // rack_no
+			rack.BreakerSide,        // breaker_side
+			rack.WinnerSide,         // winner_side
+			rack.Outcome,            // outcome
+			rack.TotalInnings,       // total_innings
+			rack.HomeInnings,        // home_innings
+			rack.AwayInnings,        // away_innings
+			rack.HomeDefShots,       // home_def_shots
+			rack.AwayDefShots,       // away_def_shots
 		}
 		if _, err := r.conn(ctx).Exec(ctx, insertQuery, args...); err != nil {
 			return fmt.Errorf("matches: insert rack %d of submission player match %s: %w", rack.RackNo, submissionPlayerMatchID, err)
@@ -68,13 +68,13 @@ func (r *repository) GetSubmissionPlayerMatch(ctx context.Context, teamMatchID, 
 FROM team_match_submissions
 JOIN team_match_submission_player_matches
   ON team_match_submission_player_matches.team_match_submission_id = team_match_submissions.id
-WHERE team_match_submissions.team_match_id = $1
-  AND team_match_submissions.team_id = $2
-  AND team_match_submission_player_matches.match_order = $3`
+WHERE team_match_submissions.team_match_id = ?
+  AND team_match_submissions.team_id = ?
+  AND team_match_submission_player_matches.match_order = ?`
 	args := []any{
-		teamMatchID, // $1 team_match_id
-		teamID,      // $2 team_id
-		matchOrder,  // $3 match_order
+		teamMatchID, // team_match_id
+		teamID,      // team_id
+		matchOrder,  // match_order
 	}
 
 	submission, err := repo.QueryOne[SubmissionPlayerMatch](ctx, r.conn(ctx), query, args...)
@@ -89,10 +89,10 @@ WHERE team_match_submissions.team_match_id = $1
 SELECT rack_no, breaker_side, winner_side, outcome, total_innings, home_innings, away_innings,
        home_def_shots, away_def_shots
 FROM team_match_submission_player_matches_racks
-WHERE team_match_submission_player_match_id = $1
+WHERE team_match_submission_player_match_id = ?
 ORDER BY rack_no`
 	racksArgs := []any{
-		submission.ID, // $1 team_match_submission_player_match_id
+		submission.ID, // team_match_submission_player_match_id
 	}
 	racks, err := repo.QueryAll[RackResult](ctx, r.conn(ctx), racksQuery, racksArgs...)
 	if err != nil {
@@ -111,7 +111,7 @@ SELECT team_match_submission_player_matches.match_order,
 FROM team_match_submissions
 JOIN team_match_submission_player_matches
   ON team_match_submission_player_matches.team_match_submission_id = team_match_submissions.id
-WHERE team_match_submissions.team_match_id = $1 AND team_match_submissions.team_id = $2`
+WHERE team_match_submissions.team_match_id = ? AND team_match_submissions.team_id = ?`
 	type sentPoints struct {
 		MatchOrder int16 `db:"match_order"`
 		HomePoints int16 `db:"home_points"`
@@ -119,8 +119,8 @@ WHERE team_match_submissions.team_match_id = $1 AND team_match_submissions.team_
 	}
 
 	args := []any{
-		teamMatchID, // $1 team_match_id
-		teamID,      // $2 team_id
+		teamMatchID, // team_match_id
+		teamID,      // team_id
 	}
 	rows, err := repo.QueryAll[sentPoints](ctx, r.conn(ctx), query, args...)
 	if err != nil {
@@ -142,12 +142,12 @@ func (r *repository) ResetPlayerMatchByMatchOrder(ctx context.Context, teamMatch
 		what  string
 		query string
 	}{
-		{"take-over requests", `DELETE FROM team_match_takeover_requests WHERE team_match_id = $1 AND match_order = $2`},
-		{"scorekeepers", `DELETE FROM team_match_scorekeepers WHERE team_match_id = $1 AND match_order = $2`},
+		{"take-over requests", `DELETE FROM team_match_takeover_requests WHERE team_match_id = ? AND match_order = ?`},
+		{"scorekeepers", `DELETE FROM team_match_scorekeepers WHERE team_match_id = ? AND match_order = ?`},
 	}
 	deleteArgs := []any{
-		teamMatchID, // $1 team_match_id
-		matchOrder,  // $2 match_order
+		teamMatchID, // team_match_id
+		matchOrder,  // match_order
 	}
 	for _, step := range queries {
 		if _, err := r.conn(ctx).Exec(ctx, step.query, deleteArgs...); err != nil {
@@ -155,7 +155,7 @@ func (r *repository) ResetPlayerMatchByMatchOrder(ctx context.Context, teamMatch
 		}
 	}
 
-	const deletePlayerMatchQuery = `DELETE FROM player_matches WHERE team_match_id = $1 AND match_order = $2`
+	const deletePlayerMatchQuery = `DELETE FROM player_matches WHERE team_match_id = ? AND match_order = ?`
 	tag, err := r.conn(ctx).Exec(ctx, deletePlayerMatchQuery, deleteArgs...)
 	if err != nil {
 		return fmt.Errorf("matches: delete player match %d in team match %s: %w", matchOrder, teamMatchID, err)
@@ -166,15 +166,15 @@ func (r *repository) ResetPlayerMatchByMatchOrder(ctx context.Context, teamMatch
 
 	const query = `
 UPDATE team_matches
-SET last_reset_match_order = $2,
-    last_reset_team_id     = $3,
+SET last_reset_match_order = ?,
+    last_reset_team_id     = ?,
     last_reset_at          = now(),
     updated_at             = now()
-WHERE id = $1`
+WHERE id = ?`
 	args := []any{
-		teamMatchID,   // $1 team match id
-		matchOrder,    // $2 last_reset_match_order
-		resetByTeamID, // $3 last_reset_team_id
+		matchOrder,    // last_reset_match_order
+		resetByTeamID, // last_reset_team_id
+		teamMatchID,   // team match id
 	}
 	if _, err := r.conn(ctx).Exec(ctx, query, args...); err != nil {
 		return fmt.Errorf("matches: note reset of player match %d in team match %s: %w", matchOrder, teamMatchID, err)
@@ -235,10 +235,10 @@ SELECT team_match_replay_requests.id, team_match_replay_requests.match_order,
        team_match_replay_requests.status, team_match_replay_requests.updated_at
 FROM team_match_replay_requests
 JOIN players ON players.id = team_match_replay_requests.player_id
-WHERE team_match_replay_requests.team_match_id = $1
+WHERE team_match_replay_requests.team_match_id = ?
 ORDER BY team_match_replay_requests.match_order, team_match_replay_requests.created_at`
 	args := []any{
-		teamMatchID, // $1 team_match_id
+		teamMatchID, // team_match_id
 	}
 
 	requests, err := repo.QueryAll[ReplayRequest](ctx, r.conn(ctx), query, args...)
@@ -253,18 +253,18 @@ ORDER BY team_match_replay_requests.match_order, team_match_replay_requests.crea
 func (r *repository) UpsertReplayRequest(ctx context.Context, teamMatchID string, params UpsertReplayRequestServiceParams) error {
 	const query = `
 INSERT INTO team_match_replay_requests (team_match_id, match_order, player_id, status, requested_by, answered_at)
-VALUES ($1, $2, $3, $4, $5, now())
+VALUES (?, ?, ?, ?, ?, now())
 ON CONFLICT (team_match_id, match_order, player_id) DO UPDATE SET
     status       = EXCLUDED.status,
     requested_by = EXCLUDED.requested_by,
     answered_at  = now(),
     updated_at   = now()`
 	args := []any{
-		teamMatchID,        // $1 team_match_id
-		params.MatchOrder,  // $2 match_order
-		params.PlayerID,    // $3 player_id
-		params.Status,      // $4 status
-		params.RequestedBy, // $5 requested_by
+		teamMatchID,        // team_match_id
+		params.MatchOrder,  // match_order
+		params.PlayerID,    // player_id
+		params.Status,      // status
+		params.RequestedBy, // requested_by
 	}
 	if _, err := r.conn(ctx).Exec(ctx, query, args...); err != nil {
 		return fmt.Errorf("matches: upsert replay request of player %s for match %d in team match %s: %w",
@@ -278,10 +278,10 @@ ON CONFLICT (team_match_id, match_order, player_id) DO UPDATE SET
 func (r *repository) DeleteReplayRequestsByMatchOrder(ctx context.Context, teamMatchID string, matchOrder int) error {
 	const query = `
 DELETE FROM team_match_replay_requests
-WHERE team_match_id = $1 AND match_order = $2`
+WHERE team_match_id = ? AND match_order = ?`
 	args := []any{
-		teamMatchID, // $1 team_match_id
-		matchOrder,  // $2 match_order
+		teamMatchID, // team_match_id
+		matchOrder,  // match_order
 	}
 	if _, err := r.conn(ctx).Exec(ctx, query, args...); err != nil {
 		return fmt.Errorf("matches: delete replay requests of match %d in team match %s: %w", matchOrder, teamMatchID, err)

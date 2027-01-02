@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -19,7 +20,7 @@ func testHandler(env, frontend string) *Handler {
 	cfg := &config.Config{Env: env}
 	cfg.Auth.SessionTTL = 12 * time.Hour
 	cfg.AppBaseURL.Frontend = frontend
-	return &Handler{Handler: handler.Handler{Config: cfg}}
+	return &Handler{Handler: handler.New(cfg, slog.Default())}
 }
 
 // setters is every cookie the package writes, so a new one must be added here.

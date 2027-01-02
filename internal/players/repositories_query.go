@@ -26,7 +26,7 @@ WHERE r.player_id = p.id
   AND r.division_id IN (` + currentSessionDivisionIDs + `)`
 
 func (r *repository) GetPlayerByID(ctx context.Context, id string) (*Player, error) {
-	const query = `SELECT ` + playerColumns + ` FROM players WHERE id = $1 AND NOT is_deleted`
+	const query = `SELECT ` + playerColumns + ` FROM players WHERE id = ? AND NOT is_deleted`
 	args := []any{
 		id,
 	}
@@ -44,7 +44,7 @@ func (r *repository) GetPlayerByID(ctx context.Context, id string) (*Player, err
 // GetPlayerByIDForUpdate locks the row until the caller's transaction ends, so the old
 // skill level written to skill_level_history is the one the update replaces.
 func (r *repository) GetPlayerByIDForUpdate(ctx context.Context, id string) (*Player, error) {
-	const query = `SELECT ` + playerColumns + ` FROM players WHERE id = $1 AND NOT is_deleted FOR UPDATE`
+	const query = `SELECT ` + playerColumns + ` FROM players WHERE id = ? AND NOT is_deleted FOR UPDATE`
 	args := []any{
 		id,
 	}
@@ -65,22 +65,17 @@ func (r *repository) ListPlayers(ctx context.Context, params ListPlayersServiceP
 	column, columnType := playerSortColumn(params.Sort.Field)
 	if after := params.Page.After; after != nil {
 		args = append(args, after.LastValue, after.LastID)
-		var (
-			operator             = params.Sort.KeysetOperator() // ">" ascending, "<" descending
-			lastValuePlaceholder = len(args) - 1                // $n of after.LastValue
-			lastIDPlaceholder    = len(args)                    // $n of after.LastID
-		)
-		// Rows after the cursor's row in this sort, e.g. (skill_level, id) < ($1::smallint, $2::uuid).
-		keysetFilter := fmt.Sprintf("(p.%s, p.id) %s ($%d::%s, $%d::uuid)",
-			column, operator, lastValuePlaceholder, columnType, lastIDPlaceholder)
+		operator := params.Sort.KeysetOperator() // ">" ascending, "<" descending
+		// Rows after the cursor's row in this sort, e.g. (skill_level, id) < (?::smallint, ?::uuid).
+		keysetFilter := fmt.Sprintf("(p.%s, p.id) %s (?::%s, ?::uuid)", column, operator, columnType)
 		filters = append(filters, keysetFilter)
 	}
 	// Limit+1 is a lookahead: its presence tells the service a next page exists.
 	args = append(args, params.Page.Limit+1)
 
-	query := fmt.Sprintf("SELECT %s FROM players p WHERE %s ORDER BY p.%s %s, p.id %s LIMIT $%d",
+	query := fmt.Sprintf("SELECT %s FROM players p WHERE %s ORDER BY p.%s %s, p.id %s LIMIT ?",
 		playerColumns, strings.Join(filters, " AND "),
-		column, params.Sort.Direction(), params.Sort.Direction(), len(args))
+		column, params.Sort.Direction(), params.Sort.Direction())
 
 	players, err := repo.QueryAll[Player](ctx, r.conn(ctx), query, args...)
 	if err != nil {
@@ -106,34 +101,35 @@ func (r *repository) CountPlayers(ctx context.Context, params ListPlayersService
 // ListPlayers and CountPlayers both start from it, so a page and its total agree.
 func playerListFilters(params ListPlayersServiceParams) (filters []string, args []any) {
 	filters = []string{"NOT p.is_deleted"}
-	add := func(clause string, value any) {
-		args = append(args, value)
-		filters = append(filters, fmt.Sprintf(clause, len(args)))
+	add := func(clause string, values ...any) {
+		args = append(args, values...)
+		filters = append(filters, clause)
 	}
 
 	if params.Query != "" {
-		add(`(p.full_name ILIKE '%%' || $%[1]d || '%%' OR p.member_id LIKE $%[1]d || '%%')`, common.EscapeLike(params.Query))
+		search := common.EscapeLike(params.Query)
+		add(`(p.full_name ILIKE '%' || ? || '%' OR p.member_id LIKE ? || '%')`, search, search)
 	}
 	if params.SkillLevel != 0 {
-		add("p.skill_level = $%d", params.SkillLevel)
+		add("p.skill_level = ?", params.SkillLevel)
 	}
 	if params.IsPaid != nil {
-		add("p.is_paid = $%d", *params.IsPaid)
+		add("p.is_paid = ?", *params.IsPaid)
 	}
 	if params.Status != "" {
-		add("p.status = $%d", params.Status)
+		add("p.status = ?", params.Status)
 	}
 	if params.TeamID != "" {
 		add(`EXISTS (
     SELECT 1 FROM team_rosters r
     JOIN teams t ON t.id = r.team_id AND NOT t.is_deleted
-    WHERE r.player_id = p.id AND r.left_at IS NULL AND r.team_id = $%d)`, params.TeamID)
+    WHERE r.player_id = p.id AND r.left_at IS NULL AND r.team_id = ?)`, params.TeamID)
 	}
 	if params.FreeAgent {
 		filters = append(filters, "NOT EXISTS ("+activeTeamThisSession+")")
 	}
 	if params.FreeOn != 0 {
-		add("NOT EXISTS ("+activeTeamThisSession+" AND d.play_day = $%d)", params.FreeOn)
+		add("NOT EXISTS ("+activeTeamThisSession+" AND d.play_day = ?)", params.FreeOn)
 	}
 	return filters, args
 }
@@ -175,12 +171,12 @@ FROM team_rosters r
 JOIN teams t ON t.id = r.team_id AND NOT t.is_deleted
 JOIN divisions d ON d.id = r.division_id
 LEFT JOIN players_stats ps ON ps.player_id = r.player_id AND ps.division_id = r.division_id
-WHERE r.player_id = ANY($1::uuid[])
+WHERE r.player_id = ANY(?::uuid[])
   AND r.left_at IS NULL
   AND r.division_id IN (` + currentSessionDivisionIDs + `)
 ORDER BY r.player_id, t.created_at, t.id`
 	args := []any{
-		playerIDs, // $1 player ids
+		playerIDs, // player ids
 	}
 
 	teams, err := repo.QueryAll[PlayerTeam](ctx, r.conn(ctx), query, args...)
@@ -199,7 +195,7 @@ SELECT
     COALESCE(sum(matches_won), 0)::bigint    AS matches_won,
     COALESCE(sum(total_points), 0)::bigint   AS total_points
 FROM players_stats
-WHERE player_id = $1
+WHERE player_id = ?
   AND division_id IN (` + currentSessionDivisionIDs + `)`
 	args := []any{
 		id,
@@ -215,13 +211,13 @@ WHERE player_id = $1
 // ListPlayerPastTeams pages the player's closed roster entries, newest first by left_at.
 // A team deleted since keeps its row here: the stint still happened.
 func (r *repository) ListPlayerPastTeams(ctx context.Context, id string, page model.CursorParams) ([]PlayerPastTeam, error) {
-	filters := []string{"r.player_id = $1", "r.left_at IS NOT NULL"}
+	filters := []string{"r.player_id = ?", "r.left_at IS NOT NULL"}
 	args := []any{
-		id, // $1 player_id
+		id, // player_id
 	}
 	if after := page.After; after != nil {
 		args = append(args, after.LastValue, after.LastID)
-		filters = append(filters, fmt.Sprintf("(r.left_at, r.id) < ($%d::timestamptz, $%d::uuid)", len(args)-1, len(args)))
+		filters = append(filters, "(r.left_at, r.id) < (?::timestamptz, ?::uuid)")
 	}
 	args = append(args, page.Limit+1)
 
@@ -242,7 +238,7 @@ JOIN divisions d ON d.id = r.division_id
 JOIN league_sessions s ON s.id = d.session_id
 WHERE %s
 ORDER BY r.left_at DESC, r.id DESC
-LIMIT $%d`, strings.Join(filters, " AND "), len(args))
+LIMIT ?`, strings.Join(filters, " AND "))
 
 	pastTeams, err := repo.QueryAll[PlayerPastTeam](ctx, r.conn(ctx), query, args...)
 	if err != nil {

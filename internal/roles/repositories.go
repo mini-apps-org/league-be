@@ -52,12 +52,12 @@ func (r *repository) conn(ctx context.Context) db.Querier {
 func (r *repository) CreateRole(ctx context.Context, params CreateRoleServiceParams) (*Role, error) {
 	const query = `
 INSERT INTO roles (code, name, description)
-VALUES ($1, $2, $3)
+VALUES (?, ?, ?)
 RETURNING ` + roleColumns
 	args := []any{
-		params.Code,        // $1 code
-		params.Name,        // $2 name
-		params.Description, // $3 description
+		params.Code,        // code
+		params.Name,        // name
+		params.Description, // description
 	}
 
 	role, err := repo.QueryOne[Role](ctx, r.conn(ctx), query, args...)
@@ -71,7 +71,7 @@ RETURNING ` + roleColumns
 }
 
 func (r *repository) GetRoleByID(ctx context.Context, id string) (*Role, error) {
-	const query = `SELECT ` + roleColumns + ` FROM roles WHERE id = $1 AND NOT is_deleted`
+	const query = `SELECT ` + roleColumns + ` FROM roles WHERE id = ? AND NOT is_deleted`
 	args := []any{
 		id,
 	}
@@ -87,7 +87,7 @@ func (r *repository) GetRoleByID(ctx context.Context, id string) (*Role, error) 
 }
 
 func (r *repository) ListRoles(ctx context.Context) ([]Role, error) {
-	const query = `SELECT ` + roleColumns + ` FROM roles WHERE NOT is_deleted ORDER BY code LIMIT $1`
+	const query = `SELECT ` + roleColumns + ` FROM roles WHERE NOT is_deleted ORDER BY code LIMIT ?`
 	args := []any{
 		roleListLimit,
 	}
@@ -104,15 +104,15 @@ func (r *repository) ListRoles(ctx context.Context) ([]Role, error) {
 func (r *repository) UpdateRole(ctx context.Context, id string, params UpdateRoleServiceParams) (*Role, error) {
 	const query = `
 UPDATE roles SET
-    name        = COALESCE($2, name),
-    description = COALESCE($3, description),
+    name        = COALESCE(?, name),
+    description = COALESCE(?, description),
     updated_at  = now()
-WHERE id = $1 AND NOT is_deleted
+WHERE id = ? AND NOT is_deleted
 RETURNING ` + roleColumns
 	args := []any{
-		id,                 // $1 id
-		params.Name,        // $2 name, NULL leaves it
-		params.Description, // $3 description, NULL leaves it
+		params.Name,        // name, NULL leaves it
+		params.Description, // description, NULL leaves it
+		id,                 // id
 	}
 
 	role, err := repo.QueryOne[Role](ctx, r.conn(ctx), query, args...)
@@ -132,7 +132,7 @@ func (r *repository) SoftDeleteRole(ctx context.Context, id string) error {
 UPDATE roles SET
     is_deleted = true,
     updated_at = now()
-WHERE id = $1 AND NOT is_deleted`
+WHERE id = ? AND NOT is_deleted`
 	args := []any{
 		id,
 	}
@@ -175,7 +175,7 @@ DELETE FROM roles WHERE id = $1 AND is_deleted`
 
 // missingOrLiveRoleError explains why a permanent delete matched nothing.
 func (r *repository) missingOrLiveRoleError(ctx context.Context, id string) error {
-	const query = `SELECT EXISTS (SELECT 1 FROM roles WHERE id = $1)`
+	const query = `SELECT EXISTS (SELECT 1 FROM roles WHERE id = ?)`
 	args := []any{
 		id,
 	}

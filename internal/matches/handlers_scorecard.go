@@ -83,7 +83,7 @@ func (h *Handler) PublishTeamMatch(w http.ResponseWriter, r *http.Request) {
 
 	var body PublishTeamMatchRequest
 	if err := h.DecodeJSON(w, r, &body); err != nil {
-		h.ReturnWithError(w, r, handler.InvalidJSONBodyError(err))
+		h.ReturnWithError(w, r, err)
 		return
 	}
 	chosen := make([]ChosenSubmission, 0, len(body.ChosenSubmissions))

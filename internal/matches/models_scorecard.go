@@ -175,10 +175,10 @@ func newTeamMatchScorecardsResponse(scorecards TeamMatchScorecards) TeamMatchSco
 type PublishTeamMatchRequest struct {
 	// For each match the two scorecards differ on, the side whose version is published. A match
 	// they agree on needs none.
-	ChosenSubmissions []PublishChosenSubmissionRequest `json:"chosen_submissions"`
+	ChosenSubmissions []PublishChosenSubmissionRequest `json:"chosen_submissions" validate:"dive"`
 }
 
 type PublishChosenSubmissionRequest struct {
-	MatchOrder int    `json:"match_order" example:"2"`
-	Side       string `json:"side" example:"HOME" enums:"HOME,AWAY"`
+	MatchOrder int    `json:"match_order" validate:"min=1,max=5" example:"2"`
+	Side       string `json:"side" validate:"required,oneof=HOME AWAY" example:"HOME" enums:"HOME,AWAY"`
 }

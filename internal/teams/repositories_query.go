@@ -15,7 +15,7 @@ import (
 )
 
 func (r *repository) GetTeamByID(ctx context.Context, id string) (*Team, error) {
-	const query = `SELECT ` + teamColumns + ` FROM teams WHERE id = $1 AND NOT is_deleted`
+	const query = `SELECT ` + teamColumns + ` FROM teams WHERE id = ? AND NOT is_deleted`
 	args := []any{
 		id,
 	}
@@ -36,22 +36,17 @@ func (r *repository) ListTeams(ctx context.Context, params ListTeamsServiceParam
 	column, columnType := teamSortColumn(params.Sort.Field)
 	if after := params.Page.After; after != nil {
 		args = append(args, after.LastValue, after.LastID)
-		var (
-			operator             = params.Sort.KeysetOperator() // ">" ascending, "<" descending
-			lastValuePlaceholder = len(args) - 1                // $n of after.LastValue
-			lastIDPlaceholder    = len(args)                    // $n of after.LastID
-		)
-		// Rows after the cursor's row in this sort, e.g. (name, id) < ($1::text, $2::uuid).
-		keysetFilter := fmt.Sprintf("(%s, id) %s ($%d::%s, $%d::uuid)",
-			column, operator, lastValuePlaceholder, columnType, lastIDPlaceholder)
+		operator := params.Sort.KeysetOperator() // ">" ascending, "<" descending
+		// Rows after the cursor's row in this sort, e.g. (name, id) < (?::text, ?::uuid).
+		keysetFilter := fmt.Sprintf("(%s, id) %s (?::%s, ?::uuid)", column, operator, columnType)
 		filters = append(filters, keysetFilter)
 	}
 	// Limit+1 is a lookahead: its presence tells the service a next page exists.
 	args = append(args, params.Page.Limit+1)
 
-	query := fmt.Sprintf("SELECT %s FROM teams WHERE %s ORDER BY %s %s, id %s LIMIT $%d",
+	query := fmt.Sprintf("SELECT %s FROM teams WHERE %s ORDER BY %s %s, id %s LIMIT ?",
 		teamColumns, strings.Join(filters, " AND "),
-		column, params.Sort.Direction(), params.Sort.Direction(), len(args))
+		column, params.Sort.Direction(), params.Sort.Direction())
 
 	teams, err := repo.QueryAll[Team](ctx, r.conn(ctx), query, args...)
 	if err != nil {
@@ -77,29 +72,30 @@ func (r *repository) CountTeams(ctx context.Context, params ListTeamsServicePara
 // CountTeams both start from it, so a page and its total apply the same filters.
 func teamListFilters(params ListTeamsServiceParams) (filters []string, args []any) {
 	filters = []string{"NOT is_deleted"}
-	add := func(clause string, value any) {
-		args = append(args, value)
-		filters = append(filters, fmt.Sprintf(clause, len(args)))
+	add := func(clause string, values ...any) {
+		args = append(args, values...)
+		filters = append(filters, clause)
 	}
 
 	if params.DivisionID != "" {
-		add("division_id = $%d", params.DivisionID)
+		add("division_id = ?", params.DivisionID)
 	}
 	if params.VenueID != "" {
-		add("venue_id = $%d", params.VenueID)
+		add("venue_id = ?", params.VenueID)
 	}
 	if params.Query != "" {
-		add(`(name ILIKE '%%' || $%[1]d || '%%' OR team_code ILIKE '%%' || $%[1]d || '%%')`, common.EscapeLike(params.Query))
+		search := common.EscapeLike(params.Query)
+		add(`(name ILIKE '%' || ? || '%' OR team_code ILIKE '%' || ? || '%')`, search, search)
 	}
 	return filters, args
 }
 
 // GetTeamInDivision is the live team, only when it belongs to that division.
 func (r *repository) GetTeamInDivision(ctx context.Context, divisionID, teamID string) (*Team, error) {
-	const query = `SELECT ` + teamColumns + ` FROM teams WHERE division_id = $1 AND id = $2 AND NOT is_deleted`
+	const query = `SELECT ` + teamColumns + ` FROM teams WHERE division_id = ? AND id = ? AND NOT is_deleted`
 	args := []any{
-		divisionID, // $1 division_id
-		teamID,     // $2 id
+		divisionID, // division_id
+		teamID,     // id
 	}
 
 	team, err := repo.QueryOne[Team](ctx, r.conn(ctx), query, args...)
@@ -118,11 +114,11 @@ func (r *repository) IsActiveTeamPlayer(ctx context.Context, teamID, playerID st
 	const query = `
 SELECT EXISTS (
     SELECT 1 FROM team_rosters
-    WHERE team_id = $1 AND player_id = $2 AND left_at IS NULL
+    WHERE team_id = ? AND player_id = ? AND left_at IS NULL
 )`
 	args := []any{
-		teamID,   // $1 team_id
-		playerID, // $2 player_id
+		teamID,   // team_id
+		playerID, // player_id
 	}
 
 	var isActive bool

@@ -7,18 +7,18 @@ import (
 )
 
 type CreatePlayerRequest struct {
-	FullName   string `json:"full_name" example:"Khoa Nguyen"`
-	SkillLevel int16  `json:"skill_level" example:"5"`
+	FullName   string `json:"full_name" validate:"required" example:"Khoa Nguyen"`
+	SkillLevel int16  `json:"skill_level" validate:"min=2,max=7" example:"5"`
 	IsPaid     bool   `json:"is_paid" example:"true"`
-	Status     string `json:"status,omitempty" example:"ACTIVE" enums:"ACTIVE,INACTIVE"`
+	Status     string `json:"status,omitempty" validate:"omitempty,oneof=ACTIVE INACTIVE" example:"ACTIVE" enums:"ACTIVE,INACTIVE"`
 }
 
 type UpdatePlayerRequest struct {
 	FullName         *string `json:"full_name,omitempty" example:"Khoa Nguyen"`
-	SkillLevel       *int16  `json:"skill_level,omitempty" example:"6"`
+	SkillLevel       *int16  `json:"skill_level,omitempty" validate:"omitempty,min=2,max=7" example:"6"`
 	SkillLevelReason *string `json:"skill_level_reason,omitempty" example:"Won the division playoffs"`
 	IsPaid           *bool   `json:"is_paid,omitempty" example:"true"`
-	Status           *string `json:"status,omitempty" example:"INACTIVE" enums:"ACTIVE,INACTIVE"`
+	Status           *string `json:"status,omitempty" validate:"omitempty,oneof=ACTIVE INACTIVE" example:"INACTIVE" enums:"ACTIVE,INACTIVE"`
 }
 
 // PlayerResponse never exposes user_id: has_account says whether one is linked.

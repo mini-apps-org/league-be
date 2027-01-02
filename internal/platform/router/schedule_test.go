@@ -18,7 +18,7 @@ import (
 func serveScheduleRoute(t *testing.T, permissions grantedPermissions, method, path, body string) (int, handler.ErrorCode) {
 	t.Helper()
 	router := &Router{Config: &config.Config{}, Logger: slog.New(slog.DiscardHandler)}
-	mw := middleware.New(router.Config, "csrf", signedInSession{}, permissions)
+	mw := middleware.New(router.Config, "csrf", signedInSession{}, permissions, router.Logger)
 	api := mux.NewRouter().PathPrefix(PrefixAPIV1).Subrouter()
 	router.registerScheduleRoute(api, mw)
 

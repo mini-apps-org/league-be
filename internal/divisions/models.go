@@ -126,7 +126,7 @@ type BulkDeleteDivisionFailure struct {
 }
 
 type BulkDeleteDivisionsRequest struct {
-	IDs []string `json:"ids" example:"5e8a2c1d-3b7f-4a90-8c6e-2d1f0b9a7e44"`
+	IDs []string `json:"ids" validate:"required,dive,uuid" example:"5e8a2c1d-3b7f-4a90-8c6e-2d1f0b9a7e44"`
 }
 
 // BulkDeleteDivisionsResponse lists every requested division once: deleted, or failed with
@@ -158,29 +158,29 @@ func newBulkDeleteDivisionsResponse(result BulkDeleteDivisionsResult) BulkDelete
 }
 
 type CreateDivisionRequest struct {
-	SessionID        string  `json:"session_id" format:"uuid"`
-	Name             string  `json:"name" example:"415 · Tuesday 8-Ball"`
-	Format           string  `json:"format" example:"8-ball" enums:"8-ball,9-ball,10-ball"`
-	PlayDay          *int16  `json:"play_day" example:"2" minimum:"1" maximum:"7"` // ISO weekday, 1 = Monday
-	StartTime        *string `json:"start_time" example:"19:30"`                   // league-local HH:MM; needs play_day
-	MaxTeams         *int16  `json:"max_teams" example:"12"`                       // null: no limit
-	RosterMinPlayers int16   `json:"roster_min_players" example:"5"`
-	RosterMaxPlayers int16   `json:"roster_max_players" example:"8"`
-	SkillLevelCap    int16   `json:"skill_level_cap" example:"23"`
+	SessionID        string  `json:"session_id" validate:"required,uuid" format:"uuid"`
+	Name             string  `json:"name" validate:"required" example:"415 · Tuesday 8-Ball"`
+	Format           string  `json:"format" validate:"required,oneof=8-ball 9-ball 10-ball" example:"8-ball" enums:"8-ball,9-ball,10-ball"`
+	PlayDay          *int16  `json:"play_day" validate:"omitempty,min=1,max=7" example:"2" minimum:"1" maximum:"7"` // ISO weekday, 1 = Monday
+	StartTime        *string `json:"start_time" example:"19:30"`                                                    // league-local HH:MM; needs play_day
+	MaxTeams         *int16  `json:"max_teams" validate:"omitempty,min=1" example:"12"`                             // null: no limit
+	RosterMinPlayers int16   `json:"roster_min_players" validate:"min=1" example:"5"`
+	RosterMaxPlayers int16   `json:"roster_max_players" validate:"min=1" example:"8"`
+	SkillLevelCap    int16   `json:"skill_level_cap" validate:"min=1" example:"23"`
 }
 
 // UpdateDivisionRequest: send only what changes. start_time, max_teams and bye_points accept null to
 // clear.
 type UpdateDivisionRequest struct {
 	Name             *string                 `json:"name,omitempty" example:"415 · Tuesday 8-Ball"`
-	Format           *string                 `json:"format,omitempty" example:"8-ball" enums:"8-ball,9-ball,10-ball"`
-	PlayDay          *int16                  `json:"play_day,omitempty" example:"2" minimum:"1" maximum:"7"`
+	Format           *string                 `json:"format,omitempty" validate:"omitempty,oneof=8-ball 9-ball 10-ball" example:"8-ball" enums:"8-ball,9-ball,10-ball"`
+	PlayDay          *int16                  `json:"play_day,omitempty" validate:"omitempty,min=1,max=7" example:"2" minimum:"1" maximum:"7"`
 	StartTime        common.Nullable[string] `json:"start_time" swaggertype:"string" example:"19:30"`
 	MaxTeams         common.Nullable[int16]  `json:"max_teams" swaggertype:"integer" example:"12"`
-	RosterMinPlayers *int16                  `json:"roster_min_players,omitempty" example:"5"`
-	RosterMaxPlayers *int16                  `json:"roster_max_players,omitempty" example:"8"`
-	SkillLevelCap    *int16                  `json:"skill_level_cap,omitempty" example:"23"`
-	Status           *string                 `json:"status,omitempty" example:"OPEN" enums:"DRAFT,OPEN,IN_PLAY,COMPLETED"`
+	RosterMinPlayers *int16                  `json:"roster_min_players,omitempty" validate:"omitempty,min=1" example:"5"`
+	RosterMaxPlayers *int16                  `json:"roster_max_players,omitempty" validate:"omitempty,min=1" example:"8"`
+	SkillLevelCap    *int16                  `json:"skill_level_cap,omitempty" validate:"omitempty,min=1" example:"23"`
+	Status           *string                 `json:"status,omitempty" validate:"omitempty,oneof=DRAFT OPEN IN_PLAY COMPLETED" example:"OPEN" enums:"DRAFT,OPEN,IN_PLAY,COMPLETED"`
 	ByePoints        common.Nullable[int16]  `json:"bye_points" swaggertype:"integer" example:"8"`
 }
 

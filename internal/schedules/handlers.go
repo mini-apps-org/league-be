@@ -2,6 +2,7 @@ package schedules
 
 import (
 	"errors"
+	"log/slog"
 	"net/http"
 	"strconv"
 
@@ -14,8 +15,8 @@ type Handler struct {
 	service Service
 }
 
-func NewHandler(cfg *config.Config, service Service) Handler {
-	return Handler{Handler: handler.Handler{Config: cfg}, service: service}
+func NewHandler(cfg *config.Config, logger *slog.Logger, service Service) Handler {
+	return Handler{Handler: handler.New(cfg, logger), service: service}
 }
 
 // extractUserID answers the request itself when there is no signed-in user.
@@ -108,7 +109,7 @@ func (h *Handler) GenerateSchedule(w http.ResponseWriter, r *http.Request) {
 	}
 	var body GenerateScheduleRequest
 	if err := h.DecodeJSON(w, r, &body); err != nil {
-		h.ReturnWithError(w, r, handler.InvalidJSONBodyError(err))
+		h.ReturnWithError(w, r, err)
 		return
 	}
 
@@ -182,7 +183,7 @@ func (h *Handler) PublishSchedule(w http.ResponseWriter, r *http.Request) {
 	}
 	var body PublishScheduleRequest
 	if err := h.DecodeJSON(w, r, &body); err != nil {
-		h.ReturnWithError(w, r, handler.InvalidJSONBodyError(err))
+		h.ReturnWithError(w, r, err)
 		return
 	}
 
