@@ -1,6 +1,6 @@
 # Changelog
 
-## [0/16/0](https://github.com/mini-apps-org/league-be/releases/tag/0/16/0) - 2026-01-01
+## [0.16.0](https://github.com/mini-apps-org/league-be/releases/tag/0.16.0) - 2026-01-01
 
 - [#PR25](https://github.com/mini-apps-org/league-be/pull/25)
   - refactor(db): rebind the query for the database layer instead using "?" placeholders
