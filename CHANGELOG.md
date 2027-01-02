@@ -1,10 +1,11 @@
 # Changelog
 
-## [TBD](https://github.com/mini-apps-org/league-be/releases/tag/TBD) - 2026-01-XX
+## [0/16/0](https://github.com/mini-apps-org/league-be/releases/tag/0/16/0) - 2026-01-01
 
 - [#PR25](https://github.com/mini-apps-org/league-be/pull/25)
   - refactor(db): rebind the query for the database layer instead using "?" placeholders
 
+## [0.15.0](https://github.com/mini-apps-org/league-be/releases/tag/0.15.0) - 2026-01-01
 
 - [#PR23](https://github.com/mini-apps-org/league-be/pull/23)
   - feat(match): scorecards — each captain submits (`PUT submission`), both read them (`GET submissions`), the league operator publishes (`PUT publish`)
