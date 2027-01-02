@@ -1,8 +1,8 @@
 # Changelog
 
-## [TBD](https://github.com/mini-apps-org/league-be/releases/tag/TBD) - 2026-01-XX
+## [0.17.0](https://github.com/mini-apps-org/league-be/releases/tag/0.17.0) - 2026-01-X2
 
-- [#TBD](https://github.com/mini-apps-org/league-be/pull/TBD)
+- [#PR26](https://github.com/mini-apps-org/league-be/pull/26)
   - feat(validation): add validate tags to every request struct
   - feat(handler): inject the logger and validate request bodies in `DecodeJSON`
   - chore(deps): add go-playground validator and bump golang.org/x modules
