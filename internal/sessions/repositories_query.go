@@ -21,7 +21,7 @@ import (
 // GetDefaultLeagueID resolves the one ACTIVE league the MVP runs. LIMIT 2 is enough to
 // tell "exactly one" from "more than one".
 func (r *repository) GetDefaultLeagueID(ctx context.Context) (string, error) {
-	const query = `SELECT id FROM leagues WHERE status = $1 ORDER BY id LIMIT 2`
+	const query = `SELECT id FROM leagues WHERE status = ? ORDER BY id LIMIT 2`
 	args := []any{
 		string(config.LeagueStatusActive),
 	}
@@ -42,22 +42,17 @@ func (r *repository) ListSessions(ctx context.Context, leagueID string, params L
 	column, columnType := sessionSortColumn(params.Sort.Field)
 	if after := params.Page.After; after != nil {
 		args = append(args, after.LastValue, after.LastID)
-		var (
-			operator             = params.Sort.KeysetOperator() // ">" ascending, "<" descending
-			lastValuePlaceholder = len(args) - 1                // $n of after.LastValue
-			lastIDPlaceholder    = len(args)                    // $n of after.LastID
-		)
-		// Rows after the cursor's row in this sort, e.g. (ls.starts_on, ls.id) < ($1::date, $2::uuid).
-		keysetFilter := fmt.Sprintf("(%s, ls.id) %s ($%d::%s, $%d::uuid)",
-			column, operator, lastValuePlaceholder, columnType, lastIDPlaceholder)
+		operator := params.Sort.KeysetOperator() // ">" ascending, "<" descending
+		// Rows after the cursor's row in this sort, e.g. (ls.starts_on, ls.id) < (?::date, ?::uuid).
+		keysetFilter := fmt.Sprintf("(%s, ls.id) %s (?::%s, ?::uuid)", column, operator, columnType)
 		filters = append(filters, keysetFilter)
 	}
 	// Limit+1 is a lookahead: its presence tells the service a next page exists.
 	args = append(args, params.Page.Limit+1)
 
-	query := fmt.Sprintf("SELECT %s FROM league_sessions ls WHERE %s ORDER BY %s %s, ls.id %s LIMIT $%d",
+	query := fmt.Sprintf("SELECT %s FROM league_sessions ls WHERE %s ORDER BY %s %s, ls.id %s LIMIT ?",
 		sessionColumns, strings.Join(filters, " AND "),
-		column, params.Sort.Direction(), params.Sort.Direction(), len(args))
+		column, params.Sort.Direction(), params.Sort.Direction())
 
 	sessions, err := repo.QueryAll[Session](ctx, r.conn(ctx), query, args...)
 	if err != nil {
@@ -81,23 +76,23 @@ func (r *repository) CountSessions(ctx context.Context, leagueID string, params 
 
 func sessionListFilters(leagueID string, params ListSessionsServiceParams) (filters []string, args []any) {
 	filters = []string{"NOT ls.is_deleted"}
-	add := func(clause string, value any) {
-		args = append(args, value)
-		filters = append(filters, fmt.Sprintf(clause, len(args)))
+	add := func(clause string, values ...any) {
+		args = append(args, values...)
+		filters = append(filters, clause)
 	}
 
-	add("ls.league_id = $%d", leagueID)
+	add("ls.league_id = ?", leagueID)
 	if params.Query != "" {
-		add(`ls.name ILIKE '%%' || $%d || '%%'`, common.EscapeLike(params.Query))
+		add(`ls.name ILIKE '%' || ? || '%'`, common.EscapeLike(params.Query))
 	}
 	if params.SessionType != "" {
-		add("ls.session_type = $%d", string(params.SessionType))
+		add("ls.session_type = ?", string(params.SessionType))
 	}
 	if params.SessionYear != 0 {
-		add("ls.session_year = $%d", params.SessionYear)
+		add("ls.session_year = ?", params.SessionYear)
 	}
 	if params.Status != "" {
-		add("ls.status = $%d", string(params.Status))
+		add("ls.status = ?", string(params.Status))
 	}
 	return filters, args
 }
@@ -109,10 +104,10 @@ func (r *repository) GetSessionByIDAndLeagueID(ctx context.Context, leagueID, se
 func getSession(ctx context.Context, conn db.Querier, leagueID, sessionID string) (*Session, error) {
 	const query = `SELECT ` + sessionColumns + `
 FROM league_sessions ls
-WHERE ls.league_id = $1 AND ls.id = $2 AND NOT ls.is_deleted`
+WHERE ls.league_id = ? AND ls.id = ? AND NOT ls.is_deleted`
 	args := []any{
-		leagueID,  // $1 league_id
-		sessionID, // $2 id
+		leagueID,  // league_id
+		sessionID, // id
 	}
 
 	rows, err := conn.Query(ctx, query, args...)
@@ -133,10 +128,10 @@ WHERE ls.league_id = $1 AND ls.id = $2 AND NOT ls.is_deleted`
 // than an empty list.
 func (r *repository) ListSessionWeeksByIDAndLeagueID(ctx context.Context, leagueID, sessionID string) ([]SessionWeek, error) {
 	const existsQuery = `
-SELECT EXISTS (SELECT 1 FROM league_sessions WHERE league_id = $1 AND id = $2 AND NOT is_deleted)`
+SELECT EXISTS (SELECT 1 FROM league_sessions WHERE league_id = ? AND id = ? AND NOT is_deleted)`
 	existsArgs := []any{
-		leagueID,  // $1 league_id
-		sessionID, // $2 id
+		leagueID,  // league_id
+		sessionID, // id
 	}
 
 	var exists bool
@@ -156,7 +151,7 @@ SELECT
     min(tm.scheduled_at)                          AS first_scheduled_at
 FROM team_matches tm
 JOIN divisions d ON d.id = tm.division_id
-WHERE d.session_id = $1 AND NOT d.is_deleted
+WHERE d.session_id = ? AND NOT d.is_deleted
 GROUP BY tm.week_no
 ORDER BY tm.week_no`
 	weeksArgs := []any{

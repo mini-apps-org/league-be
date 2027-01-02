@@ -37,16 +37,16 @@ var constraintErrors = map[string]error{
 func (r *repository) CreateTeam(ctx context.Context, params CreateTeamServiceParams) (*Team, error) {
 	const query = `
 INSERT INTO teams (division_id, team_code, name, venue_id)
-SELECT divisions.id, $2::text, $3::text, $4::uuid
+SELECT divisions.id, ?::text, ?::text, ?::uuid
 FROM divisions
-WHERE divisions.id = $1 AND NOT divisions.is_deleted
+WHERE divisions.id = ? AND NOT divisions.is_deleted
 FOR KEY SHARE
 RETURNING ` + teamColumns
 	args := []any{
-		params.DivisionID, // $1 division_id
-		params.TeamCode,   // $2 team_code
-		params.Name,       // $3 name
-		params.VenueID,    // $4 venue_id
+		params.TeamCode,   // team_code
+		params.Name,       // name
+		params.VenueID,    // venue_id
+		params.DivisionID, // division_id
 	}
 
 	team, err := repo.QueryOne[Team](ctx, r.conn(ctx), query, args...)
@@ -67,19 +67,19 @@ RETURNING ` + teamColumns
 func (r *repository) UpdateTeamByID(ctx context.Context, id string, params UpdateTeamServiceParams) (*Team, error) {
 	const query = `
 UPDATE teams SET
-    team_code       = COALESCE($2, team_code),
-    name              = COALESCE($3, name),
-    captain_player_id = COALESCE($4, captain_player_id),
-    venue_id          = COALESCE($5, venue_id),
+    team_code       = COALESCE(?, team_code),
+    name              = COALESCE(?, name),
+    captain_player_id = COALESCE(?, captain_player_id),
+    venue_id          = COALESCE(?, venue_id),
     updated_at        = now()
-WHERE id = $1 AND NOT is_deleted
+WHERE id = ? AND NOT is_deleted
 RETURNING ` + teamColumns
 	args := []any{
-		id,                     // $1 id
-		params.TeamCode,        // $2 team_code, NULL leaves it
-		params.Name,            // $3 name, NULL leaves it
-		params.CaptainPlayerID, // $4 captain_player_id, NULL leaves it
-		params.VenueID,         // $5 venue_id, NULL leaves it
+		params.TeamCode,        // team_code, NULL leaves it
+		params.Name,            // name, NULL leaves it
+		params.CaptainPlayerID, // captain_player_id, NULL leaves it
+		params.VenueID,         // venue_id, NULL leaves it
+		id,                     // id
 	}
 
 	team, err := repo.QueryOne[Team](ctx, r.conn(ctx), query, args...)
@@ -103,12 +103,12 @@ func (r *repository) SoftDeleteTeam(ctx context.Context, id string) error {
 UPDATE teams SET
     is_deleted = true,
     updated_at = now()
-WHERE id = $1 AND NOT is_deleted`
+WHERE id = ? AND NOT is_deleted`
 	const closeRostersQuery = `
 UPDATE team_rosters SET
     left_at    = now(),
     updated_at = now()
-WHERE team_id = $1 AND left_at IS NULL`
+WHERE team_id = ? AND left_at IS NULL`
 	args := []any{
 		id,
 	}
@@ -161,7 +161,7 @@ DELETE FROM teams WHERE id = $1 AND is_deleted`
 
 // missingOrLiveTeamError explains why a permanent delete matched nothing.
 func (r *repository) missingOrLiveTeamError(ctx context.Context, id string) error {
-	const query = `SELECT EXISTS (SELECT 1 FROM teams WHERE id = $1)`
+	const query = `SELECT EXISTS (SELECT 1 FROM teams WHERE id = ?)`
 	args := []any{
 		id,
 	}
@@ -187,7 +187,7 @@ WITH deleted AS (
     UPDATE teams SET
         is_deleted = true,
         updated_at = now()
-    WHERE id = ANY($1::uuid[]) AND NOT is_deleted
+    WHERE id = ANY(?::uuid[]) AND NOT is_deleted
     RETURNING id
 ), closed_rosters AS (
     UPDATE team_rosters SET
@@ -197,7 +197,7 @@ WITH deleted AS (
 )
 SELECT id FROM deleted`
 	args := []any{
-		ids, // $1 team ids
+		ids, // team ids
 	}
 
 	rows, err := r.conn(ctx).Query(ctx, query, args...)
@@ -230,7 +230,7 @@ func (r *repository) BulkPermanentDeleteTeams(ctx context.Context, ids []string)
 DELETE FROM team_roster_events e
 USING teams t
 WHERE e.team_id = t.id
-  AND t.id = ANY($1::uuid[])
+  AND t.id = ANY(?::uuid[])
   AND t.is_deleted
   AND NOT EXISTS (
       SELECT 1 FROM team_matches m
@@ -239,7 +239,7 @@ WHERE e.team_id = t.id
 	const deleteQuery = `
 WITH doomed AS (
     SELECT t.id FROM teams t
-    WHERE t.id = ANY($1::uuid[])
+    WHERE t.id = ANY(?::uuid[])
       AND t.is_deleted
       AND NOT EXISTS (
           SELECT 1 FROM team_matches m
@@ -256,10 +256,10 @@ SELECT
     requested.id                    AS id,
     t.id IS NOT NULL                AS team_exists,
     COALESCE(t.is_deleted, false)   AS is_deleted
-FROM unnest($1::uuid[]) AS requested (id)
+FROM unnest(?::uuid[]) AS requested (id)
 LEFT JOIN teams t ON t.id = requested.id`
 	args := []any{
-		ids, // $1 team ids
+		ids, // team ids
 	}
 
 	var (

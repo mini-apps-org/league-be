@@ -39,7 +39,7 @@ func (r *repository) conn(ctx context.Context) db.Querier {
 }
 
 func (r *repository) GetPermissionByID(ctx context.Context, id string) (*Permission, error) {
-	const query = `SELECT ` + permissionColumns + ` FROM permissions WHERE id = $1`
+	const query = `SELECT ` + permissionColumns + ` FROM permissions WHERE id = ?`
 	args := []any{
 		id,
 	}
@@ -55,7 +55,7 @@ func (r *repository) GetPermissionByID(ctx context.Context, id string) (*Permiss
 }
 
 func (r *repository) ListPermissions(ctx context.Context) ([]Permission, error) {
-	const query = `SELECT ` + permissionColumns + ` FROM permissions ORDER BY code LIMIT $1`
+	const query = `SELECT ` + permissionColumns + ` FROM permissions ORDER BY code LIMIT ?`
 	args := []any{
 		permissionListLimit,
 	}
@@ -74,7 +74,7 @@ FROM users_roles ur
 JOIN roles ro             ON ro.id = ur.role_id AND NOT ro.is_deleted
 JOIN roles_permissions rp ON rp.role_id = ur.role_id
 JOIN permissions p        ON p.id = rp.permission_id
-WHERE ur.user_id = $1
+WHERE ur.user_id = ?
 ORDER BY p.code`
 	args := []any{
 		userID,

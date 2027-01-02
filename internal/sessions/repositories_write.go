@@ -29,17 +29,17 @@ var constraintErrors = map[string]error{
 func (r *repository) CreateSession(ctx context.Context, leagueID string, params CreateSessionServiceParams) (*Session, error) {
 	const query = `
 INSERT INTO league_sessions (league_id, name, session_type, session_year, starts_on, ends_on, status, is_active)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?)
 RETURNING id`
 	args := []any{
-		leagueID,                   // $1 league_id
-		params.Name,                // $2 name
-		string(params.SessionType), // $3 session_type
-		params.SessionYear,         // $4 session_year
-		params.StartsOn,            // $5 starts_on
-		params.EndsOn,              // $6 ends_on
-		string(params.Status),      // $7 status
-		params.IsActive,            // $8 is_active
+		leagueID,                   // league_id
+		params.Name,                // name
+		string(params.SessionType), // session_type
+		params.SessionYear,         // session_year
+		params.StartsOn,            // starts_on
+		params.EndsOn,              // ends_on
+		string(params.Status),      // status
+		params.IsActive,            // is_active
 	}
 
 	var session *Session
@@ -74,25 +74,25 @@ RETURNING id`
 func (r *repository) UpdateSession(ctx context.Context, leagueID, sessionID string, params UpdateSessionServiceParams) (*Session, error) {
 	const query = `
 UPDATE league_sessions SET
-    name         = COALESCE($3, name),
-    session_type = COALESCE($4, session_type),
-    session_year  = COALESCE($5, session_year),
-    starts_on    = COALESCE($6, starts_on),
-    ends_on      = COALESCE($7, ends_on),
-    status       = COALESCE($8, status),
-    is_active    = COALESCE($9, is_active),
+    name         = COALESCE(?, name),
+    session_type = COALESCE(?, session_type),
+    session_year  = COALESCE(?, session_year),
+    starts_on    = COALESCE(?, starts_on),
+    ends_on      = COALESCE(?, ends_on),
+    status       = COALESCE(?, status),
+    is_active    = COALESCE(?, is_active),
     updated_at   = now()
-WHERE league_id = $1 AND id = $2 AND NOT is_deleted`
+WHERE league_id = ? AND id = ? AND NOT is_deleted`
 	args := []any{
-		leagueID,           // $1 league_id
-		sessionID,          // $2 id
-		params.Name,        // $3 name, NULL leaves it
-		params.SessionType, // $4 session_type, NULL leaves it
-		params.SessionYear, // $5 session_year, NULL leaves it
-		params.StartsOn,    // $6 starts_on, NULL leaves it
-		params.EndsOn,      // $7 ends_on, NULL leaves it
-		params.Status,      // $8 status, NULL leaves it
-		params.IsActive,    // $9 is_active, NULL leaves it
+		params.Name,        // name, NULL leaves it
+		params.SessionType, // session_type, NULL leaves it
+		params.SessionYear, // session_year, NULL leaves it
+		params.StartsOn,    // starts_on, NULL leaves it
+		params.EndsOn,      // ends_on, NULL leaves it
+		params.Status,      // status, NULL leaves it
+		params.IsActive,    // is_active, NULL leaves it
+		leagueID,           // league_id
+		sessionID,          // id
 	}
 
 	var session *Session
@@ -134,10 +134,10 @@ func deactivateOtherSessions(ctx context.Context, tx pgx.Tx, leagueID string, ke
 UPDATE league_sessions SET
     is_active  = false,
     updated_at = now()
-WHERE league_id = $1 AND is_active AND id IS DISTINCT FROM $2`
+WHERE league_id = ? AND is_active AND id IS DISTINCT FROM ?`
 	args := []any{
-		leagueID, // $1 league_id
-		keepID,   // $2 id to keep, NULL keeps none
+		leagueID, // league_id
+		keepID,   // id to keep, NULL keeps none
 	}
 
 	if _, err := tx.Exec(ctx, query, args...); err != nil {
@@ -176,11 +176,11 @@ UPDATE league_sessions SET
     is_deleted = true,
     is_active  = false,
     updated_at = now()
-WHERE league_id = $1 AND id = ANY($2::uuid[]) AND NOT is_deleted
+WHERE league_id = ? AND id = ANY(?::uuid[]) AND NOT is_deleted
 RETURNING id`
 	args := []any{
-		leagueID, // $1 league_id
-		ids,      // $2 session ids
+		leagueID, // league_id
+		ids,      // session ids
 	}
 
 	rows, err := r.conn(ctx).Query(ctx, query, args...)
@@ -203,8 +203,8 @@ func (r *repository) BulkPermanentDeleteSessions(ctx context.Context, leagueID s
 	const deleteQuery = `
 WITH doomed_sessions AS (
     SELECT ls.id FROM league_sessions ls
-    WHERE ls.league_id = $1
-      AND ls.id = ANY($2::uuid[])
+    WHERE ls.league_id = ?
+      AND ls.id = ANY(?::uuid[])
       AND ls.is_deleted
 ), doomed_divisions AS (
     SELECT id FROM divisions WHERE session_id IN (SELECT id FROM doomed_sessions)
@@ -258,11 +258,15 @@ SELECT
     requested.id                             AS id,
     ls.id IS NOT NULL                        AS session_exists,
     COALESCE(ls.is_deleted, false)           AS is_deleted
-FROM unnest($2::uuid[]) AS requested (id)
-LEFT JOIN league_sessions ls ON ls.id = requested.id AND ls.league_id = $1`
+FROM unnest(?::uuid[]) AS requested (id)
+LEFT JOIN league_sessions ls ON ls.id = requested.id AND ls.league_id = ?`
 	args := []any{
-		leagueID, // $1 league_id
-		ids,      // $2 session ids
+		leagueID, // league_id
+		ids,      // session ids
+	}
+	stateArgs := []any{
+		ids,      // session ids
+		leagueID, // league_id
 	}
 
 	var (
@@ -278,7 +282,7 @@ LEFT JOIN league_sessions ls ON ls.id = requested.id AND ls.league_id = $1`
 			return err
 		}
 
-		rows, err = tx.Query(ctx, stateQuery, args...)
+		rows, err = tx.Query(ctx, stateQuery, stateArgs...)
 		if err != nil {
 			return err
 		}

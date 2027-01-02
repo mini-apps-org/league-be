@@ -8,13 +8,14 @@ Handlers own HTTP, services own business rules, repositories own queries and not
 ## 1. Collect arguments into a named `args` slice
 
 Every query function has the same three-part shape: `const query`, then `args`, then the call.
+Placeholders are written `?` — see §12.
 
 ### Avoid
 ```go
 func (r *repository) DeleteSession(ctx context.Context, id string) error {
-	const query = `DELETE FROM sessions WHERE id = $1`
+	const query = `DELETE FROM sessions WHERE id = ?`
 
-	if _, err := r.pgPool.Exec(ctx, query, id); err != nil {
+	if _, err := r.conn(ctx).Exec(ctx, query, id); err != nil {
 		return fmt.Errorf("auth: delete session: %w", err)
 	}
 	return nil
@@ -24,12 +25,12 @@ func (r *repository) DeleteSession(ctx context.Context, id string) error {
 ### Prefer
 ```go
 func (r *repository) DeleteSession(ctx context.Context, id string) error {
-	const query = `DELETE FROM sessions WHERE id = $1`
+	const query = `DELETE FROM sessions WHERE id = ?`
 	args := []any{
 		id,
 	}
 
-	if _, err := r.pgPool.Exec(ctx, query, args...); err != nil {
+	if _, err := r.conn(ctx).Exec(ctx, query, args...); err != nil {
 		return fmt.Errorf("auth: delete session: %w", err)
 	}
 	return nil
@@ -49,7 +50,7 @@ and when they share a type the compiler cannot help you.
 
 ### Avoid
 ```go
-	// $1..$6 — six strings and a bool on one line. Swapping p.Email and p.Name
+	// Six ? — five strings and a bool on one line. Swapping p.Email and p.Name
 	// compiles cleanly and silently writes the wrong columns.
 	err := r.pgPool.QueryRow(ctx, query,
 		p.Subject, p.Email, p.EmailVerified, p.Name, p.AvatarURL, p.HD,
@@ -58,20 +59,23 @@ and when they share a type the compiler cannot help you.
 
 ### Prefer
 ```go
-	// One per line, in $n order, so the SQL and the slice can be read side by side.
+	// One per line, in the order the ? appear, so the SQL and the slice can be read
+	// side by side.
 	args := []any{
-		p.Subject,       // $1 google_sub
-		p.Email,         // $2 email
-		p.EmailVerified, // $3 email_verified
-		p.Name,          // $4 name
-		p.AvatarURL,     // $5 avatar_url
-		p.HD,            // $6 hd
+		p.Subject,       // google_sub
+		p.Email,         // email
+		p.EmailVerified, // email_verified
+		p.Name,          // name
+		p.AvatarURL,     // avatar_url
+		p.HD,            // hd
 	}
 
 	err := r.pgPool.QueryRow(ctx, query, args...).Scan(...)
 ```
 
-Annotate the placeholder number and column when the query has more than two arguments.
+Annotate the column each value fills when the query has more than two arguments. A `?`
+carries no number, so this comment is the only thing tying a value to its place: keep the
+slice in the order the `?` appear in the SQL, top to bottom.
 
 ---
 
@@ -96,7 +100,7 @@ uses `any` everywhere, including `queryOne(ctx, pool, query string, args ...any)
 
 ## 4. Values are always placeholders, never formatted into the SQL
 
-`fmt.Sprintf` may compose the *shape* of a query — placeholder numbers, a column list —
+`fmt.Sprintf` may compose the *shape* of a query — a column list, a predicate list —
 but a value reaches the database only through `args`. There is no exception.
 
 ### Avoid
@@ -109,27 +113,28 @@ but a value reaches the database only through `args`. There is no exception.
 ### Prefer
 ```go
 	// Build the predicate list and the args together, so a clause can never be
-	// added without its value — the index comes from len(args), not a hand-count.
+	// added without its value. Each clause holds one ?, and the connection numbers them in
+	// the order they were added — the same order as args.
 	var (
 		filters = []string{"TRUE"}
 		args    []any
 	)
 	add := func(clause string, value any) {
 		args = append(args, value)
-		filters = append(filters, fmt.Sprintf(clause, len(args)))
+		filters = append(filters, clause)
 	}
 
 	if params.DivisionID != "" {
-		add("division_id = $%d", params.DivisionID)
+		add("division_id = ?", params.DivisionID)
 	}
 	if params.SkillLevel > 0 {
-		add("skill_level = $%d", params.SkillLevel)
+		add("skill_level = ?", params.SkillLevel)
 	}
 
 	query := fmt.Sprintf("SELECT %s FROM players WHERE %s ORDER BY id",
 		playerColumns, strings.Join(filters, " AND "))
 
-	rows, err := r.pgPool.Query(ctx, query, args...)
+	players, err := repo.QueryAll[Player](ctx, r.pgPool, query, args...)
 ```
 
 For a `LIKE` filter, escape the metacharacters too, or a user searching `100%` gets a
@@ -137,7 +142,7 @@ wildcard:
 
 ```go
 	escaped := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(params.Query)
-	add("full_name ILIKE '%%' || $%d || '%%'", escaped)
+	add("full_name ILIKE '%' || ? || '%'", escaped)
 ```
 
 ---
@@ -293,17 +298,17 @@ boundary.
 	// Limit+1 is a lookahead: its presence tells the service a next page exists,
 	// which is cheaper than a second COUNT query.
 	args := []any{
-		params.AfterID,    // $1 cursor
-		params.Limit + 1,  // $2
+		params.AfterID,   // cursor
+		params.Limit + 1, // limit
 	}
 
 	const query = `SELECT ` + playerColumns + `
 FROM players
-WHERE id > $1
+WHERE id > ?
 ORDER BY id
-LIMIT $2`
+LIMIT ?`
 
-	rows, err := r.pgPool.Query(ctx, query, args...)
+	players, err := repo.QueryAll[Player](ctx, r.pgPool, query, args...)
 ```
 
 `model.CursorParams.Normalise()` already enforces a default and a maximum limit — call it
@@ -370,7 +375,7 @@ CREATE TABLE IF NOT EXISTS team_rosters (
 
 ```go
 // Deletes the rosters too — but only the schema says so.
-const query = `DELETE FROM teams WHERE id = $1 AND is_deleted`
+const query = `DELETE FROM teams WHERE id = ? AND is_deleted`
 ```
 
 ### Prefer
@@ -408,3 +413,60 @@ DELETE FROM teams WHERE id = $1 AND is_deleted`
 - **A strong reason** is one where a leftover child row is wrong *and* no code path can
   be trusted to remove it — never "it saves writing the `DELETE`". Name the reason in a
   comment on the constraint, so a reviewer can disagree with it.
+
+---
+
+## 12. Write placeholders as `?`; the connection numbers them
+
+pgx only understands `$1, $2 …`. The connection a repository gets from `r.conn(ctx)`
+(`db.ConnFromContext`) runs every query through `sqlx.Rebind(sqlx.DOLLAR, …)`, which
+rewrites each `?` to the next `$n` in the order they appear. This happens in `Exec`, `Query`
+and `QueryRow`, and in every transaction or savepoint opened from it with `pgx.BeginFunc`
+(`internal/platform/db/rebinding.go`). A repository never numbers or rewrites placeholders
+itself.
+
+`sqlx.Rebind` replaces **every** `?` in the string: it does not skip string literals,
+comments or `$$…$$` bodies, and has no escape.
+
+### Avoid
+```go
+	// Straight on the pool: it bypasses the rewrite, and Postgres rejects the ?.
+	tag, err := r.pgPool.Exec(ctx, query, args...)
+
+	// Mixed: the ? becomes $1 too, so two different values are bound to $1.
+	const query = `UPDATE teams SET name = ? WHERE id = $1`
+
+	// A ? that is not a placeholder is rewritten anyway: the literal becomes 'why$1',
+	// and the JSONB operator becomes data $1 'key'.
+	const query = `SELECT 'why?' WHERE id = ?`
+	const query = `SELECT data ? 'key' FROM t WHERE id = ?`
+```
+
+### Prefer
+```go
+	const query = `UPDATE teams SET name = ? WHERE id = ? AND NOT is_deleted`
+	args := []any{
+		params.Name, // name
+		id,          // id
+	}
+
+	team, err := repo.QueryOne[Team](ctx, r.conn(ctx), query, args...)
+	tag, err := r.conn(ctx).Exec(ctx, query, args...)
+
+	err := pgx.BeginFunc(ctx, r.conn(ctx), func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, query, args...) // tx rewrites too
+		return err
+	})
+```
+
+- **Always go through `r.conn(ctx)`.** It is also what joins a service's transaction.
+- **One value per `?`.** A value used twice is listed in `args` twice, once per `?`.
+- **A `?` that is not a placeholder means the whole query uses `$n`.** That covers a `?`
+  in a literal or comment and the JSONB and geometric operators (`?`, `?|`, `?&`, `?-`).
+  A query without `?` passes through `sqlx.Rebind` unchanged.
+- **A query that reuses one value several times keeps `$n` throughout**, like the
+  writable-CTE delete in §11, which binds `id` three times as `$1`.
+- **Never mix `?` and `$n` in one query.** Nothing catches it: the query runs with the
+  wrong values.
+- **Existing `$n` queries stay valid**, so convert an old query only when you are already
+  changing it.

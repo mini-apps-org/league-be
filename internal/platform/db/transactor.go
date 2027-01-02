@@ -52,9 +52,10 @@ func (t *transactor) RunInTransaction(ctx context.Context, fn func(txCtx context
 }
 
 // ConnFromContext returns the transaction carried by ctx, or pool when there is none.
+// Either one rewrites ? placeholders to $n before the query reaches pgx.
 func ConnFromContext(ctx context.Context, pool *pgxpool.Pool) Querier {
 	if tx, ok := ctx.Value(config.ContextKeyTransaction).(pgx.Tx); ok {
-		return tx
+		return rebindingTxFrom(tx)
 	}
-	return pool
+	return rebindingQuerier{Querier: pool}
 }

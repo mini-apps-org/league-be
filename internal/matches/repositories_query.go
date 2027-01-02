@@ -11,7 +11,7 @@ import (
 )
 
 func (r *repository) GetTeamMatchByID(ctx context.Context, id string) (*TeamMatch, error) {
-	const query = `SELECT ` + teamMatchColumns + ` FROM ` + teamMatchTables + ` WHERE team_matches.id = $1`
+	const query = `SELECT ` + teamMatchColumns + ` FROM ` + teamMatchTables + ` WHERE team_matches.id = ?`
 	args := []any{
 		id,
 	}
@@ -37,11 +37,11 @@ SELECT EXISTS (
                      AND team_rosters.team_id IN (team_matches.home_team_id, team_matches.away_team_id)
                      AND team_rosters.left_at IS NULL
     JOIN players      ON players.id = team_rosters.player_id AND NOT players.is_deleted
-    WHERE team_matches.id = $1 AND players.user_id = $2
+    WHERE team_matches.id = ? AND players.user_id = ?
 )`
 	args := []any{
-		teamMatchID, // $1
-		userID,      // $2
+		teamMatchID,
+		userID,
 	}
 
 	var isOnRoster bool
@@ -62,13 +62,13 @@ JOIN team_rosters ON team_rosters.division_id = team_matches.division_id
                  AND team_rosters.team_id IN (team_matches.home_team_id, team_matches.away_team_id)
                  AND team_rosters.left_at IS NULL
 JOIN players      ON players.id = team_rosters.player_id AND NOT players.is_deleted
-WHERE team_matches.id = $1 AND ($3 OR players.user_id = $2)
+WHERE team_matches.id = ? AND (? OR players.user_id = ?)
 ORDER BY team_rosters.team_id = team_matches.home_team_id DESC
 LIMIT 1`
 	args := []any{
-		teamMatchID,  // $1 team_matches.id
-		userID,       // $2 players.user_id
-		bypassRoster, // $3 skip the players.user_id check
+		teamMatchID,  // team_matches.id
+		bypassRoster, // skip the players.user_id check
+		userID,       // players.user_id
 	}
 
 	var teamID string
@@ -126,16 +126,16 @@ ORDER BY players.full_name, players.id`
 func (r *repository) GetPutUpSkillLevelUsedByTeamID(ctx context.Context, teamMatchID, teamID string) (int, error) {
 	const query = `
 SELECT COALESCE(SUM(
-    CASE WHEN team_matches.home_team_id = $2
+    CASE WHEN team_matches.home_team_id = ?
          THEN player_matches.home_skill_level
          ELSE player_matches.away_skill_level END
 ), 0)
 FROM player_matches
 JOIN team_matches ON team_matches.id = player_matches.team_match_id
-WHERE player_matches.team_match_id = $1`
+WHERE player_matches.team_match_id = ?`
 	args := []any{
-		teamMatchID, // $1
-		teamID,      // $2
+		teamID,      //
+		teamMatchID, //
 	}
 
 	skillLevelUsed, err := repo.QueryCount(ctx, r.conn(ctx), query, args...)
@@ -147,7 +147,7 @@ WHERE player_matches.team_match_id = $1`
 
 func (r *repository) LockTeamMatchByID(ctx context.Context, id string) (*TeamMatch, error) {
 	const query = `SELECT ` + teamMatchColumns + ` FROM ` + teamMatchTables + `
-WHERE team_matches.id = $1
+WHERE team_matches.id = ?
 FOR UPDATE OF team_matches`
 	args := []any{
 		id,
@@ -165,7 +165,7 @@ FOR UPDATE OF team_matches`
 
 func (r *repository) ListPlayerMatchesByTeamMatchID(ctx context.Context, teamMatchID string) ([]PlayerMatch, error) {
 	const query = `SELECT ` + playerMatchColumns + ` FROM ` + playerMatchTables + `
-WHERE player_matches.team_match_id = $1
+WHERE player_matches.team_match_id = ?
 ORDER BY player_matches.match_order`
 	args := []any{
 		teamMatchID,
@@ -180,10 +180,10 @@ ORDER BY player_matches.match_order`
 
 func (r *repository) GetPlayerMatchByMatchOrder(ctx context.Context, teamMatchID string, matchOrder int) (*PlayerMatch, error) {
 	const query = `SELECT ` + playerMatchColumns + ` FROM ` + playerMatchTables + `
-WHERE player_matches.team_match_id = $1 AND player_matches.match_order = $2`
+WHERE player_matches.team_match_id = ? AND player_matches.match_order = ?`
 	args := []any{
-		teamMatchID, // $1
-		matchOrder,  // $2
+		teamMatchID,
+		matchOrder,
 	}
 
 	playerMatch, err := repo.QueryOne[PlayerMatch](ctx, r.conn(ctx), query, args...)

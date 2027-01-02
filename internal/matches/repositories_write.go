@@ -56,20 +56,20 @@ func (r *repository) CreatePlayerMatch(ctx context.Context, teamMatchID string, 
 INSERT INTO player_matches (team_match_id, match_order, first_put_up_side, status,
                             home_player_id, home_skill_level, home_race,
                             away_player_id, away_skill_level, away_race)
-SELECT $1, $2, $3, 'IN_PROGRESS',
+SELECT ?, ?, ?, 'IN_PROGRESS',
        home_player.id, home_player.skill_level, race_chart.race_a,
        away_player.id, away_player.skill_level, race_chart.race_b
 FROM players home_player
-JOIN players away_player ON away_player.id = $5
+JOIN players away_player ON away_player.id = ?
 JOIN race_chart          ON race_chart.skill_level_a = home_player.skill_level
                         AND race_chart.skill_level_b = away_player.skill_level
-WHERE home_player.id = $4`
+WHERE home_player.id = ?`
 	args := []any{
-		teamMatchID,           // $1 team_match_id
-		params.MatchOrder,     // $2 match_order
-		params.FirstPutUpSide, // $3 first_put_up_side
-		params.HomePlayerID,   // $4 home_player_id
-		params.AwayPlayerID,   // $5 away_player_id
+		teamMatchID,           // team_match_id
+		params.MatchOrder,     // match_order
+		params.FirstPutUpSide, // first_put_up_side
+		params.AwayPlayerID,   // away_player_id
+		params.HomePlayerID,   // home_player_id
 	}
 
 	tag, err := r.conn(ctx).Exec(ctx, query, args...)
@@ -119,10 +119,10 @@ func (r *repository) DeleteTeamMatchPutUpLock(ctx context.Context, id, userID st
 UPDATE team_matches
 SET put_up_locked_by    = NULL,
     put_up_locked_until = NULL
-WHERE id = $1 AND put_up_locked_by = $2`
+WHERE id = ? AND put_up_locked_by = ?`
 	args := []any{
-		id,     // $1 team match id
-		userID, // $2 put_up_locked_by
+		id,     // team match id
+		userID, // put_up_locked_by
 	}
 
 	if _, err := r.conn(ctx).Exec(ctx, query, args...); err != nil {

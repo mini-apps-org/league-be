@@ -71,12 +71,12 @@ SELECT
 FROM teams t
 JOIN divisions d       ON d.id = t.division_id AND NOT d.is_deleted
 JOIN league_sessions s ON s.id = d.session_id
-WHERE t.division_id = $1 AND t.id = $2 AND NOT t.is_deleted
+WHERE t.division_id = ? AND t.id = ? AND NOT t.is_deleted
 FOR UPDATE OF t
 FOR SHARE OF s`
 	args := []any{
-		divisionID, // $1 division_id
-		teamID,     // $2 team_id
+		divisionID, // division_id
+		teamID,     // team_id
 	}
 
 	var (
@@ -106,14 +106,14 @@ FOR SHARE OF s`
 func (r *repository) CreateRosterEvent(ctx context.Context, params CreateRosterEventServiceParams) error {
 	const query = `
 INSERT INTO team_roster_events (division_id, team_id, player_id, event_type, changed_by, transfer_team_id, created_at)
-VALUES ($1, $2, NULLIF($3, '')::uuid, $4, $5, NULLIF($6, '')::uuid, clock_timestamp())`
+VALUES (?, ?, NULLIF(?, '')::uuid, ?, ?, NULLIF(?, '')::uuid, clock_timestamp())`
 	args := []any{
-		params.DivisionID,    // $1 division_id
-		params.TeamID,        // $2 team_id
-		params.PlayerID,      // $3 player_id
-		params.EventType,     // $4 event_type
-		params.ChangedBy,     // $5 changed_by
-		params.RelatedTeamID, // $6 transfer_team_id
+		params.DivisionID,    // division_id
+		params.TeamID,        // team_id
+		params.PlayerID,      // player_id
+		params.EventType,     // event_type
+		params.ChangedBy,     // changed_by
+		params.RelatedTeamID, // transfer_team_id
 	}
 
 	_, err := r.conn(ctx).Exec(ctx, query, args...)
@@ -170,14 +170,14 @@ func closeRosterRow(ctx context.Context, conn db.Execer, params RosterEntryServi
 UPDATE team_rosters SET
     left_at    = now(),
     updated_at = now()
-WHERE division_id = $1
-  AND team_id = $2
-  AND player_id = $3
+WHERE division_id = ?
+  AND team_id = ?
+  AND player_id = ?
   AND left_at IS NULL`
 	args := []any{
-		params.DivisionID, // $1 division_id
-		params.TeamID,     // $2 team_id
-		params.PlayerID,   // $3 player_id
+		params.DivisionID, // division_id
+		params.TeamID,     // team_id
+		params.PlayerID,   // player_id
 	}
 
 	tag, err := conn.Exec(ctx, query, args...)
