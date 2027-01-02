@@ -1860,6 +1860,10 @@ definitions:
       version:
         example: 5
         type: integer
+    required:
+    - change
+    - preview_hash
+    - version
     type: object
   schedules.ChangedRowResponse:
     properties:
@@ -1908,7 +1912,12 @@ definitions:
         type: integer
       week_no:
         example: 5
+        maximum: 60
+        minimum: 1
         type: integer
+    required:
+    - home_team_id
+    - version
     type: object
   schedules.DeleteMatchRequest:
     properties:
@@ -1919,6 +1928,8 @@ definitions:
       version:
         example: 4
         type: integer
+    required:
+    - version
     type: object
   schedules.DivisionNoPlayDateRequest:
     properties:
@@ -1932,6 +1943,8 @@ definitions:
       reason:
         example: Venue closed
         type: string
+    required:
+    - play_date
     type: object
   schedules.DivisionNoPlayDateResponse:
     properties:
@@ -2048,6 +2061,8 @@ definitions:
       version:
         example: 3
         type: integer
+    required:
+    - first_play_date
     type: object
   schedules.MatchChecksResponse:
     properties:
@@ -2191,26 +2206,37 @@ definitions:
       version:
         example: 5
         type: integer
+    required:
+    - change
+    - version
     type: object
   schedules.PublishScheduleRequest:
     properties:
       version:
         example: 3
         type: integer
+    required:
+    - version
     type: object
   schedules.ReplaceDivisionNoPlayDatesRequest:
     properties:
       dates:
         items:
           $ref: '#/definitions/schedules.DivisionNoPlayDateRequest'
+        maxItems: 100
         type: array
+    required:
+    - dates
     type: object
   schedules.ReplaceSessionNoPlayDatesRequest:
     properties:
       dates:
         items:
           $ref: '#/definitions/schedules.SessionNoPlayDateRequest'
+        maxItems: 100
         type: array
+    required:
+    - dates
     type: object
   schedules.ReplaceSessionNoPlayDatesResponse:
     properties:
@@ -2428,6 +2454,8 @@ definitions:
         type: string
       night_count:
         example: 16
+        maximum: 60
+        minimum: 1
         type: integer
       seed:
         example: 1
@@ -2438,6 +2466,8 @@ definitions:
       venue_id:
         format: uuid
         type: string
+    required:
+    - kind
     type: object
   schedules.SeasonMatchResponse:
     properties:
@@ -2481,6 +2511,9 @@ definitions:
       reason:
         example: Tết
         type: string
+    required:
+    - play_date
+    - reason
     type: object
   schedules.SessionNoPlayDateResponse:
     properties:
@@ -2590,6 +2623,8 @@ definitions:
       version:
         example: 4
         type: integer
+    required:
+    - version
     type: object
   sessions.BulkDeleteSessionFailureResponse:
     properties:

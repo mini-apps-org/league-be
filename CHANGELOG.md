@@ -10,6 +10,7 @@
   - feat(schedule): add, change, check and delete a match in a published season (`/divisions/{id}/schedule/matches`)
   - feat(schedule): preview and apply a rebuild, or a team leaving, joining or changing venue (`/divisions/{id}/schedule/change-previews`, `/divisions/{id}/schedule/changes`)
   - feat(schedule): `GET /divisions/{id}/schedule/changes` lists who changed what, and why
+  - feat(schedule): add validate tags to the schedule request structs
   - feat(venue): `PATCH /venues/{id}` sets `matches_per_night`
   - feat(match): refuse the first put-up before the match's date, except for an admin (409024)
   - feat(division): add `bye_points`

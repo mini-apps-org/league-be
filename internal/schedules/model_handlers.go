@@ -12,33 +12,33 @@ const scheduleStateNone = "NONE"
 // GenerateScheduleRequest: version is null for a first draft, and the draft's version after that.
 type GenerateScheduleRequest struct {
 	Version       *int32 `json:"version" example:"3"`
-	FirstPlayDate string `json:"first_play_date" format:"date" example:"2027-01-12"`
-	NightCount    int    `json:"night_count" example:"16" minimum:"1" maximum:"60"`
+	FirstPlayDate string `json:"first_play_date" validate:"required" format:"date" example:"2027-01-12"`
+	NightCount    int    `json:"night_count" validate:"min=1,max=60" example:"16" minimum:"1" maximum:"60"`
 	Seed          int64  `json:"seed" example:"1"` // another seed gives another schedule
 }
 
 type PublishScheduleRequest struct {
-	Version int32 `json:"version" example:"3"`
+	Version int32 `json:"version" validate:"required" example:"3"`
 }
 
 type ReplaceSessionNoPlayDatesRequest struct {
-	Dates []SessionNoPlayDateRequest `json:"dates"`
+	Dates []SessionNoPlayDateRequest `json:"dates" validate:"required,max=100,dive"`
 }
 
 type SessionNoPlayDateRequest struct {
-	PlayDate string `json:"play_date" format:"date" example:"2027-02-09"`
-	Reason   string `json:"reason" example:"Tết"`
+	PlayDate string `json:"play_date" validate:"required" format:"date" example:"2027-02-09"`
+	Reason   string `json:"reason" validate:"required" example:"Tết"`
 }
 
 type ReplaceDivisionNoPlayDatesRequest struct {
-	Dates []DivisionNoPlayDateRequest `json:"dates"`
+	Dates []DivisionNoPlayDateRequest `json:"dates" validate:"required,max=100,dive"`
 }
 
 // DivisionNoPlayDateRequest: is_play_allowed true plays on a date the session is closed; false
 // closes an extra night, and then reason is required.
 type DivisionNoPlayDateRequest struct {
-	PlayDate      string `json:"play_date" format:"date" example:"2027-02-09"`
-	Reason        string `json:"reason" example:"Venue closed"`
+	PlayDate      string `json:"play_date" validate:"required" format:"date" example:"2027-02-09"`
+	Reason        string `json:"reason" validate:"required_unless=IsPlayAllowed true" example:"Venue closed"`
 	IsPlayAllowed bool   `json:"is_play_allowed" example:"false"`
 }
 

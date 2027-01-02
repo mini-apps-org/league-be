@@ -9,54 +9,54 @@ import (
 
 // UpdateMatchRequest: send only what changes, with the schedule's version.
 type UpdateMatchRequest struct {
-	Version        int32   `json:"version" example:"4"`
+	Version        int32   `json:"version" validate:"required" example:"4"`
 	ScheduledDate  *string `json:"scheduled_date" format:"date" example:"2027-03-04"`
 	StartTime      *string `json:"start_time" example:"19:30"`
-	VenueID        *string `json:"venue_id" format:"uuid"`
-	HomeTeamID     *string `json:"home_team_id" format:"uuid"`
-	AwayTeamID     *string `json:"away_team_id" format:"uuid"`
+	VenueID        *string `json:"venue_id" validate:"omitempty,uuid" format:"uuid"`
+	HomeTeamID     *string `json:"home_team_id" validate:"omitempty,uuid" format:"uuid"`
+	AwayTeamID     *string `json:"away_team_id" validate:"omitempty,uuid" format:"uuid"`
 	CaptainsAgreed bool    `json:"captains_agreed"`
 	Reason         string  `json:"reason" example:"Venue flooded"` // 5 to 300 characters; required when there are warnings
 }
 
 // CreateMatchRequest: away_team_id null adds a bye.
 type CreateMatchRequest struct {
-	Version        int32   `json:"version" example:"4"`
-	WeekNo         int     `json:"week_no" example:"5"`
-	HomeTeamID     string  `json:"home_team_id" format:"uuid"`
-	AwayTeamID     *string `json:"away_team_id" format:"uuid"`
+	Version        int32   `json:"version" validate:"required" example:"4"`
+	WeekNo         int     `json:"week_no" validate:"min=1,max=60" example:"5"`
+	HomeTeamID     string  `json:"home_team_id" validate:"required,uuid" format:"uuid"`
+	AwayTeamID     *string `json:"away_team_id" validate:"omitempty,uuid" format:"uuid"`
 	ScheduledDate  *string `json:"scheduled_date" format:"date" example:"2027-03-04"` // the week's night when absent
 	StartTime      *string `json:"start_time" example:"19:30"`                        // the schedule's when absent
-	VenueID        *string `json:"venue_id" format:"uuid"`                            // the home team's when absent
+	VenueID        *string `json:"venue_id" validate:"omitempty,uuid" format:"uuid"`  // the home team's when absent
 	CaptainsAgreed bool    `json:"captains_agreed"`
 	Reason         string  `json:"reason" example:"Make-up for the late team"`
 }
 
 type DeleteMatchRequest struct {
-	Version int32  `json:"version" example:"4"`
+	Version int32  `json:"version" validate:"required" example:"4"`
 	Reason  string `json:"reason" example:"Both teams withdrew from the night"` // required once published
 }
 
 // SeasonChangeRequest: REBUILD takes night_count and seed; TEAM_LEAVE and TEAM_JOIN take team_id,
 // mode and, for a rebuild, seed; TEAM_VENUE takes team_id and venue_id.
 type SeasonChangeRequest struct {
-	Kind       string `json:"kind" example:"TEAM_LEAVE" enums:"REBUILD,TEAM_LEAVE,TEAM_JOIN,TEAM_VENUE"`
-	TeamID     string `json:"team_id" format:"uuid"`
-	VenueID    string `json:"venue_id" format:"uuid"`
-	Mode       string `json:"mode" example:"BYES" enums:"BYES,FILL_BYES,REBUILD"`
-	NightCount int    `json:"night_count" example:"16"`
+	Kind       string `json:"kind" validate:"required,oneof=REBUILD TEAM_LEAVE TEAM_JOIN TEAM_VENUE" example:"TEAM_LEAVE" enums:"REBUILD,TEAM_LEAVE,TEAM_JOIN,TEAM_VENUE"`
+	TeamID     string `json:"team_id" validate:"required_unless=Kind REBUILD,omitempty,uuid" format:"uuid"`
+	VenueID    string `json:"venue_id" validate:"required_if=Kind TEAM_VENUE,omitempty,uuid" format:"uuid"`
+	Mode       string `json:"mode" validate:"omitempty,oneof=BYES FILL_BYES REBUILD" example:"BYES" enums:"BYES,FILL_BYES,REBUILD"`
+	NightCount int    `json:"night_count" validate:"required_if=Kind REBUILD,omitempty,min=1,max=60" example:"16"`
 	Seed       int64  `json:"seed" example:"1"`
 }
 
 type PreviewSeasonChangeRequest struct {
-	Version int32               `json:"version" example:"5"`
-	Change  SeasonChangeRequest `json:"change"`
+	Version int32               `json:"version" validate:"required" example:"5"`
+	Change  SeasonChangeRequest `json:"change" validate:"required"`
 }
 
 type ApplySeasonChangeRequest struct {
-	Version     int32               `json:"version" example:"5"`
-	Change      SeasonChangeRequest `json:"change"`       // as previewed
-	PreviewHash string              `json:"preview_hash"` // from the preview
+	Version     int32               `json:"version" validate:"required" example:"5"`
+	Change      SeasonChangeRequest `json:"change" validate:"required"`       // as previewed
+	PreviewHash string              `json:"preview_hash" validate:"required"` // from the preview
 	Reason      string              `json:"reason" example:"Team withdrew"`
 }
 

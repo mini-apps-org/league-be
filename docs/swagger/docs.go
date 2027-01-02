@@ -7893,6 +7893,11 @@ const docTemplate = `{
         },
         "schedules.ApplySeasonChangeRequest": {
             "type": "object",
+            "required": [
+                "change",
+                "preview_hash",
+                "version"
+            ],
             "properties": {
                 "change": {
                     "description": "as previewed",
@@ -7942,6 +7947,10 @@ const docTemplate = `{
         },
         "schedules.CreateMatchRequest": {
             "type": "object",
+            "required": [
+                "home_team_id",
+                "version"
+            ],
             "properties": {
                 "away_team_id": {
                     "type": "string",
@@ -7980,12 +7989,17 @@ const docTemplate = `{
                 },
                 "week_no": {
                     "type": "integer",
+                    "maximum": 60,
+                    "minimum": 1,
                     "example": 5
                 }
             }
         },
         "schedules.DeleteMatchRequest": {
             "type": "object",
+            "required": [
+                "version"
+            ],
             "properties": {
                 "reason": {
                     "description": "required once published",
@@ -8000,6 +8014,9 @@ const docTemplate = `{
         },
         "schedules.DivisionNoPlayDateRequest": {
             "type": "object",
+            "required": [
+                "play_date"
+            ],
             "properties": {
                 "is_play_allowed": {
                     "type": "boolean",
@@ -8154,6 +8171,9 @@ const docTemplate = `{
         },
         "schedules.GenerateScheduleRequest": {
             "type": "object",
+            "required": [
+                "first_play_date"
+            ],
             "properties": {
                 "first_play_date": {
                     "type": "string",
@@ -8369,6 +8389,10 @@ const docTemplate = `{
         },
         "schedules.PreviewSeasonChangeRequest": {
             "type": "object",
+            "required": [
+                "change",
+                "version"
+            ],
             "properties": {
                 "change": {
                     "$ref": "#/definitions/schedules.SeasonChangeRequest"
@@ -8381,6 +8405,9 @@ const docTemplate = `{
         },
         "schedules.PublishScheduleRequest": {
             "type": "object",
+            "required": [
+                "version"
+            ],
             "properties": {
                 "version": {
                     "type": "integer",
@@ -8390,9 +8417,13 @@ const docTemplate = `{
         },
         "schedules.ReplaceDivisionNoPlayDatesRequest": {
             "type": "object",
+            "required": [
+                "dates"
+            ],
             "properties": {
                 "dates": {
                     "type": "array",
+                    "maxItems": 100,
                     "items": {
                         "$ref": "#/definitions/schedules.DivisionNoPlayDateRequest"
                     }
@@ -8401,9 +8432,13 @@ const docTemplate = `{
         },
         "schedules.ReplaceSessionNoPlayDatesRequest": {
             "type": "object",
+            "required": [
+                "dates"
+            ],
             "properties": {
                 "dates": {
                     "type": "array",
+                    "maxItems": 100,
                     "items": {
                         "$ref": "#/definitions/schedules.SessionNoPlayDateRequest"
                     }
@@ -8686,6 +8721,9 @@ const docTemplate = `{
         },
         "schedules.SeasonChangeRequest": {
             "type": "object",
+            "required": [
+                "kind"
+            ],
             "properties": {
                 "kind": {
                     "type": "string",
@@ -8708,6 +8746,8 @@ const docTemplate = `{
                 },
                 "night_count": {
                     "type": "integer",
+                    "maximum": 60,
+                    "minimum": 1,
                     "example": 16
                 },
                 "seed": {
@@ -8772,6 +8812,10 @@ const docTemplate = `{
         },
         "schedules.SessionNoPlayDateRequest": {
             "type": "object",
+            "required": [
+                "play_date",
+                "reason"
+            ],
             "properties": {
                 "play_date": {
                     "type": "string",
@@ -8894,6 +8938,9 @@ const docTemplate = `{
         },
         "schedules.UpdateMatchRequest": {
             "type": "object",
+            "required": [
+                "version"
+            ],
             "properties": {
                 "away_team_id": {
                     "type": "string",
