@@ -115,6 +115,21 @@ func TestFindScheduleIssues(t *testing.T) {
 		{"a team removed since", func(_ *testing.T, input *scheduleCheckInput) {
 			input.ActiveTeams = input.ActiveTeams[:3]
 		}, []IssueCode{IssueSettingsChanged}},
+		{"a team's venue changed since", func(_ *testing.T, input *scheduleCheckInput) {
+			input.Schedule.TeamVenueIDs = map[string]*string{"a": common.Pointer("old")}
+			input.ActiveTeams[0].VenueID = common.Pointer("new")
+		}, []IssueCode{IssueSettingsChanged}},
+		{"a team's venue removed since", func(_ *testing.T, input *scheduleCheckInput) {
+			input.Schedule.TeamVenueIDs = map[string]*string{"a": common.Pointer("old")}
+		}, []IssueCode{IssueSettingsChanged}},
+		{"one match moved to another venue on purpose", func(_ *testing.T, input *scheduleCheckInput) {
+			input.Schedule.TeamVenueIDs = map[string]*string{"a": common.Pointer("home")}
+			input.ActiveTeams[0].VenueID = common.Pointer("home")
+			input.Matches[0].VenueID = common.Pointer("elsewhere")
+		}, []IssueCode{}},
+		{"a draft from before venues were recorded", func(_ *testing.T, input *scheduleCheckInput) {
+			input.ActiveTeams[0].VenueID = common.Pointer("new")
+		}, []IssueCode{}},
 		{"a team added after publishing waits for TEAM_JOIN", func(_ *testing.T, input *scheduleCheckInput) {
 			input.Schedule.Status = ScheduleStatusPublished
 			input.ActiveTeams = append(input.ActiveTeams, ScheduleTeam{ID: "e"})

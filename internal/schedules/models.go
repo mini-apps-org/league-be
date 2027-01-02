@@ -106,9 +106,11 @@ type DivisionSchedule struct {
 	NightCount    int16          `db:"night_count"`
 	PlayDay       int16          `db:"play_day"`
 	StartTime     string         `db:"start_time"` // "HH:MM"
-	Seed          int64          `db:"seed"`
-	Version       int32          `db:"version"`
-	PublishedAt   *time.Time     `db:"published_at"`
+	// Each team's venue when generated, by team id. Nil: not recorded.
+	TeamVenueIDs map[string]*string `db:"team_venue_ids"`
+	Seed         int64              `db:"seed"`
+	Version      int32              `db:"version"`
+	PublishedAt  *time.Time         `db:"published_at"`
 }
 
 type ScheduleWeek struct {

@@ -221,6 +221,8 @@ scheduled. The code is `internal/schedules`.
 
 - **Any query on `team_matches` must decide about `DRAFT` and `BYE`.** Players never see a draft,
   not even that one exists, and a bye has a NULL `away_team_id`.
+- A draft keeps the venues its teams had when it was generated (`team_venue_ids`). A team's new venue
+  gives it a blocking `SETTINGS_CHANGED` issue until it is regenerated.
 - Changing a no-play date moves nothing: the schedule gets a `NO_PLAY_CHANGED` issue. Issues are
   worked out on each read (`internal/schedules/checks.go`), never stored.
 - A published season changes match by match (`edits.go`) or all its later weeks at once

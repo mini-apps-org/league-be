@@ -2,6 +2,7 @@ package schedules
 
 import (
 	"cmp"
+	"reflect"
 	"slices"
 	"time"
 
@@ -165,7 +166,8 @@ func findMatchIssues(input scheduleCheckInput) []ScheduleIssue {
 }
 
 // findSettingsIssues compares a draft with the division as it is now. While a schedule is
-// published the division and team APIs refuse these changes.
+// published the division and team APIs refuse these changes. A venue is compared with the team's at
+// generation, not with its matches': an admin may have moved one of them on purpose.
 func findSettingsIssues(input scheduleCheckInput) []ScheduleIssue {
 	if input.Schedule.Status != ScheduleStatusDraft {
 		return nil
@@ -179,7 +181,7 @@ func findSettingsIssues(input scheduleCheckInput) []ScheduleIssue {
 	}
 	changedTeamIDs := []string{}
 	for _, team := range input.ActiveTeams {
-		if !scheduled[team.ID] {
+		if !scheduled[team.ID] || hasNewVenue(input.Schedule, team) {
 			changedTeamIDs = append(changedTeamIDs, team.ID)
 		}
 		delete(scheduled, team.ID)
@@ -193,6 +195,11 @@ func findSettingsIssues(input scheduleCheckInput) []ScheduleIssue {
 		return nil
 	}
 	return []ScheduleIssue{newScheduleIssue(IssueSettingsChanged, changedTeamIDs...)}
+}
+
+func hasNewVenue(schedule DivisionSchedule, team ScheduleTeam) bool {
+	generatedVenueID, isRecorded := schedule.TeamVenueIDs[team.ID]
+	return isRecorded && !reflect.DeepEqual(generatedVenueID, team.VenueID)
 }
 
 // findNoPlayIssues compares the nights as applied with the no-play lists as they are now. In a

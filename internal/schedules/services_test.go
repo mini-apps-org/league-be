@@ -270,6 +270,23 @@ func TestPublishSchedule(t *testing.T) {
 		}
 	})
 
+	t.Run("a team's new venue stops it until the draft is regenerated", func(t *testing.T) {
+		service, repository := generate(t)
+		repository.teams[0].VenueID = common.Pointer("new venue")
+		_, err := service.PublishSchedule(t.Context(), "admin", "division", 1)
+		wantErrorCode(t, err, handler.CodeScheduleHasIssues)
+
+		detail, err := service.GenerateSchedule(t.Context(), "division", GenerateScheduleServiceParams{
+			Version: common.Pointer[int32](1), FirstPlayDate: "2027-01-12", NightCount: 10, Seed: 1,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := service.PublishSchedule(t.Context(), "admin", "division", detail.Schedule.Version); err != nil {
+			t.Errorf("after regenerating: %v", err)
+		}
+	})
+
 	t.Run("an old version stops it", func(t *testing.T) {
 		service, _ := generate(t)
 		_, err := service.PublishSchedule(t.Context(), "admin", "division", 9)

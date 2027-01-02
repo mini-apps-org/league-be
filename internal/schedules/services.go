@@ -173,6 +173,7 @@ func (s *service) createDraft(ctx context.Context, divisionID string, firstPlayD
 		NightCount:    int16(params.NightCount), //nolint:gosec // G115: at most maxNightCount
 		PlayDay:       *division.PlayDay,
 		StartTime:     *division.StartTime,
+		TeamVenueIDs:  getTeamVenueIDs(teams),
 		Seed:          params.Seed,
 	}); err != nil {
 		return err
@@ -259,6 +260,14 @@ func getStartsByWeekNo(nights []calendarNight, startTime string, location *time.
 	return starts, nil
 }
 
+func getTeamVenueIDs(teams []ScheduleTeam) map[string]*string {
+	venueIDs := make(map[string]*string, len(teams))
+	for _, team := range teams {
+		venueIDs[team.ID] = team.VenueID
+	}
+	return venueIDs
+}
+
 // newDraftMatches puts each planned match on its week's night, at the home team's venue.
 func newDraftMatches(planned []plannedMatch, nights []calendarNight, teams []ScheduleTeam, division SchedulingDivision) ([]ScheduleMatch, error) {
 	location, err := loadLocation(division.Timezone)
@@ -269,10 +278,7 @@ func newDraftMatches(planned []plannedMatch, nights []calendarNight, teams []Sch
 	if err != nil {
 		return nil, err
 	}
-	venueIDs := make(map[string]*string, len(teams))
-	for _, team := range teams {
-		venueIDs[team.ID] = team.VenueID
-	}
+	venueIDs := getTeamVenueIDs(teams)
 
 	matches := make([]ScheduleMatch, 0, len(planned))
 	for _, plan := range planned {

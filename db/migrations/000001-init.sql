@@ -315,6 +315,8 @@ CREATE TABLE IF NOT EXISTS division_schedules (
 	-- Copied from the division when generated, to notice a later change.
 	play_day         SMALLINT    NOT NULL CHECK (play_day BETWEEN 1 AND 7),
 	start_time       TIME        NOT NULL,
+	-- {team id: venue id or null}. NULL: not recorded, so a new venue can't be noticed.
+	team_venue_ids   JSONB,
 	seed             BIGINT      NOT NULL,
 	-- +1 on every write. Clients send it back; a mismatch is a 409016.
 	version          INTEGER     NOT NULL DEFAULT 1,

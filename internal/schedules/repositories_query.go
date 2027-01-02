@@ -64,7 +64,7 @@ ORDER BY teams.team_code`
 func (r *repository) GetScheduleByDivisionID(ctx context.Context, divisionID string) (*DivisionSchedule, error) {
 	const query = `
 SELECT division_id, status, first_play_date, night_count, play_day,
-       to_char(start_time, 'HH24:MI') AS start_time, seed, version, published_at
+       to_char(start_time, 'HH24:MI') AS start_time, team_venue_ids, seed, version, published_at
 FROM division_schedules
 WHERE division_id = $1`
 	args := []any{

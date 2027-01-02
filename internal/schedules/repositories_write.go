@@ -34,13 +34,14 @@ func (r *repository) LockDivisionByID(ctx context.Context, divisionID string) er
 // UpsertDraftSchedule stores the draft's settings, adding 1 to the version of an earlier draft.
 func (r *repository) UpsertDraftSchedule(ctx context.Context, schedule DivisionSchedule) error {
 	const query = `
-INSERT INTO division_schedules (division_id, status, first_play_date, night_count, play_day, start_time, seed)
-VALUES ($1, 'DRAFT', $2, $3, $4, $5::text::time, $6)
+INSERT INTO division_schedules (division_id, status, first_play_date, night_count, play_day, start_time, team_venue_ids, seed)
+VALUES ($1, 'DRAFT', $2, $3, $4, $5::text::time, $6, $7)
 ON CONFLICT (division_id) DO UPDATE SET
     first_play_date = EXCLUDED.first_play_date,
     night_count     = EXCLUDED.night_count,
     play_day        = EXCLUDED.play_day,
     start_time      = EXCLUDED.start_time,
+    team_venue_ids  = EXCLUDED.team_venue_ids,
     seed            = EXCLUDED.seed,
     version         = division_schedules.version + 1,
     updated_at      = now()
@@ -51,7 +52,8 @@ WHERE division_schedules.status = 'DRAFT'`
 		schedule.NightCount,    // $3 night_count
 		schedule.PlayDay,       // $4 play_day
 		schedule.StartTime,     // $5 start_time "HH:MM"
-		schedule.Seed,          // $6 seed
+		schedule.TeamVenueIDs,  // $6 team_venue_ids
+		schedule.Seed,          // $7 seed
 	}
 
 	tag, err := r.conn(ctx).Exec(ctx, query, args...)
