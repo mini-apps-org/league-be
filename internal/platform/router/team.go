@@ -13,7 +13,7 @@ import (
 func (r *Router) registerTeamRoute(api *mux.Router, mw middleware.Middleware) {
 	teamRepo := teams.NewRepo(r.Pool, r.Logger)
 	teamService := teams.NewService(teamRepo, r.Logger)
-	teamHandler := teams.NewHandler(r.Config, teamService)
+	teamHandler := teams.NewHandler(r.Config, r.Logger, teamService)
 
 	guard := func(feature config.PermissionFeature, next http.HandlerFunc) http.Handler {
 		return mw.RequireSession(mw.RequirePermission(feature, next))

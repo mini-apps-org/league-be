@@ -14,7 +14,7 @@ import (
 func (r *Router) registerDivisionRoute(api *mux.Router, mw middleware.Middleware) {
 	divisionRepo := divisions.NewRepo(r.Pool, r.Logger)
 	divisionService := divisions.NewService(divisionRepo, db.NewTransactor(r.Pool), r.Logger)
-	divisionHandler := divisions.NewHandler(r.Config, divisionService)
+	divisionHandler := divisions.NewHandler(r.Config, r.Logger, divisionService)
 
 	guard := func(feature config.PermissionFeature, next http.HandlerFunc) http.Handler {
 		return mw.RequireSession(mw.RequirePermission(feature, next))

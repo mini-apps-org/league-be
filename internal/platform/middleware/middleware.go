@@ -2,6 +2,7 @@ package middleware
 
 import (
 	"context"
+	"log/slog"
 	"net/http"
 
 	"github.com/nguyentanvinh/league-be/internal/platform/config"
@@ -35,9 +36,9 @@ type middleware struct {
 	permissionService permissionCodeReader
 }
 
-func New(cfg *config.Config, csrfCookieName string, sessionHandler sessionHandler, permissionService permissionCodeReader) Middleware {
+func New(cfg *config.Config, csrfCookieName string, sessionHandler sessionHandler, permissionService permissionCodeReader, logger *slog.Logger) Middleware {
 	return &middleware{
-		Handler:           handler.Handler{Config: cfg},
+		Handler:           handler.New(cfg, logger),
 		csrfCookieName:    csrfCookieName,
 		sessionHandler:    sessionHandler,
 		permissionService: permissionService,

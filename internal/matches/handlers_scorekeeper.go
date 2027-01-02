@@ -154,7 +154,7 @@ func (h *Handler) UpdateTakeoverRequest(w http.ResponseWriter, r *http.Request) 
 
 	var body UpdateTakeoverRequestRequest
 	if err := h.DecodeJSON(w, r, &body); err != nil {
-		h.ReturnWithError(w, r, handler.InvalidJSONBodyError(err))
+		h.ReturnWithError(w, r, err)
 		return
 	}
 

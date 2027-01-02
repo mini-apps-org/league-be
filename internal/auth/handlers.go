@@ -17,9 +17,9 @@ type Handler struct {
 	service Service
 }
 
-func NewHandler(cfg *config.Config, service Service) Handler {
+func NewHandler(cfg *config.Config, logger *slog.Logger, service Service) Handler {
 	return Handler{
-		Handler: handler.Handler{Config: cfg},
+		Handler: handler.New(cfg, logger),
 		service: service,
 	}
 }
