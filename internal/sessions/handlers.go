@@ -1,6 +1,7 @@
 package sessions
 
 import (
+	"log/slog"
 	"net/http"
 	"strconv"
 	"strings"
@@ -16,8 +17,8 @@ type Handler struct {
 	service Service
 }
 
-func NewHandler(cfg *config.Config, service Service) Handler {
-	return Handler{Handler: handler.Handler{Config: cfg}, service: service}
+func NewHandler(cfg *config.Config, logger *slog.Logger, service Service) Handler {
+	return Handler{Handler: handler.New(cfg, logger), service: service}
 }
 
 // @Summary		List league sessions
@@ -121,7 +122,7 @@ func (h *Handler) GetSessionByID(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) CreateSession(w http.ResponseWriter, r *http.Request) {
 	var body CreateSessionRequest
 	if err := h.DecodeJSON(w, r, &body); err != nil {
-		h.ReturnWithError(w, r, handler.InvalidJSONBodyError(err))
+		h.ReturnWithError(w, r, err)
 		return
 	}
 
@@ -183,7 +184,7 @@ func (h *Handler) UpdateSessionByID(w http.ResponseWriter, r *http.Request) {
 
 	var body UpdateSessionRequest
 	if err := h.DecodeJSON(w, r, &body); err != nil {
-		h.ReturnWithError(w, r, handler.InvalidJSONBodyError(err))
+		h.ReturnWithError(w, r, err)
 		return
 	}
 
@@ -230,7 +231,7 @@ func (h *Handler) UpdateSessionByID(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) BulkSoftDeleteSessions(w http.ResponseWriter, r *http.Request) {
 	var body BulkDeleteSessionsRequest
 	if err := h.DecodeJSON(w, r, &body); err != nil {
-		h.ReturnWithError(w, r, handler.InvalidJSONBodyError(err))
+		h.ReturnWithError(w, r, err)
 		return
 	}
 
@@ -258,7 +259,7 @@ func (h *Handler) BulkSoftDeleteSessions(w http.ResponseWriter, r *http.Request)
 func (h *Handler) BulkPermanentDeleteSessions(w http.ResponseWriter, r *http.Request) {
 	var body BulkDeleteSessionsRequest
 	if err := h.DecodeJSON(w, r, &body); err != nil {
-		h.ReturnWithError(w, r, handler.InvalidJSONBodyError(err))
+		h.ReturnWithError(w, r, err)
 		return
 	}
 

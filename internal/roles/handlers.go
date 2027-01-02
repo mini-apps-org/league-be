@@ -1,6 +1,7 @@
 package roles
 
 import (
+	"log/slog"
 	"net/http"
 
 	"github.com/nguyentanvinh/league-be/internal/platform/config"
@@ -12,8 +13,8 @@ type Handler struct {
 	service Service
 }
 
-func NewHandler(cfg *config.Config, service Service) Handler {
-	return Handler{Handler: handler.Handler{Config: cfg}, service: service}
+func NewHandler(cfg *config.Config, logger *slog.Logger, service Service) Handler {
+	return Handler{Handler: handler.New(cfg, logger), service: service}
 }
 
 // @Summary	List roles
@@ -56,7 +57,7 @@ func (h *Handler) ListRoles(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) CreateRole(w http.ResponseWriter, r *http.Request) {
 	var body CreateRoleRequest
 	if err := h.DecodeJSON(w, r, &body); err != nil {
-		h.ReturnWithError(w, r, handler.InvalidJSONBodyError(err))
+		h.ReturnWithError(w, r, err)
 		return
 	}
 
@@ -118,7 +119,7 @@ func (h *Handler) UpdateRole(w http.ResponseWriter, r *http.Request) {
 
 	var body UpdateRoleRequest
 	if err := h.DecodeJSON(w, r, &body); err != nil {
-		h.ReturnWithError(w, r, handler.InvalidJSONBodyError(err))
+		h.ReturnWithError(w, r, err)
 		return
 	}
 

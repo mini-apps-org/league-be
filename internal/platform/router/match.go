@@ -14,7 +14,7 @@ import (
 func (r *Router) registerMatchRoute(api *mux.Router, mw middleware.Middleware, permissionReader matches.PermissionReader) {
 	matchRepo := matches.NewRepo(r.Pool, r.Logger)
 	matchService := matches.NewService(matchRepo, permissionReader, db.NewTransactor(r.Pool), r.Logger)
-	matchHandler := matches.NewHandler(r.Config, matchService)
+	matchHandler := matches.NewHandler(r.Config, r.Logger, matchService)
 
 	guard := func(feature config.PermissionFeature, next http.HandlerFunc) http.Handler {
 		return mw.RequireSession(mw.RequirePermission(feature, next))

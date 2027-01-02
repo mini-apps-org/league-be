@@ -24,7 +24,7 @@ func (r *Router) newAuthHandler(ctx context.Context) (*auth.Handler, error) {
 
 	authRepo := auth.NewRepo(r.Pool, r.Logger)
 	authService := auth.NewService(r.Config, googleAuth, authRepo, sealer, r.Logger)
-	authHandler := auth.NewHandler(r.Config, authService)
+	authHandler := auth.NewHandler(r.Config, r.Logger, authService)
 
 	authService.StartSessionCleanup(ctx)
 

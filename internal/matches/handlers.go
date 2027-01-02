@@ -2,6 +2,7 @@ package matches
 
 import (
 	"errors"
+	"log/slog"
 	"net/http"
 	"strconv"
 
@@ -18,8 +19,8 @@ type Handler struct {
 	service Service
 }
 
-func NewHandler(cfg *config.Config, service Service) Handler {
-	return Handler{Handler: handler.Handler{Config: cfg}, service: service}
+func NewHandler(cfg *config.Config, logger *slog.Logger, service Service) Handler {
+	return Handler{Handler: handler.New(cfg, logger), service: service}
 }
 
 // @Summary		Get a team match
@@ -78,7 +79,7 @@ func (h *Handler) UpdateTeamMatchFirstPutUp(w http.ResponseWriter, r *http.Reque
 
 	var body UpdateTeamMatchFirstPutUpRequest
 	if err := h.DecodeJSON(w, r, &body); err != nil {
-		h.ReturnWithError(w, r, handler.InvalidJSONBodyError(err))
+		h.ReturnWithError(w, r, err)
 		return
 	}
 
@@ -220,7 +221,7 @@ func (h *Handler) PutUpPlayerMatch(w http.ResponseWriter, r *http.Request) {
 
 	var body PutUpPlayerMatchRequest
 	if err := h.DecodeJSON(w, r, &body); err != nil {
-		h.ReturnWithError(w, r, handler.InvalidJSONBodyError(err))
+		h.ReturnWithError(w, r, err)
 		return
 	}
 	homePlayerID, err := uuid.Parse(body.HomePlayerID)
@@ -294,7 +295,7 @@ func (h *Handler) SubmitPlayerMatchResult(w http.ResponseWriter, r *http.Request
 
 	var body SubmitPlayerMatchResultRequest
 	if err := h.DecodeJSON(w, r, &body); err != nil {
-		h.ReturnWithError(w, r, handler.InvalidJSONBodyError(err))
+		h.ReturnWithError(w, r, err)
 		return
 	}
 

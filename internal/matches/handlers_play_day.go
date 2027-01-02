@@ -88,7 +88,7 @@ func (h *Handler) ForfeitPlayerMatch(w http.ResponseWriter, r *http.Request) {
 
 	var body ForfeitPlayerMatchRequest
 	if err := h.DecodeJSON(w, r, &body); err != nil {
-		h.ReturnWithError(w, r, handler.InvalidJSONBodyError(err))
+		h.ReturnWithError(w, r, err)
 		return
 	}
 	winnerPlayerID, err := uuid.Parse(body.WinnerPlayerID)
@@ -134,7 +134,7 @@ func (h *Handler) UpsertReplayRequest(w http.ResponseWriter, r *http.Request) {
 
 	var body UpsertReplayRequestRequest
 	if err := h.DecodeJSON(w, r, &body); err != nil {
-		h.ReturnWithError(w, r, handler.InvalidJSONBodyError(err))
+		h.ReturnWithError(w, r, err)
 		return
 	}
 	playerID, err := uuid.Parse(body.PlayerID)

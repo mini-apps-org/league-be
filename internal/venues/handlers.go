@@ -1,6 +1,7 @@
 package venues
 
 import (
+	"log/slog"
 	"net/http"
 
 	"github.com/nguyentanvinh/league-be/internal/platform/config"
@@ -13,8 +14,8 @@ type Handler struct {
 	service Service
 }
 
-func NewHandler(cfg *config.Config, service Service) Handler {
-	return Handler{Handler: handler.Handler{Config: cfg}, service: service}
+func NewHandler(cfg *config.Config, logger *slog.Logger, service Service) Handler {
+	return Handler{Handler: handler.New(cfg, logger), service: service}
 }
 
 // @Summary		List venues

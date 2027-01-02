@@ -15,7 +15,7 @@ import (
 func (r *Router) registerRosterRoute(api *mux.Router, mw middleware.Middleware, permissionReader roster.PermissionReader) {
 	rosterRepo := roster.NewRepo(r.Pool, r.Logger)
 	rosterService := roster.NewService(rosterRepo, teams.NewRepo(r.Pool, r.Logger), permissionReader, db.NewTransactor(r.Pool), r.Logger)
-	rosterHandler := roster.NewHandler(r.Config, rosterService)
+	rosterHandler := roster.NewHandler(r.Config, r.Logger, rosterService)
 
 	guard := func(feature config.PermissionFeature, next http.HandlerFunc) http.Handler {
 		return mw.RequireSession(mw.RequirePermission(feature, next))

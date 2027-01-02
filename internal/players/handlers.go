@@ -2,6 +2,7 @@ package players
 
 import (
 	"errors"
+	"log/slog"
 	"net/http"
 	"strconv"
 	"strings"
@@ -16,8 +17,8 @@ type Handler struct {
 	service Service
 }
 
-func NewHandler(cfg *config.Config, service Service) Handler {
-	return Handler{Handler: handler.Handler{Config: cfg}, service: service}
+func NewHandler(cfg *config.Config, logger *slog.Logger, service Service) Handler {
+	return Handler{Handler: handler.New(cfg, logger), service: service}
 }
 
 // @Summary		List players
@@ -132,7 +133,7 @@ func (h *Handler) GetPlayersSummary(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) CreatePlayer(w http.ResponseWriter, r *http.Request) {
 	var body CreatePlayerRequest
 	if err := h.DecodeJSON(w, r, &body); err != nil {
-		h.ReturnWithError(w, r, handler.InvalidJSONBodyError(err))
+		h.ReturnWithError(w, r, err)
 		return
 	}
 
@@ -241,7 +242,7 @@ func (h *Handler) UpdatePlayerByID(w http.ResponseWriter, r *http.Request) {
 
 	var body UpdatePlayerRequest
 	if err := h.DecodeJSON(w, r, &body); err != nil {
-		h.ReturnWithError(w, r, handler.InvalidJSONBodyError(err))
+		h.ReturnWithError(w, r, err)
 		return
 	}
 

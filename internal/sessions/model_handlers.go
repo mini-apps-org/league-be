@@ -10,26 +10,26 @@ import (
 // The service validates the body.
 type CreateSessionRequest struct {
 	Name        string         `json:"name" validate:"required" example:"Spring 2027" minLength:"3" maxLength:"60"`
-	SessionType SessionType    `json:"session_type" swaggertype:"string" validate:"required" enums:"SPRING,SUMMER,FALL" example:"SPRING"`
-	SessionYear int            `json:"session_year" validate:"required" minimum:"2000" maximum:"2100" example:"2027"`
+	SessionType SessionType    `json:"session_type" swaggertype:"string" validate:"required,oneof=SPRING SUMMER FALL" enums:"SPRING,SUMMER,FALL" example:"SPRING"`
+	SessionYear int            `json:"session_year" validate:"required,min=2000,max=2100" minimum:"2000" maximum:"2100" example:"2027"`
 	StartsOn    string         `json:"starts_on" validate:"required" format:"date" example:"2027-01-10"`
 	EndsOn      string         `json:"ends_on" validate:"required" format:"date" example:"2027-04-30"`
-	Status      *SessionStatus `json:"status,omitempty" swaggertype:"string" enums:"DRAFT,IN_PROGRESS,COMPLETE,CANCELLED" default:"DRAFT" example:"DRAFT"`
+	Status      *SessionStatus `json:"status,omitempty" swaggertype:"string" validate:"omitempty,oneof=DRAFT IN_PROGRESS COMPLETE CANCELLED" enums:"DRAFT,IN_PROGRESS,COMPLETE,CANCELLED" default:"DRAFT" example:"DRAFT"`
 	IsActive    *bool          `json:"is_active,omitempty" default:"false" example:"false"`
 }
 
 type UpdateSessionRequest struct {
 	Name        *string        `json:"name,omitempty" example:"Spring 2027" minLength:"3" maxLength:"60"`
-	SessionType *SessionType   `json:"session_type,omitempty" swaggertype:"string" enums:"SPRING,SUMMER,FALL" example:"SPRING"`
-	SessionYear *int           `json:"session_year,omitempty" minimum:"2000" maximum:"2100" example:"2027"`
+	SessionType *SessionType   `json:"session_type,omitempty" swaggertype:"string" validate:"omitempty,oneof=SPRING SUMMER FALL" enums:"SPRING,SUMMER,FALL" example:"SPRING"`
+	SessionYear *int           `json:"session_year,omitempty" validate:"omitempty,min=2000,max=2100" minimum:"2000" maximum:"2100" example:"2027"`
 	StartsOn    *string        `json:"starts_on,omitempty" format:"date" example:"2027-01-10"`
 	EndsOn      *string        `json:"ends_on,omitempty" format:"date" example:"2027-04-30"`
-	Status      *SessionStatus `json:"status,omitempty" swaggertype:"string" enums:"DRAFT,IN_PROGRESS,COMPLETE,CANCELLED" example:"IN_PROGRESS"`
+	Status      *SessionStatus `json:"status,omitempty" swaggertype:"string" validate:"omitempty,oneof=DRAFT IN_PROGRESS COMPLETE CANCELLED" enums:"DRAFT,IN_PROGRESS,COMPLETE,CANCELLED" example:"IN_PROGRESS"`
 	IsActive    *bool          `json:"is_active,omitempty" example:"true"`
 }
 
 type BulkDeleteSessionsRequest struct {
-	IDs []string `json:"ids" example:"5e8a2c1d-3b7f-4a90-8c6e-2d1f0b9a7e44"`
+	IDs []string `json:"ids" validate:"required,dive,uuid" example:"5e8a2c1d-3b7f-4a90-8c6e-2d1f0b9a7e44"`
 }
 
 // BulkDeleteSessionsResponse lists every requested session once: deleted, or failed

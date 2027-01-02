@@ -182,7 +182,7 @@ func (h *Handler) ReturnWithError(w http.ResponseWriter, r *http.Request, err er
 		level = slog.LevelWarn
 	}
 
-	slog.LogAttrs(r.Context(), level, "request failed",
+	h.log().LogAttrs(r.Context(), level, "request failed",
 		slog.String("method", r.Method),
 		slog.String("path", r.URL.Path),
 		slog.Int("status", status),

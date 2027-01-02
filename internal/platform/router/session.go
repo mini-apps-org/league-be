@@ -13,7 +13,7 @@ import (
 func (r *Router) registerSessionRoute(api *mux.Router, mw middleware.Middleware) {
 	sessionRepo := sessions.NewRepo(r.Pool, r.Logger)
 	sessionService := sessions.NewService(sessionRepo, r.Logger)
-	sessionHandler := sessions.NewHandler(r.Config, sessionService)
+	sessionHandler := sessions.NewHandler(r.Config, r.Logger, sessionService)
 
 	guard := func(feature config.PermissionFeature, next http.HandlerFunc) http.Handler {
 		return mw.RequireSession(mw.RequirePermission(feature, next))
