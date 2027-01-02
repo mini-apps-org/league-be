@@ -131,7 +131,7 @@ type ResolveTakeoverRequestServiceParams struct {
 }
 
 type UpdateTakeoverRequestRequest struct {
-	Decision      string          `json:"decision" example:"RELEASE" enums:"RELEASE,DECLINE,CANCEL,HANDOFF_RECEIVED"`
+	Decision      string          `json:"decision" validate:"required,oneof=RELEASE DECLINE CANCEL HANDOFF_RECEIVED" example:"RELEASE" enums:"RELEASE,DECLINE,CANCEL,HANDOFF_RECEIVED"`
 	Draft         json.RawMessage `json:"draft" swaggertype:"object"` // RELEASE only: the phone's draft, stored as sent
 	SchemaVersion *int            `json:"schema_version" example:"1"` // RELEASE only: the draft's shape, owned by the FE
 }

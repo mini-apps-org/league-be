@@ -186,22 +186,22 @@ type SubmitPlayerMatchResultServiceParams struct {
 }
 
 type SubmitPlayerMatchResultRequest struct {
-	HomeGames    int `json:"home_games" example:"2"`
-	AwayGames    int `json:"away_games" example:"5"`
-	TotalInnings int `json:"total_innings" example:"14"`
-	HomeInnings  int `json:"home_innings" example:"8"`
-	AwayInnings  int `json:"away_innings" example:"7"`
-	HomeDefShots int `json:"home_def_shots" example:"1"`
-	AwayDefShots int `json:"away_def_shots" example:"0"`
+	HomeGames    int `json:"home_games" validate:"min=0" example:"2"`
+	AwayGames    int `json:"away_games" validate:"min=0" example:"5"`
+	TotalInnings int `json:"total_innings" validate:"min=0" example:"14"`
+	HomeInnings  int `json:"home_innings" validate:"min=0" example:"8"`
+	AwayInnings  int `json:"away_innings" validate:"min=0" example:"7"`
+	HomeDefShots int `json:"home_def_shots" validate:"min=0" example:"1"`
+	AwayDefShots int `json:"away_def_shots" validate:"min=0" example:"0"`
 	// Time-outs each player used in the whole match; 0 when an older phone leaves them out.
-	HomeTimeouts int `json:"home_timeouts" example:"1"`
-	AwayTimeouts int `json:"away_timeouts" example:"0"`
+	HomeTimeouts int `json:"home_timeouts" validate:"min=0" example:"1"`
+	AwayTimeouts int `json:"away_timeouts" validate:"min=0" example:"0"`
 	// The version the phone scores with, from the claim or the take-over. Required.
-	ScorekeeperVersion *int `json:"scorekeeper_version" example:"1"`
+	ScorekeeperVersion *int `json:"scorekeeper_version" validate:"required" example:"1"`
 	// Who won the lag, and the racks in the order they were played. Both optional; sent racks
 	// must add up to the games.
-	LagWinnerSide *string             `json:"lag_winner_side" example:"HOME" enums:"HOME,AWAY"`
-	Racks         []SubmitRackRequest `json:"racks"`
+	LagWinnerSide *string             `json:"lag_winner_side" validate:"omitempty,oneof=HOME AWAY" example:"HOME" enums:"HOME,AWAY"`
+	Racks         []SubmitRackRequest `json:"racks" validate:"dive"`
 }
 
 // scorePlayerMatchResult checks a result against the races put up for the match and gives
@@ -267,8 +267,8 @@ type PutUpPlayerMatchServiceParams struct {
 }
 
 type PutUpPlayerMatchRequest struct {
-	HomePlayerID string `json:"home_player_id" format:"uuid"`
-	AwayPlayerID string `json:"away_player_id" format:"uuid"`
+	HomePlayerID string `json:"home_player_id" validate:"required,uuid" format:"uuid"`
+	AwayPlayerID string `json:"away_player_id" validate:"required,uuid" format:"uuid"`
 }
 
 // PutUpOrder is the side that puts up first in each of Match 1 to 5: the coin flip's choice
@@ -296,7 +296,7 @@ type UpdateTeamMatchFirstPutUpServiceParams struct {
 }
 
 type UpdateTeamMatchFirstPutUpRequest struct {
-	FirstPutUpSide string `json:"first_put_up_side" example:"HOME" enums:"HOME,AWAY"`
+	FirstPutUpSide string `json:"first_put_up_side" validate:"required,oneof=HOME AWAY" example:"HOME" enums:"HOME,AWAY"`
 }
 
 type TeamMatchResponse struct {
